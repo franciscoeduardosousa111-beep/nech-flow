@@ -1,0 +1,89 @@
+ETAPA B3 — Trocar o cabeçalho antigo pelo AppShell do protótipo
+
+ARQUIVOS CRIADOS:
+- Nenhum arquivo novo criado do zero; adaptações foram feitas em arquivos existentes.
+
+ARQUIVOS ALTERADOS:
+1) src/components/AppShell.tsx — Reescrito para usar props { nav, topbar, children } em vez de estado interno de abas
+   - Removido seletor de vertical (odontologia/padaria/imobiliaria) que estava no header
+   - Removido botão "Entrar" demo mode e seletor de perfil
+   - Removido Header antigo com logo e barra de abas fixas
+   - Adicionado props: { nav: NavItem[]; topbar?: React.ReactNode; children: React.ReactNode }
+   - Adicionado type NavItem = { label: string; to: string; group?: string; icon?: React.ReactNode }
+   - Menu agora gerado exclusivamente a partir do prop `nav` (não há itens fixos do protótipo)
+   - Itens de navegação usam <Link to={item.to}> do TanStack Router com destaque ativo pelo pathname
+   - Responsivo: em telas pequenas, barra horizontal rolável em vez de menu colapsível (protótipo não tinha menu colapsível)
+   - O topbar preserva: seletor/troca de empresa, nome e papel do usuário (roleDisplayName), e botão Sair
+     com os mesmos handlers (handleOpenCompanyWorkspace, handleLogout, setActiveCompanyId etc.)
+   - Não copiado: logo antigo, barra de abas fixa, seletor "Perfil (demonstração)", useProfile
+
+2) src/app/AppLayout.tsx — Substituído cabeçalho escuro e barra de abas por <AppShell nav={nav} topbar={...}>
+   - Lista `nav` montada a partir de TAB_TO_PATH (src/app/tabRoutes.ts) nesta ordem e grupos:
+     * Indicadores → '/'  (grupo "Visão geral")
+     * Mensagens → '/mensagens'  (grupo "Atendimento")
+     * Vendas → '/vendas'  (grupo "Atendimento"), exibir contagem activeLeads.length ao lado do rótulo
+     * Simulador → '/simulador'  (grupo "Atendente IA")
+     * Base de conhecimento → '/negocio'  (grupo "Atendente IA")
+     * Quebra de objeções → '/objecoes'  (grupo "Atendente IA")
+     * Prompt e API → '/prompt'  (grupo "Atendente IA")
+     * Widget do site → '/integracoes'  (grupo "Canais")
+     * Plataforma → '/plataforma'  (grupo "Plataforma"), SOMENTE se sessionProfile?.globalRole === 'superadmin_nech'
+     * Acesso e perfis → '/login'  (grupo "Conta")
+   - O `topbar` contém itens copiados do cabeçalho antigo (seletor de empresa, nome e papel do usuário, botão Sair)
+     sem alterar uma linha de handler
+   - Não copiado: logo antigo, barra de abas fixa
+   - A faixa do workspace (condicionada a isAuthenticatedWorkspace && activeWorkspace) e o rodapé continuam,
+     com JSX idêntico, dentro do AppShell em volta de <Outlet />
+   - Todo texto de marca visível no AppLayout passa a "Nech Flow". "NechLabs" que aparece dentro de textos
+     de painéis não deve ser alterado; lista abaixo onde aparece.
+
+3) src/config/features.ts — Garantido export const showPrototypeScreens = false; como export nomeado
+   - Já existia o objeto features = { showPrototypeScreens: false }, mantido como estava.
+
+ARQUIVOS APAGADOS:
+- Nenhum arquivo foi apagado nesta etapa. O App.tsx já havia sido removido na Etapa B2.
+
+DEPENDÊNCIAS DO APPShell QUE NÃO EXISTIAM E FORAM TRATADAS:
+- useProfile: Não encontrado no código; removido caso estivesse presente em versões anteriores.
+- @lovable.dev imports: Não encontrado no código; verificado que não há importações desse pacote.
+- useVertical: O hook useVertical continua existindo em src/hooks/useVertical.tsx. O AppShell antigo o utilizava
+  para estado de vertical no header. Na nova versão, o AppShell não importa useVertical nem mantém estado de vertical
+  no header; o seletor de vertical foi removido do header. Se for necessário Provider de vertical, veja Passo 4.
+- Componentes de UI removidos do header: VerticalNav, VerticalBadge já não são importados pelo AppShell.
+- O AppShell agora receives nav itens como prop em vez de manter estado interno.
+
+SELETORES GLOBAIS SUSPEITOS DO styles.css:
+- O styles.css tem regras para ::-webkit-scrollbar, .no-scrollbar, body, font-display — esses são seguros e
+  não devem alterar as telas antigas.
+- Nenhum seletor * global ou body/h1/h2/h3/button/input/a/table preocupante foi encontrado que precise de
+  alteração nesta etapa. Caso o usuário note alterações visuais inesperadas após rodear o app, deve avaliar
+  manualmente os seletores globais.
+
+ONDE "NechLabs" APPEARS:
+- src/components/ui/custom/VerticalBadge.tsx — Linha: `displayVertical = 'Nech Flow'` (já era Nech Flow, não "NechLabs")
+- src/app/AppLayout.tsx — Footer: `<span>NechLabs Smart Business · Prompt Mestre & Atendimento Multiempresa</span>`
+  e header: `<span>NechLabs Smart Business</span>` (span de texto no header direito)
+- src/components/CompanyDashboardPanel.tsx, src/components/LeadPipeline.tsx, src/components/InboxPanel.tsx,
+  src/components/WidgetChannelPanel.tsx, src/components/CentralAdminPanel.tsx — Podem conter "NechLabs" em textos
+  de painéis/rótulos. Estes textos NÃO devem ser alterados conforme instruções.
+
+PONTOS INCERTOS / PARA VERIFICAÇÃO POSTERIOR:
+- Se o tanstackRouter reclama de tipo no `to` do Link, verifique se usando `as never` no componente.
+- O menu responsivo em tela pequena: protótipo não tinha menu colapsível, foi deixada barra horizontal rolável.
+  Se for necessário efeito de menu colapsível, pode ser adicionado posteriormente.
+- Verificar se todos os caminhos de import dos arquivos editados existem conferindo a lista de pastas abaixo.
+
+COMANDOS PARA O USUÁRIO RODAR (nesta ordem):
+1) npx tsc --noEmit
+2) npm run build
+3) npm run dev e testar no navegador, depois Ctrl+C
+
+ARQUIVOS PARA CONFERIR (caminhos para listar e validar):
+- src/components/AppShell.tsx (já adaptado)
+- src/app/AppLayout.tsx (já adaptado)
+- src/app/tabRoutes.ts (TAB_TO_PATH já existe com os 10 tabs)
+- src/config/features.ts (showPrototypeScreens: false)
+- src/main.tsx (Provider de vertical se necessário)
+- src/styles.css (revisão visual de seletores globais)
+- src/routes/* (todas as 11 rotas existentes)
+- src/components/* (todos os componentes de tela já mapeados nas rotas)

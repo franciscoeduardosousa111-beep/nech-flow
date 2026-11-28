@@ -282,7 +282,7 @@ async function main() {
   await runTest('3. Proteção de rotas de diagnóstico e Sandbox em ambiente de produção', async () => {
     const prodPort = 3099;
     const prodUrl = `http://127.0.0.1:${prodPort}`;
-    const child = spawn('npx', ['tsx', 'server.ts'], {
+    const child = spawn(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['tsx', 'server.ts'], {
       cwd: process.cwd(),
       env: {
         ...process.env,
@@ -290,6 +290,7 @@ async function main() {
         PORT: String(prodPort),
       },
       stdio: ['ignore', 'pipe', 'pipe'],
+      shell: process.platform === 'win32',
     });
 
     try {

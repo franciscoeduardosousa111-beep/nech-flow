@@ -245,6 +245,7 @@ async function main() {
       '006_fase6_web_widget_channel.sql',
       '007_fase7_monitoring_commercial_and_support.sql',
       '009_fase8_security_and_inbox_fixes.sql',
+      '010_data_api_grants.sql',
     ]);
 
     assert.deepEqual(verificationFiles, [
