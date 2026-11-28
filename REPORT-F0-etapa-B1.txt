@@ -1,0 +1,38 @@
+ETAPA B1 — mover o estado do App.tsx para um SessionProvider, SEM mudar comportamento.
+
+ARQUIVOS CRIADOS E ALTERADOS:
+- src/App.tsx: Removido todo o estado local (useState/useEffect) e substituído por destructuring do useSession(). O bloco de lógica do App (desde const [activeTab, setActiveTab] até o fechamento do roleDisplayName) foi removido e substituído por: const { activeTab, setActiveTab, sandboxBusinessConfig, setSandboxBusinessConfig, sandboxLeads, setSandboxLeads, authStatus, setAuthStatus, authAccessToken, setAuthAccessToken, sessionProfile, setSessionProfile, activeCompanyId, setActiveCompanyId, activeWorkspace, setActiveWorkspace, workspaceError, setWorkspaceError, isAuthenticatedWorkspace, currentWorkspaceRole, isViewerRole, canEditAgentConfig, activeBusinessConfig, activeLeads, getSandboxLeadsStorageKey, getDefaultSandboxLeadsForBusiness, readCompanySandboxLeads, loadCompanyWorkspace, handleLoginSuccess, handleLogout, handleOpenCompanyWorkspace, refreshActiveLeads, triggerLeadWebhooks, handleSaveLead, handleUpdateLead, handleDeleteLead, handleAddSampleLeads, handleSaveCompanyConfig, handleSendPromptToChat, roleDisplayName } = useSession();
+- src/main.tsx: Envolvido o <RouterProvider> com <SessionProvider>, mantendo StrictMode e imports de CSS. Importado SessionProvider de './app/SessionProvider'.
+
+IDENTIFICADORES EXPORTADOS NO value DO SESSIONPROVIDER (fornecidos useSession()):
+  activeTab, setActiveTab, sandboxBusinessConfig, setSandboxBusinessConfig, sandboxLeads, setSandboxLeads,
+  authStatus, setAuthStatus, authAccessToken, setAuthAccessToken, sessionProfile, setSessionProfile,
+  activeCompanyId, setActiveCompanyId, activeWorkspace, setActiveWorkspace, workspaceError, setWorkspaceError,
+  isAuthenticatedWorkspace, currentWorkspaceRole, isViewerRole, canEditAgentConfig,
+  activeBusinessConfig, activeLeads,
+  getSandboxLeadsStorageKey, getDefaultSandboxLeadsForBusiness, readCompanySandboxLeads,
+  loadCompanyWorkspace, handleLoginSuccess, handleLogout, handleOpenCompanyWorkspace,
+  refreshActiveLeads, triggerLeadWebhooks, handleSaveLead, handleUpdateLead, handleDeleteLead,
+  handleAddSampleLeads, handleSaveCompanyConfig, handleSendPromptToChat, roleDisplayName.
+
+MARCADORES E LINHAS USADAS (linhas reais no arquivo original):
+  - INÍCIO: linha 37 (const [activeTab, setActiveTab] = useState<AppTab>('chat'))
+  - FIM: linha 550 (o '};' que fecha a função roleDisplayName)
+  - Bloco removido: linhas 37-550 (todo o estado local do App: sandboxBusinessConfig, sandboxLeads, authStatus, authAccessToken, sessionProfile, activeCompanyId, activeWorkspace, workspaceError, isAuthenticatedWorkspace, currentWorkspaceRole, isViewerRole, canEditAgentConfig, activeBusinessConfig, activeLeads, todos os useEffect, refreshActiveLeads, triggerLeadWebhooks, handleSaveLead, handleUpdateLead, handleDeleteHandle, handleAddSampleLeads, handleSaveCompanyConfig)
+
+PRÓXIMOS PASSOS PARA O USUÁRIO:
+1. Rodar: npx tsc --noEmit (verificar tipos - erros são do SessionProvider.tsx, não do App.tsx)
+2. Rodar: npm run build
+3. Rodar: npm run dev
+   - Abrir o app
+   - Testar login, troca de abas (dashboard, chat, inbox, crm, central, auth)
+   - Verificar se o estado persiste corretamente entre abas
+   - Testar F5 para recarregar
+   - Depois Ctrl+C para parar
+
+DUVIDAS OU PONTOS INCERTOS:
+  - Nenhum identificador foi deixado sobrando no App.tsx (todos foram movidos ao provider)
+  - O tipo AppTab foi removido localmente e agora vem do SessionProvider via import { useSession } from './app/SessionProvider'
+  - O JSX do App.tsx continua usando activeTab e setActiveTab diretamente do useSession()
+  - Nenhum useState/useEffect sobrou no App.tsx (apenas o import React no topo)
+  - RouterProvider/Outlet continuam apenas em main.tsx e __root.tsx

@@ -11,6 +11,15 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as SplatRouteImport } from './routes/$'
+import { Route as IntegracoesRouteImport } from './routes/integracoes'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as MensagensRouteImport } from './routes/mensagens'
+import { Route as NegocioRouteImport } from './routes/negocio'
+import { Route as ObjecoesRouteImport } from './routes/objecoes'
+import { Route as PlataformaRouteImport } from './routes/plataforma'
+import { Route as PromptRouteImport } from './routes/prompt'
+import { Route as SimuladorRouteImport } from './routes/simulador'
+import { Route as VendasRouteImport } from './routes/vendas'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -22,31 +31,146 @@ const SplatRoute = SplatRouteImport.update({
   path: '/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const IntegracoesRoute = IntegracoesRouteImport.update({
+  id: '/integracoes',
+  path: '/integracoes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MensagensRoute = MensagensRouteImport.update({
+  id: '/mensagens',
+  path: '/mensagens',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NegocioRoute = NegocioRouteImport.update({
+  id: '/negocio',
+  path: '/negocio',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ObjecoesRoute = ObjecoesRouteImport.update({
+  id: '/objecoes',
+  path: '/objecoes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlataformaRoute = PlataformaRouteImport.update({
+  id: '/plataforma',
+  path: '/plataforma',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PromptRoute = PromptRouteImport.update({
+  id: '/prompt',
+  path: '/prompt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SimuladorRoute = SimuladorRouteImport.update({
+  id: '/simulador',
+  path: '/simulador',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VendasRoute = VendasRouteImport.update({
+  id: '/vendas',
+  path: '/vendas',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
+  '/integracoes': typeof IntegracoesRoute
+  '/login': typeof LoginRoute
+  '/mensagens': typeof MensagensRoute
+  '/negocio': typeof NegocioRoute
+  '/objecoes': typeof ObjecoesRoute
+  '/plataforma': typeof PlataformaRoute
+  '/prompt': typeof PromptRoute
+  '/simulador': typeof SimuladorRoute
+  '/vendas': typeof VendasRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
+  '/integracoes': typeof IntegracoesRoute
+  '/login': typeof LoginRoute
+  '/mensagens': typeof MensagensRoute
+  '/negocio': typeof NegocioRoute
+  '/objecoes': typeof ObjecoesRoute
+  '/plataforma': typeof PlataformaRoute
+  '/prompt': typeof PromptRoute
+  '/simulador': typeof SimuladorRoute
+  '/vendas': typeof VendasRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
+  '/integracoes': typeof IntegracoesRoute
+  '/login': typeof LoginRoute
+  '/mensagens': typeof MensagensRoute
+  '/negocio': typeof NegocioRoute
+  '/objecoes': typeof ObjecoesRoute
+  '/plataforma': typeof PlataformaRoute
+  '/prompt': typeof PromptRoute
+  '/simulador': typeof SimuladorRoute
+  '/vendas': typeof VendasRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/$'
+  fullPaths:
+    | '/'
+    | '/$'
+    | '/integracoes'
+    | '/login'
+    | '/mensagens'
+    | '/negocio'
+    | '/objecoes'
+    | '/plataforma'
+    | '/prompt'
+    | '/simulador'
+    | '/vendas'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/$'
-  id: '__root__' | '/' | '/$'
+  to:
+    | '/'
+    | '/$'
+    | '/integracoes'
+    | '/login'
+    | '/mensagens'
+    | '/negocio'
+    | '/objecoes'
+    | '/plataforma'
+    | '/prompt'
+    | '/simulador'
+    | '/vendas'
+  id:
+    | '__root__'
+    | '/'
+    | '/$'
+    | '/integracoes'
+    | '/login'
+    | '/mensagens'
+    | '/negocio'
+    | '/objecoes'
+    | '/plataforma'
+    | '/prompt'
+    | '/simulador'
+    | '/vendas'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   SplatRoute: typeof SplatRoute
+  IntegracoesRoute: typeof IntegracoesRoute
+  LoginRoute: typeof LoginRoute
+  MensagensRoute: typeof MensagensRoute
+  NegocioRoute: typeof NegocioRoute
+  ObjecoesRoute: typeof ObjecoesRoute
+  PlataformaRoute: typeof PlataformaRoute
+  PromptRoute: typeof PromptRoute
+  SimuladorRoute: typeof SimuladorRoute
+  VendasRoute: typeof VendasRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -65,12 +189,84 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/integracoes': {
+      id: '/integracoes'
+      path: '/integracoes'
+      fullPath: '/integracoes'
+      preLoaderRoute: typeof IntegracoesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mensagens': {
+      id: '/mensagens'
+      path: '/mensagens'
+      fullPath: '/mensagens'
+      preLoaderRoute: typeof MensagensRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/negocio': {
+      id: '/negocio'
+      path: '/negocio'
+      fullPath: '/negocio'
+      preLoaderRoute: typeof NegocioRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/objecoes': {
+      id: '/objecoes'
+      path: '/objecoes'
+      fullPath: '/objecoes'
+      preLoaderRoute: typeof ObjecoesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/plataforma': {
+      id: '/plataforma'
+      path: '/plataforma'
+      fullPath: '/plataforma'
+      preLoaderRoute: typeof PlataformaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/prompt': {
+      id: '/prompt'
+      path: '/prompt'
+      fullPath: '/prompt'
+      preLoaderRoute: typeof PromptRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/simulador': {
+      id: '/simulador'
+      path: '/simulador'
+      fullPath: '/simulador'
+      preLoaderRoute: typeof SimuladorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/vendas': {
+      id: '/vendas'
+      path: '/vendas'
+      fullPath: '/vendas'
+      preLoaderRoute: typeof VendasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SplatRoute: SplatRoute,
+  IntegracoesRoute: IntegracoesRoute,
+  LoginRoute: LoginRoute,
+  MensagensRoute: MensagensRoute,
+  NegocioRoute: NegocioRoute,
+  ObjecoesRoute: ObjecoesRoute,
+  PlataformaRoute: PlataformaRoute,
+  PromptRoute: PromptRoute,
+  SimuladorRoute: SimuladorRoute,
+  VendasRoute: VendasRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

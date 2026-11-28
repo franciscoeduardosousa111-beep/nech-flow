@@ -1,0 +1,68 @@
+REPORT F0 ETAPA B1 - CORRECAO DO SESSIONPROVIDER.TSX
+
+==================================================
+ARQUIVO MODIFICADO: src/app/SessionProvider.tsx
+================================================
+
+--- IMPORTS ANTIGOS ---
+import React, { useState, useEffect } from 'react';
+import {
+  Sparkles,
+  ChevronDown,
+  Lock,
+  Crown,
+  Building2,
+} from 'lucide-react';
+import {
+  AuthSessionProfile,
+  AuthStatusInfo,
+  BusinessConfig,
+  CompanyWorkspacePayload,
+  LeadItem,
+} from './types';
+import { NICHE_PRESETS } from './data/presets';
+import { ChatSimulator } from './components/ChatSimulator';
+import { BusinessEditor } from './components/BusinessEditor';
+import { ObjectionLab } from './components/ObjectionLab';
+import { LeadPipeline } from './components/LeadPipeline';
+import { PromptInspector } from './components/PromptInspector';
+import { InboxPanel } from './components/InboxPanel';
+import { WidgetChannelPanel } from './components/WidgetChannelPanel';
+import { AuthLoginPanel } from './components/AuthLoginPanel';
+import { CentralAdminPanel } from './components/CentralAdminPanel';
+import { CompanyDashboardPanel } from './components/CompanyDashboardPanel';
+import { dispatchWebhookEvent, getStoredWebhookConfig } from './utils/webhookSender';
+
+import { createContext, useContext } from 'react';
+
+--- NOVOS IMPORTS ---
+import { createContext, useContext, useState, useEffect } from 'react';
+import {
+  AuthSessionProfile,
+  AuthStatusInfo,
+  BusinessConfig,
+  CompanyWorkspacePayload,
+  LeadItem,
+} from '../types';
+import { NICHE_PRESETS } from '../data/presets';
+import { dispatchWebhookEvent, getStoredWebhookConfig } from '../utils/webhookSender';
+
+const SessionContext = createContext<any>(null);
+
+--- COMPONENTES REMOVIDOS (imports apagados) ---
+Foram removidos todos os imports de componentes visuais, pois none deles foram utilizados no corpo do arquivo (apenas nas linhas de import). A busca por cada nome no arquivo confirmrou que ChatSimulator, BusinessEditor, ObjectionLab, LeadPipeline, PromptInspector, InboxPanel, WidgetChannelPanel, AuthLoginPanel, CentralAdminPanel e CompanyDashboardPanel aparecem apenas nos imports, não no JSX ou resto do código.
+
+Removidos tambem os ícones do lucide-react (Sparkles, ChevronDown, Lock, Crown, Building2) pois também apara apenas no import.
+
+--- IMPORTS MANTIDOS ---
+Manteremos todos os imports de tipos, NICHE_PRESETS, dispatchWebhookEvent e getStoredWebhookConfig, pois estes são essenciais para a lógica do provider:
+- './types' (agora '../types'): tipos de estado (AuthSessionProfile, AuthStatusInfo, BusinessConfig, CompanyWorkspacePayload, LeadItem)
+- './data/presets' (agora '../data/presets'): NICHE_PRESETS usado no estado sandbox inicial
+- './utils/webhookSender' (agora '../utils/webhookSender'): dispatchWebhookEvent e getStoredWebhookConfig usados nas funções de webhook
+
+--- O QUE NÃO FOI POSSO CONFIRMAR ---
+Nenhum teste ou build foi executado (proibido pelas constraints). Apenas a leitura e edição estática do arquivo foram realizadas.
+
+==================================================
+FIM DO RELATÓRIO
+==================================================

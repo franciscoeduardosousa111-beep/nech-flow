@@ -1,0 +1,62 @@
+import { createFileRoute } from '@tanstack/react-router';
+import { useSession } from '../app/SessionProvider';
+import { ChatSimulator } from '../components/ChatSimulator';
+
+export const Route = createFileRoute('/simulador')({
+  component: Page,
+});
+function Page() {
+  const {
+    activeTab,
+    setActiveTab,
+    sandboxBusinessConfig,
+    setSandboxBusinessConfig,
+    sandboxLeads,
+    setSandboxLeads,
+    authStatus,
+    setAuthStatus,
+    authAccessToken,
+    setAuthAccessToken,
+    sessionProfile,
+    setSessionProfile,
+    activeCompanyId,
+    setActiveCompanyId,
+    activeWorkspace,
+    setActiveWorkspace,
+    workspaceError,
+    setWorkspaceError,
+    isAuthenticatedWorkspace,
+    currentWorkspaceRole,
+    isViewerRole,
+    canEditAgentConfig,
+    activeBusinessConfig,
+    activeLeads,
+    getSandboxLeadsStorageKey,
+    getDefaultSandboxLeadsForBusiness,
+    readCompanySandboxLeads,
+    loadCompanyWorkspace,
+    handleLoginSuccess,
+    handleLogout,
+    handleOpenCompanyWorkspace,
+    refreshActiveLeads,
+    triggerLeadWebhooks,
+    handleSaveLead,
+    handleUpdateLead,
+    handleDeleteLead,
+    handleAddSampleLeads,
+    handleSaveCompanyConfig,
+    handleSendPromptToChat,
+    roleDisplayName,
+  } = useSession();
+
+  return (
+    <ChatSimulator
+      businessConfig={activeBusinessConfig}
+      onSaveLead={handleSaveLead}
+      onSelectObjectionTest={handleSendPromptToChat}
+      authAccessToken={isAuthenticatedWorkspace ? authAccessToken : null}
+      activeCompanyId={isAuthenticatedWorkspace ? activeCompanyId : null}
+      isReadOnlyRole={isViewerRole}
+    />
+  );
+}

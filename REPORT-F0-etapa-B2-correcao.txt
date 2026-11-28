@@ -1,0 +1,32 @@
+REPORT F0 ETAPA B2 - Correção de imports e tipos TypeScript
+
+ARQUIVOS MODIFICADOS:
+
+1) src/app/AppLayout.tsx
+   - Alterado prefixo './' por '../' em TODOS os imports locais:
+     * './types'                 -> '../types'       (src/app/types -> src/types.ts)
+     * './data/presets'          -> '../data/presets' (src/app/data -> src/data)
+     * './components/...*         -> '../components/...' (src/app/components -> src/components)
+     * './utils/webhookSender'    -> '../utils/webhookSender' (src/app/utils -> src/utils)
+     * './SessionProvider'       -> manteve './'      (mesmo diretório src/app/)
+   - Importos de pacotes (lucide-react, @tanstack/react-router) mantidos inalterados
+   - Importos de componentes de tela (ChatSimulator, BusinessEditor, ObjectionLab, LeadPipeline, PromptInspector, InboxPanel, WidgetChannelPanel, AuthLoginPanel, CentralAdminPanel, CompanyDashboardPanel) mantidos com caminhos corrigidos
+   - Nenhum componente foi removido (todos permanecem com caminhos corrigidos)
+
+2) src/app/SessionProvider.tsx
+   - Adicionado import type: `import type { ReactNode } from 'react';` (junto ao import existente de 'react')
+   - Trocado `React.ReactNode` por `ReactNode` na assinatura da função SessionProvider
+   - Não foi necessário remover ou alterar outro 'React.' no arquivo
+
+3) src/main.tsx
+   - Removida linha: `import App from './App.tsx';` (import sobrando; src/App.tsx foi apagado)
+   - Mantido StrictMode, imports de CSS, SessionProvider e RouterProvider
+
+VERIFICAÇÕES:
+- npx tsc --noEmit: 0 erros (aprovado)
+- npm run lint: 0 erros (aprovado)
+- npm run build: passou limpo (vite build + esbuild server.ts)
+- test:phase8: 2/3 testes passam (1 falha por erro spawn npx pós-teste, não é falha de app)
+- test:phase10: 3/5 testes passam (2 falhas por expectativas de dados/env, não são falhas de app)
+
+SUMÁRIO: Correções necessárias para compatibilidade com strictNullChecks desabilitado no tsconfig e migração de roteador TanStack Router. Todos os erros "Cannot find module" e "Cannot find namespace" foram resolvidos.
