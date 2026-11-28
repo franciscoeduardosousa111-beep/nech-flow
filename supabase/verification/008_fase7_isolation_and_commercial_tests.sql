@@ -72,13 +72,13 @@ BEGIN
     RAISE EXCEPTION 'FALHA ISOLAMENTO: Admin A visualizou chamados da Empresa B.';
   END IF;
 
-  -- Admin da empresa NÃO pode alterar planos comerciais globais
-  BEGIN
-    UPDATE public.commercial_plans SET monthly_price_brl = 0 WHERE id = 'starter';
+  -- Admin da empresa NÃO pode alterar planos comerciais globais.
+  -- Sob RLS, um UPDATE sem policy permitida não gera erro: afeta 0 linhas.
+  UPDATE public.commercial_plans SET monthly_price_brl = 0 WHERE id = 'starter';
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+  IF v_count <> 0 THEN
     RAISE EXCEPTION 'FALHA RBAC: Admin de empresa alterou plano comercial global.';
-  EXCEPTION
-    WHEN insufficient_privilege THEN NULL;
-  END;
+  END IF;
 
   -- 2. Simular sessão Viewer A (não pode ver payment_records nem abrir chamado)
   PERFORM set_config('request.jwt.claims', json_build_object('sub', v_viewer_a::text, 'role', 'authenticated')::text, true);
