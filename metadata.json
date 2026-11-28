@@ -1,0 +1,6 @@
+{
+  "name": "Robô de Atendimento & Vendas Universal",
+  "description": "Assistente Comercial Inteligente Multinicho para atendimento, conversão de leads, quebra de objeções e fechamento de vendas.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

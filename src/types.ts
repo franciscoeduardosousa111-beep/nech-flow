@@ -1,0 +1,607 @@
+export type LeadTemperature = 'FRIO' | 'MORNO' | 'QUENTE' | 'PRONTO';
+
+export type CustomerIntent =
+  | 'CURIOSIDADE'
+  | 'INFORMAÇÃO'
+  | 'COMPARAÇÃO'
+  | 'INTERESSE'
+  | 'INTENÇÃO DE COMPRA'
+  | 'PRONTO PARA COMPRAR'
+  | 'PÓS-VENDA';
+
+export interface BusinessConfig {
+  id: string;
+  nomeEmpresa: string;
+  nicho: string;
+  icone: string;
+  avatarUrl?: string;
+  slogan?: string;
+  produtosServicos: string;
+  precos: string;
+  promocoes: string;
+  formasPagamento: string;
+  horarios: string;
+  endereco: string;
+  prazos: string;
+  politicaTroca: string;
+  garantias: string;
+  linkPagamento: string;
+  linkSite: string;
+  whatsapp: string;
+  instagram: string;
+  atendimentoHumano: string;
+  perguntasFrequentes: string;
+  tomDeVoz?: string;
+}
+
+export interface InternalAnalysis {
+  intent: CustomerIntent;
+  leadScore: LeadTemperature;
+  customerNeeds: string;
+  objectionDetected: string | null;
+  objectionStrategy: string | null;
+  recommendedProduct: string | null;
+  nextStep: string;
+  isWarmSignal: boolean;
+  requiresHumanHandover: boolean;
+  handoverReason?: string;
+  suggestedQuickReplies?: string[];
+  extractedLeadData: {
+    name?: string;
+    phone?: string;
+    email?: string;
+    productInterest?: string;
+    budget?: string;
+    urgency?: string;
+  };
+}
+
+export interface AIMetaInfo {
+  source: 'gemini' | 'local_fallback';
+  modelUsed?: string | null;
+  isFallback: boolean;
+  fallbackReason?: string | null;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant' | 'system';
+  content: string;
+  timestamp: string;
+  analysis?: InternalAnalysis;
+  isHandoverTriggered?: boolean;
+  meta?: AIMetaInfo;
+}
+
+export interface LeadItem {
+  id: string;
+  nome: string;
+  telefone?: string;
+  email?: string;
+  produtoInteresse?: string;
+  temperatura: LeadTemperature;
+  intencao: CustomerIntent;
+  necessidade?: string;
+  orcamento?: string;
+  urgencia?: string;
+  status: 'em_atendimento' | 'ganho_fechado' | 'encaminhado_humano' | 'recuperacao';
+  valorEstimado?: number;
+  dataCriacao: string;
+  ultimaMensagem: string;
+  mensagensTotal: number;
+  origem?: 'simulator' | 'web_widget' | 'inbox';
+}
+
+export interface ObjectionTestScenario {
+  id: string;
+  title: string;
+  category: string;
+  customerPrompt: string;
+  contextHint: string;
+  expectedTactic: string;
+}
+
+export interface WebhookConfig {
+  enabled: boolean;
+  url: string;
+  secretToken?: string;
+  secretTokenHint?: string | null;
+  events: {
+    leadClosed: boolean;
+    leadQualified: boolean;
+    humanHandover: boolean;
+  };
+}
+
+export interface WebhookDeliveryLog {
+  id: string;
+  timestamp: string;
+  event: string;
+  url: string;
+  status: 'success' | 'error';
+  statusCode?: number;
+  durationMs: number;
+  payloadSummary: string;
+  response?: string;
+}
+
+// ============================================================================
+// NECHLABS SMART BUSINESS — FASE 2: MULTI-TENANT & RBAC TYPES
+// ============================================================================
+
+export type PlatformRole = 'superadmin_nech' | 'standard_user';
+export type CompanyRole = 'company_admin' | 'company_agent' | 'company_viewer';
+export type CompanyStatus = 'active' | 'inactive' | 'suspended';
+export type AttendanceMode = 'bot' | 'human' | 'closed';
+export type ChannelType = 'simulator' | 'whatsapp' | 'web_widget' | 'instagram' | 'api';
+
+export interface TenantActor {
+  userId: string;
+  globalRole: PlatformRole;
+  memberships: Array<{
+    companyId: string;
+    role: CompanyRole;
+    isActive: boolean;
+  }>;
+}
+
+export interface CompanyRecord {
+  id: string;
+  slug: string;
+  name: string;
+  niche: string;
+  status: CompanyStatus;
+  plan_tier: 'starter' | 'pro' | 'enterprise';
+  onboarding_status?: OnboardingStatus;
+  subscription_status?: SubscriptionStatus;
+  trial_ends_at?: string | null;
+  monthly_ai_requests_limit?: number;
+  monthly_tokens_limit?: number;
+  created_by?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CompanyMemberRecord {
+  id: string;
+  company_id: string;
+  user_id: string;
+  role: CompanyRole;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AgentConfigRecord {
+  id: string;
+  company_id: string;
+  agent_name: string;
+  is_active: boolean;
+  ai_model: string;
+  voice_tone: string;
+  business_data: BusinessConfig;
+  fallback_message: string;
+  version: number;
+  updated_by?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ContactRecord {
+  id: string;
+  company_id: string;
+  name: string;
+  phone?: string | null;
+  email?: string | null;
+  external_id?: string | null;
+  metadata: Record<string, any>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ConversationRecord {
+  id: string;
+  company_id: string;
+  contact_id: string;
+  channel_id?: string | null;
+  channel_type: ChannelType;
+  attendance_mode: AttendanceMode;
+  paused_until?: string | null;
+  assigned_user_id?: string | null;
+  last_message_at: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MessageRecord {
+  id: string;
+  company_id: string;
+  conversation_id: string;
+  sender_type: 'contact' | 'bot' | 'human_agent' | 'system';
+  sender_user_id?: string | null;
+  content: string;
+  ai_analysis?: InternalAnalysis | null;
+  ai_model_used?: string | null;
+  used_fallback: boolean;
+  fallback_reason?: string | null;
+  created_at: string;
+}
+
+export interface HandoverRecord {
+  id: string;
+  company_id: string;
+  conversation_id: string;
+  lead_id?: string | null;
+  assigned_user_id?: string | null;
+  reason: string;
+  summary: Record<string, any>;
+  status: 'pending' | 'in_progress' | 'resolved';
+  resolved_at?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ChannelRecord {
+  id: string;
+  company_id: string;
+  channel_type: ChannelType;
+  is_enabled: boolean;
+  external_identifier?: string | null;
+  allowed_origins: string[];
+  config_public: Record<string, any>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SystemLogRecord {
+  id: string;
+  company_id?: string | null;
+  level: 'info' | 'warn' | 'error';
+  source: 'ai' | 'webhook' | 'auth' | 'db' | 'channel' | 'system';
+  reason_code?: string | null;
+  message: string;
+  details: Record<string, any>;
+  created_at: string;
+}
+
+export interface DatabaseStatus {
+  provider: 'supabase_postgres';
+  configured: boolean;
+  mode: 'supabase_ready' | 'unconfigured_sandbox';
+  missingEnvVars: string[];
+  encryptionConfigured: boolean;
+}
+
+// ============================================================================
+// NECHLABS SMART BUSINESS — FASE 3: AUTH, CENTRAL PANEL & WORKSPACE TYPES
+// ============================================================================
+
+export interface AuthMembershipSummary {
+  companyId: string;
+  companyName: string;
+  companySlug: string;
+  companyStatus: CompanyStatus;
+  role: CompanyRole;
+  isActive: boolean;
+}
+
+export interface AuthSessionProfile {
+  userId: string;
+  email: string;
+  fullName: string;
+  globalRole: PlatformRole;
+  memberships: AuthMembershipSummary[];
+}
+
+export interface AuthStatusInfo {
+  configured: boolean;
+  mode: 'supabase_ready' | 'unconfigured_sandbox';
+  authProvider: 'supabase_auth';
+  missingEnvVars: string[];
+  rolesSupported: Array<PlatformRole | CompanyRole>;
+}
+
+export interface CentralCompanySummary {
+  id: string;
+  slug: string;
+  name: string;
+  niche: string;
+  status: CompanyStatus;
+  plan_tier: 'starter' | 'pro' | 'enterprise';
+  onboarding_status: OnboardingStatus;
+  subscription_status: SubscriptionStatus;
+  trial_ends_at: string | null;
+  monthly_ai_requests_limit: number;
+  monthly_tokens_limit: number;
+  created_at: string;
+  updated_at: string;
+  agentActive: boolean;
+  agentName: string;
+  aiModel: string;
+  totalLeads: number;
+  totalConversations: number;
+  totalMembers: number;
+  metrics: AgentMonitoringMetrics;
+  usage: AiUsageSummary;
+}
+
+export interface CentralDashboardOverview {
+  totals: {
+    companiesTotal: number;
+    companiesActive: number;
+    companiesSuspended: number;
+    agentsActive: number;
+    totalLeads: number;
+    totalConversations: number;
+    pendingHandovers: number;
+    messagesReceived: number;
+    aiReplies: number;
+    qualifiedLeads: number;
+    attendanceErrors: number;
+    aiRequestsTotal: number;
+    totalTokens: number;
+    estimatedCostUsd: number;
+    openSupportRequests: number;
+  };
+  companies: CentralCompanySummary[];
+  recentLogs: SystemLogRecord[];
+  plans: CommercialPlanRecord[];
+  supportRequests: SupportRequestRecord[];
+  isDemonstrationData?: boolean;
+}
+
+export interface CompanyWorkspacePayload {
+  company: CompanyRecord;
+  role: CompanyRole | 'superadmin_nech';
+  agentConfig: AgentConfigRecord | null;
+  leads: LeadItem[];
+  conversationsCount: number;
+  membersCount: number;
+  webhookConfigSummary: {
+    enabled: boolean;
+    url: string;
+    secretTokenHint: string | null;
+    events: WebhookConfig['events'];
+  } | null;
+}
+
+// ============================================================================
+// NECHLABS SMART BUSINESS — FASE 4 & 5: WEBHOOK SECURITY, LGPD & INBOX TYPES
+// ============================================================================
+
+export type ConversationStatus = 'open' | 'waiting_human' | 'in_human_care' | 'resolved';
+
+export interface WebhookServerConfigView {
+  enabled: boolean;
+  url: string;
+  hasSecretToken: boolean;
+  secretTokenHint: string | null;
+  events: WebhookConfig['events'];
+  logs: WebhookDeliveryLog[];
+}
+
+export interface LgpdRetentionPolicy {
+  companyId: string;
+  retentionDays: number;
+}
+
+export interface ConversationCrmNote {
+  id: string;
+  company_id: string;
+  conversation_id: string;
+  lead_id?: string | null;
+  author_user_id?: string | null;
+  note_type: 'note' | 'mode_change' | 'status_change' | 'lead_update';
+  content: string;
+  metadata?: Record<string, any>;
+  created_at: string;
+}
+
+export interface InboxConversationSummary {
+  id: string;
+  company_id: string;
+  contact_id: string;
+  contactName: string;
+  contactPhone?: string | null;
+  contactEmail?: string | null;
+  channel_type: ChannelType;
+  attendance_mode: AttendanceMode;
+  status: ConversationStatus;
+  last_message_at: string;
+  last_message_preview: string;
+  last_sender_type: 'contact' | 'bot' | 'human_agent' | 'system';
+  assigned_user_id?: string | null;
+  leadTemperature?: LeadTemperature | null;
+  leadStatus?: LeadItem['status'] | null;
+  leadId?: string | null;
+}
+
+export interface InboxConversationDetail {
+  conversation: InboxConversationSummary;
+  contact: ContactRecord;
+  messages: MessageRecord[];
+  lead: LeadItem | null;
+  crmNotes: ConversationCrmNote[];
+}
+
+// ============================================================================
+// NECHLABS SMART BUSINESS — FASE 6: WEB WIDGET CHANNEL TYPES
+// ============================================================================
+
+export interface WebWidgetAppearanceConfig {
+  title: string;
+  subtitle: string;
+  welcomeMessage: string;
+  primaryColor: string;
+  position: 'bottom-right' | 'bottom-left';
+  placeholder: string;
+  allowPreviewOrigin: boolean;
+}
+
+export interface WebWidgetChannelView {
+  id: string;
+  companyId: string;
+  widgetId: string;
+  isEnabled: boolean;
+  allowedOrigins: string[];
+  config: WebWidgetAppearanceConfig;
+  updatedAt?: string;
+}
+
+export interface WidgetPublicBootstrap {
+  widgetId: string;
+  companyName: string;
+  config: WebWidgetAppearanceConfig;
+  environmentMode: 'supabase_ready' | 'sandbox_test';
+}
+
+export interface WidgetVisibleMessage {
+  id: string;
+  senderType: 'contact' | 'bot' | 'human_agent';
+  content: string;
+  createdAt: string;
+}
+
+// ============================================================================
+// NECHLABS SMART BUSINESS — FASE 7: MONITORING, COMMERCIAL PREP & SUPPORT
+// ============================================================================
+
+export type OnboardingStatus = 'setup_pending' | 'configuring' | 'live' | 'paused';
+export type SubscriptionStatus = 'trial' | 'active' | 'past_due' | 'suspended' | 'cancelled';
+
+export interface CommercialPlanRecord {
+  id: 'starter' | 'pro' | 'enterprise';
+  display_name: string;
+  description: string;
+  monthly_price_brl: number;
+  monthly_ai_requests_limit: number;
+  monthly_tokens_limit: number;
+  max_team_members: number;
+  default_trial_days: number;
+  is_active: boolean;
+}
+
+export interface AgentMonitoringMetrics {
+  messagesReceived: number;
+  aiReplies: number;
+  conversationsStarted: number;
+  conversationsResolved: number;
+  qualifiedLeads: number;
+  humanHandovers: number;
+  attendanceErrors: number;
+}
+
+export interface AiUsageSummary {
+  requestsTotal: number;
+  measuredTokens: number;
+  estimatedTokens: number;
+  totalTokens: number;
+  estimatedCostUsd: number;
+  fallbackCount: number;
+  requestsLimit: number;
+  tokensLimit: number;
+  requestsPct: number;
+  tokensPct: number;
+  alertLevel: 'ok' | 'approaching' | 'limit_reached';
+  hasMeasuredData: boolean;
+}
+
+export interface PaymentRecord {
+  id: string;
+  company_id: string;
+  reference_month: string;
+  amount_brl: number;
+  status: 'pending' | 'paid' | 'overdue' | 'waived';
+  payment_method_note: string;
+  paid_at?: string | null;
+  notes: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SupportRequestRecord {
+  id: string;
+  company_id: string;
+  companyName?: string;
+  requested_by?: string | null;
+  subject: string;
+  category: 'duvida' | 'configuracao' | 'erro_tecnico' | 'ajuste_comercial';
+  message: string;
+  priority: 'normal' | 'alta';
+  status: 'open' | 'in_progress' | 'resolved';
+  admin_response?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SystemHealthSnapshot {
+  checkedAt: string;
+  uptimeSeconds: number;
+  apis: {
+    status: string;
+    chatRoute: string;
+    widgetRoute: string;
+    authRoute: string;
+  };
+  database: {
+    status: string;
+    provider: string;
+    missingEnvVars: string[];
+    encryptionConfigured: boolean;
+  };
+  ai: {
+    status: string;
+    recentErrorsCount: number;
+    recentErrors: Array<{ timestamp: string; model: string; reasonCode: string; message: string }>;
+  };
+  webhooks: {
+    recentErrorsCount: number;
+    recentErrors: Array<{ timestamp: string; statusCode: number; targetHost: string; message: string }>;
+  };
+  serverErrors: Array<{
+    id: string;
+    timestamp: string;
+    level: string;
+    source: string;
+    code: string;
+    message: string;
+  }>;
+  recentEvents: Array<{
+    id: string;
+    timestamp: string;
+    level: string;
+    source: string;
+    code: string;
+    message: string;
+  }>;
+}
+
+export interface CompanyIndicatorsPayload {
+  companyId: string;
+  companyName: string;
+  dataOrigin: 'supabase_postgres' | 'sandbox_session';
+  metrics: AgentMonitoringMetrics;
+  usage: AiUsageSummary;
+  plan: CommercialPlanRecord | null;
+  commercial: {
+    onboardingStatus: OnboardingStatus;
+    subscriptionStatus: SubscriptionStatus;
+    trialEndsAt: string | null;
+    monthlyAiRequestsLimit: number;
+    monthlyTokensLimit: number;
+  };
+  supportRequests: SupportRequestRecord[];
+  paymentRecords?: PaymentRecord[];
+}
+
+export interface CentralCompanyMonitoringDetail {
+  company: CentralCompanySummary;
+  membersCount: number;
+  paymentRecords: PaymentRecord[];
+  supportRequests: SupportRequestRecord[];
+  recentLogs: SystemLogRecord[];
+}
+
+
+
+

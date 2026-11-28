@@ -1,0 +1,1549 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Activity,
+  AlertTriangle,
+  Bot,
+  Building2,
+  Check,
+  CreditCard,
+  Crown,
+  Edit3,
+  Eye,
+  ExternalLink,
+  HelpCircle,
+  MessageSquare,
+  PhoneCall,
+  Plus,
+  Power,
+  RefreshCw,
+  Server,
+  ShieldAlert,
+  Users,
+  X,
+} from 'lucide-react';
+import {
+  AuthSessionProfile,
+  AuthStatusInfo,
+  CentralCompanyMonitoringDetail,
+  CentralCompanySummary,
+  CentralDashboardOverview,
+  CommercialPlanRecord,
+  OnboardingStatus,
+  SubscriptionStatus,
+  SupportRequestRecord,
+  SystemHealthSnapshot,
+} from '../types';
+import { NICHE_PRESETS } from '../data/presets';
+
+interface CentralAdminPanelProps {
+  authStatus: AuthStatusInfo | null;
+  authAccessToken: string | null;
+  sessionProfile: AuthSessionProfile | null;
+  onOpenCompanyWorkspace: (companyId: string) => void;
+  onGoToLogin: () => void;
+}
+
+type CentralSubTab = 'companies' | 'monitoring' | 'commercial' | 'health' | 'support';
+
+function buildDemoCentralOverview(): CentralDashboardOverview {
+  const nowIso = new Date().toISOString();
+  const trialIso = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString();
+  const demoPlans: CommercialPlanRecord[] = [
+    {
+      id: 'starter',
+      display_name: 'Starter',
+      description: 'Atendente inteligente + Widget de site + Inbox para pequenas operações.',
+      monthly_price_brl: 197,
+      monthly_ai_requests_limit: 1000,
+      monthly_tokens_limit: 500000,
+      max_team_members: 3,
+      default_trial_days: 14,
+      is_active: true,
+    },
+    {
+      id: 'pro',
+      display_name: 'Pro',
+      description: 'Maior capacidade de atendimentos simultâneos, webhooks e equipe ampliada.',
+      monthly_price_brl: 497,
+      monthly_ai_requests_limit: 5000,
+      monthly_tokens_limit: 2500000,
+      max_team_members: 10,
+      default_trial_days: 14,
+      is_active: true,
+    },
+    {
+      id: 'enterprise',
+      display_name: 'Enterprise',
+      description: 'Operação corporativa com limites estendidos e suporte prioritário NechLabs.',
+      monthly_price_brl: 997,
+      monthly_ai_requests_limit: 25000,
+      monthly_tokens_limit: 12000000,
+      max_team_members: 50,
+      default_trial_days: 30,
+      is_active: true,
+    },
+  ];
+
+  const demoCompanies: CentralCompanySummary[] = [
+    {
+      id: 'demo-company-odonto',
+      slug: 'clinica-odonto-prime-demo',
+      name: 'Clínica Odonto Prime (Demo)',
+      niche: 'Odontologia & Estética',
+      status: 'active',
+      plan_tier: 'pro',
+      onboarding_status: 'live',
+      subscription_status: 'active',
+      trial_ends_at: null,
+      monthly_ai_requests_limit: 5000,
+      monthly_tokens_limit: 2500000,
+      created_at: nowIso,
+      updated_at: nowIso,
+      agentActive: true,
+      agentName: 'Assistente Clara Odonto',
+      aiModel: 'gemini-4-hydrogen',
+      totalLeads: 18,
+      totalConversations: 24,
+      totalMembers: 4,
+      metrics: {
+        messagesReceived: 92,
+        aiReplies: 89,
+        conversationsStarted: 24,
+        conversationsResolved: 16,
+        qualifiedLeads: 11,
+        humanHandovers: 3,
+        attendanceErrors: 0,
+      },
+      usage: {
+        requestsTotal: 89,
+        measuredTokens: 118400,
+        estimatedTokens: 0,
+        totalTokens: 118400,
+        estimatedCostUsd: 0.0421,
+        fallbackCount: 0,
+        requestsLimit: 5000,
+        tokensLimit: 2500000,
+        requestsPct: 2,
+        tokensPct: 5,
+        alertLevel: 'ok',
+        hasMeasuredData: true,
+      },
+    },
+    {
+      id: 'demo-company-padaria',
+      slug: 'padaria-sabor-casa-demo',
+      name: 'Padaria Sabor da Casa (Demo)',
+      niche: 'Alimentação & Encomendas',
+      status: 'active',
+      plan_tier: 'starter',
+      onboarding_status: 'configuring',
+      subscription_status: 'trial',
+      trial_ends_at: trialIso,
+      monthly_ai_requests_limit: 1000,
+      monthly_tokens_limit: 500000,
+      created_at: nowIso,
+      updated_at: nowIso,
+      agentActive: true,
+      agentName: 'Atendente Sabor da Casa',
+      aiModel: 'gemini-4-hydrogen',
+      totalLeads: 14,
+      totalConversations: 31,
+      totalMembers: 2,
+      metrics: {
+        messagesReceived: 145,
+        aiReplies: 140,
+        conversationsStarted: 31,
+        conversationsResolved: 22,
+        qualifiedLeads: 9,
+        humanHandovers: 5,
+        attendanceErrors: 1,
+      },
+      usage: {
+        requestsTotal: 840,
+        measuredTokens: 412000,
+        estimatedTokens: 8200,
+        totalTokens: 420200,
+        estimatedCostUsd: 0.1489,
+        fallbackCount: 1,
+        requestsLimit: 1000,
+        tokensLimit: 500000,
+        requestsPct: 84,
+        tokensPct: 84,
+        alertLevel: 'approaching',
+        hasMeasuredData: true,
+      },
+    },
+  ];
+
+  return {
+    totals: {
+      companiesTotal: 2,
+      companiesActive: 2,
+      companiesSuspended: 0,
+      agentsActive: 2,
+      totalLeads: 32,
+      totalConversations: 55,
+      pendingHandovers: 2,
+      messagesReceived: 237,
+      aiReplies: 229,
+      qualifiedLeads: 20,
+      attendanceErrors: 1,
+      aiRequestsTotal: 929,
+      totalTokens: 538600,
+      estimatedCostUsd: 0.191,
+      openSupportRequests: 1,
+    },
+    companies: demoCompanies,
+    recentLogs: [],
+    plans: demoPlans,
+    supportRequests: [
+      {
+        id: 'demo-support-1',
+        company_id: 'demo-company-padaria',
+        companyName: 'Padaria Sabor da Casa (Demo)',
+        subject: 'Exemplo: Solicitação de ajuste de cardápio no prompt',
+        category: 'configuracao',
+        message: 'Demonstração visual de chamado enviado pelo cliente no Painel da Empresa.',
+        priority: 'normal',
+        status: 'open',
+        admin_response: null,
+        created_at: nowIso,
+        updated_at: nowIso,
+      },
+    ],
+    isDemonstrationData: true,
+  };
+}
+
+export function CentralAdminPanel({
+  authStatus,
+  authAccessToken,
+  sessionProfile,
+  onOpenCompanyWorkspace,
+  onGoToLogin,
+}: CentralAdminPanelProps) {
+  const [subTab, setSubTab] = useState<CentralSubTab>('companies');
+  const [overview, setOverview] = useState<CentralDashboardOverview | null>(null);
+  const [systemHealth, setSystemHealth] = useState<SystemHealthSnapshot | null>(null);
+  const [sandboxSupport, setSandboxSupport] = useState<SupportRequestRecord[]>([]);
+  const [useDemoMode, setUseDemoMode] = useState(false);
+
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
+
+  // Create company state
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newSlug, setNewSlug] = useState('');
+  const [newNiche, setNewNiche] = useState('');
+  const [newPlan, setNewPlan] = useState<'starter' | 'pro' | 'enterprise'>('starter');
+  const [newPresetId, setNewPresetId] = useState(NICHE_PRESETS[0]?.id || '');
+  const [isSaving, setIsSaving] = useState(false);
+
+  // Edit company inline state
+  const [editingCompany, setEditingCompany] = useState<CentralCompanySummary | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editNiche, setEditNiche] = useState('');
+  const [editPlan, setEditPlan] = useState<'starter' | 'pro' | 'enterprise'>('starter');
+  const [editOnboarding, setEditOnboarding] = useState<OnboardingStatus>('configuring');
+  const [editSubscription, setEditSubscription] = useState<SubscriptionStatus>('trial');
+  const [editReqLimit, setEditReqLimit] = useState(1000);
+  const [editTokLimit, setEditTokLimit] = useState(500000);
+
+  // Individual company monitoring drawer
+  const [selectedDetail, setSelectedDetail] = useState<CentralCompanyMonitoringDetail | null>(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+
+  // Commercial manual payment form
+  const [payCompanyId, setPayCompanyId] = useState('');
+  const [payMonth, setPayMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [payAmount, setPayAmount] = useState('197');
+  const [payStatus, setPayStatus] = useState<'pending' | 'paid' | 'overdue' | 'waived'>('paid');
+  const [payMethodNote, setPayMethodNote] = useState('PIX / Transferência combinada');
+  const [payNotes, setPayNotes] = useState('');
+
+  // Support response inline state
+  const [replyTargetId, setReplyTargetId] = useState<string | null>(null);
+  const [replyText, setReplyText] = useState('');
+  const [replyStatus, setReplyStatus] = useState<'open' | 'in_progress' | 'resolved'>('resolved');
+
+  const isSuperAdmin = sessionProfile?.globalRole === 'superadmin_nech';
+  const isConfigured = Boolean(authStatus?.configured);
+
+  const loadRuntimeHealth = async () => {
+    if (isConfigured) {
+      setSandboxSupport([]);
+      return;
+    }
+    try {
+      const res = await fetch('/api/system/health-runtime');
+      if (res.ok) {
+        const data = await res.json();
+        setSystemHealth(data);
+      }
+    } catch {
+      // ignore
+    }
+    try {
+      const supRes = await fetch('/api/sandbox/support-requests');
+      if (supRes.ok) {
+        const supData = await supRes.json();
+        setSandboxSupport(supData.requests || []);
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  const loadOverview = async () => {
+    await loadRuntimeHealth();
+    if (!isConfigured || !authAccessToken || !isSuperAdmin) {
+      if (useDemoMode) {
+        setOverview(buildDemoCentralOverview());
+      } else {
+        setOverview(null);
+      }
+      return;
+    }
+
+    setIsLoading(true);
+    setErrorMsg(null);
+    try {
+      const [ovRes, healthRes] = await Promise.all([
+        fetch('/api/central/overview', {
+          headers: { Authorization: `Bearer ${authAccessToken}` },
+        }),
+        fetch('/api/central/system-health', {
+          headers: { Authorization: `Bearer ${authAccessToken}` },
+        }),
+      ]);
+      const data = await ovRes.json().catch(() => ({}));
+      if (!ovRes.ok) {
+        throw new Error(data?.error || 'Não foi possível carregar os dados do painel central.');
+      }
+      setOverview(data);
+      if (data?.companies?.length && !payCompanyId) {
+        setPayCompanyId(data.companies[0].id);
+      }
+      if (healthRes.ok) {
+        setSystemHealth(await healthRes.json());
+      }
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Erro ao carregar Painel Central NechLabs.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadOverview();
+  }, [isConfigured, authAccessToken, isSuperAdmin, useDemoMode]);
+
+  const handleInspectCompany = async (company: CentralCompanySummary) => {
+    if (overview?.isDemonstrationData) {
+      setSelectedDetail({
+        company,
+        membersCount: company.totalMembers,
+        paymentRecords: [
+          {
+            id: 'demo-pay-1',
+            company_id: company.id,
+            reference_month: new Date().toISOString().slice(0, 7),
+            amount_brl: company.plan_tier === 'pro' ? 497 : 197,
+            status: 'paid',
+            payment_method_note: 'PIX manual (Demonstração)',
+            paid_at: new Date().toISOString(),
+            notes: 'Registro ilustrativo de demonstração',
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          },
+        ],
+        supportRequests: overview.supportRequests.filter((r) => r.company_id === company.id),
+        recentLogs: [],
+      });
+      return;
+    }
+
+    if (!authAccessToken) return;
+    setLoadingDetail(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch(`/api/central/companies/${company.id}/monitoring`, {
+        headers: { Authorization: `Bearer ${authAccessToken}` },
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error || 'Falha ao carregar detalhes da empresa.');
+      setSelectedDetail(json);
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Erro ao inspecionar empresa.');
+    } finally {
+      setLoadingDetail(false);
+    }
+  };
+
+  const handleCreateCompany = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!authAccessToken || isSaving) return;
+    setIsSaving(true);
+    setErrorMsg(null);
+
+    try {
+      const res = await fetch('/api/central/companies', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authAccessToken}`,
+        },
+        body: JSON.stringify({
+          name: newName,
+          slug: newSlug || undefined,
+          niche: newNiche,
+          plan_tier: newPlan,
+          presetId: newPresetId,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || 'Erro ao criar empresa.');
+
+      setNewName('');
+      setNewSlug('');
+      setNewNiche('');
+      setShowCreateForm(false);
+      setStatusNotice('Empresa criada com sucesso e configurada em modo Trial.');
+      await loadOverview();
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Falha ao cadastrar empresa.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleToggleStatus = async (company: CentralCompanySummary) => {
+    if (overview?.isDemonstrationData) {
+      setStatusNotice('Modo Demonstração é apenas visualização local; alterações reais exigem PostgreSQL/Supabase configurado.');
+      return;
+    }
+    if (!authAccessToken) return;
+    const nextStatus = company.status === 'active' ? 'suspended' : 'active';
+    setErrorMsg(null);
+
+    try {
+      const res = await fetch(`/api/central/companies/${company.id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authAccessToken}`,
+        },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || 'Falha ao atualizar status da empresa.');
+      setStatusNotice(
+        nextStatus === 'suspended'
+          ? `Empresa "${company.name}" suspensa com sucesso (demais empresas não foram afetadas).`
+          : `Empresa "${company.name}" reativada.`
+      );
+      await loadOverview();
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Erro ao alterar status da empresa.');
+    }
+  };
+
+  const startEdit = (company: CentralCompanySummary) => {
+    setEditingCompany(company);
+    setEditName(company.name);
+    setEditNiche(company.niche);
+    setEditPlan(company.plan_tier);
+    setEditOnboarding(company.onboarding_status);
+    setEditSubscription(company.subscription_status);
+    setEditReqLimit(company.monthly_ai_requests_limit);
+    setEditTokLimit(company.monthly_tokens_limit);
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (overview?.isDemonstrationData) {
+      setEditingCompany(null);
+      setStatusNotice('Edição simulada no Modo Demonstração (não gravada em banco).');
+      return;
+    }
+    if (!authAccessToken || !editingCompany || isSaving) return;
+    setIsSaving(true);
+    setErrorMsg(null);
+
+    try {
+      const res = await fetch(`/api/central/companies/${editingCompany.id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authAccessToken}`,
+        },
+        body: JSON.stringify({
+          name: editName,
+          niche: editNiche,
+          plan_tier: editPlan,
+          onboarding_status: editOnboarding,
+          subscription_status: editSubscription,
+          monthly_ai_requests_limit: Number(editReqLimit),
+          monthly_tokens_limit: Number(editTokLimit),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || 'Erro ao salvar alterações da empresa.');
+      setEditingCompany(null);
+      setStatusNotice('Configurações e limites da empresa atualizados.');
+      await loadOverview();
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Erro ao editar empresa.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleRecordManualPayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (overview?.isDemonstrationData || !authAccessToken || !payCompanyId) {
+      setStatusNotice('Pagamentos manuais reais são gravados após configurar o Supabase PostgreSQL.');
+      return;
+    }
+    setErrorMsg(null);
+    try {
+      const res = await fetch(`/api/central/companies/${payCompanyId}/payments`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authAccessToken}`,
+        },
+        body: JSON.stringify({
+          reference_month: payMonth,
+          amount_brl: Number(payAmount),
+          status: payStatus,
+          payment_method_note: payMethodNote,
+          notes: payNotes,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || 'Falha ao registrar pagamento manual.');
+      setPayNotes('');
+      setStatusNotice('Registro administrativo de pagamento salvo.');
+      await loadOverview();
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Erro ao registrar pagamento manual.');
+    }
+  };
+
+  const handleReplySupport = async (requestId: string) => {
+    if (overview?.isDemonstrationData || !authAccessToken) {
+      setReplyTargetId(null);
+      setStatusNotice('Resposta simulada no Modo Demonstração.');
+      return;
+    }
+    try {
+      const res = await fetch(`/api/central/support-requests/${requestId}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authAccessToken}`,
+        },
+        body: JSON.stringify({
+          status: replyStatus,
+          admin_response: replyText,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || 'Erro ao responder chamado.');
+      setReplyTargetId(null);
+      setReplyText('');
+      setStatusNotice('Chamado atualizado com sucesso.');
+      await loadOverview();
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Falha ao atualizar chamado.');
+    }
+  };
+
+  const canRenderFullCentral = (isConfigured && isSuperAdmin) || useDemoMode;
+  const totals = overview?.totals;
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center">
+              <Crown className="w-5 h-5 text-amber-400" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-lg font-semibold text-gray-900">Painel Central NechLabs</h2>
+                {overview?.isDemonstrationData && (
+                  <span className="px-2 py-0.5 rounded-md bg-amber-100 border border-amber-300 text-amber-900 text-[11px] font-bold">
+                    DADOS DE DEMONSTRAÇÃO (NÃO PERSISTIDOS)
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-gray-500">
+                {isConfigured && isSuperAdmin
+                  ? `Administração multiempresa · SuperAdmin: ${sessionProfile?.email}`
+                  : 'Monitoramento operacional, consumo de IA, planos comerciais, saúde técnica e suporte'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={loadOverview}
+              disabled={isLoading}
+              className="px-3.5 py-2 rounded-xl border border-gray-200 hover:bg-gray-50 text-xs font-semibold text-gray-700 flex items-center gap-1.5 cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+              <span>Atualizar</span>
+            </button>
+
+            {!isConfigured && (
+              <button
+                type="button"
+                onClick={() => setUseDemoMode((v) => !v)}
+                className={`px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer ${
+                  useDemoMode
+                    ? 'bg-amber-100 border-amber-300 text-amber-950'
+                    : 'bg-slate-900 border-slate-900 text-white hover:bg-slate-800'
+                }`}
+              >
+                {useDemoMode ? 'Fechar Demonstração' : 'Ver Demonstração do Painel Central'}
+              </button>
+            )}
+
+            {isConfigured && isSuperAdmin && (
+              <button
+                type="button"
+                onClick={() => setShowCreateForm((v) => !v)}
+                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Nova Empresa</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Sub-navigation */}
+        <div className="flex gap-1.5 border-t border-gray-100 pt-3 overflow-x-auto">
+          {[
+            { id: 'companies' as const, label: 'Empresas & Gestão', icon: Building2 },
+            { id: 'monitoring' as const, label: 'Monitoramento & Consumo IA', icon: Activity },
+            { id: 'commercial' as const, label: 'Planos & Pagamentos Manuais', icon: CreditCard },
+            { id: 'health' as const, label: 'Saúde do Sistema', icon: Server },
+            { id: 'support' as const, label: 'Chamados de Suporte', icon: HelpCircle },
+          ].map((item) => {
+            const Icon = item.icon;
+            const active = subTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setSubTab(item.id)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                  active
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {errorMsg && (
+          <div className="p-3 rounded-xl border border-red-200 bg-red-50 text-xs text-red-700 font-medium">
+            {errorMsg}
+          </div>
+        )}
+        {statusNotice && (
+          <div className="p-3 rounded-xl border border-indigo-200 bg-indigo-50 text-xs text-indigo-800 font-medium flex items-center justify-between gap-2">
+            <span>{statusNotice}</span>
+            <button type="button" onClick={() => setStatusNotice(null)} className="text-indigo-600 hover:underline cursor-pointer">
+              Fechar
+            </button>
+          </div>
+        )}
+
+        {/* Create Company Form */}
+        {showCreateForm && isConfigured && isSuperAdmin && (
+          <form
+            onSubmit={handleCreateCompany}
+            className="pt-4 border-t border-gray-200 grid grid-cols-1 md:grid-cols-5 gap-3 items-end"
+          >
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">Nome da empresa</label>
+              <input
+                type="text"
+                required
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder="Ex: Clínica Sorriso Real"
+                className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">Slug (opcional)</label>
+              <input
+                type="text"
+                value={newSlug}
+                onChange={(e) => setNewSlug(e.target.value)}
+                placeholder="clinica-sorriso-real"
+                className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">Nicho / Segmento</label>
+              <input
+                type="text"
+                required
+                value={newNiche}
+                onChange={(e) => setNewNiche(e.target.value)}
+                placeholder="Ex: Odontologia"
+                className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">Modelo Base + Plano</label>
+              <div className="flex gap-1.5">
+                <select
+                  value={newPresetId}
+                  onChange={(e) => setNewPresetId(e.target.value)}
+                  className="w-full px-2.5 py-2 rounded-xl border border-gray-300 text-xs bg-white"
+                >
+                  {NICHE_PRESETS.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.nicho.split('&')[0].trim()}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={newPlan}
+                  onChange={(e) => setNewPlan(e.target.value as any)}
+                  className="px-2.5 py-2 rounded-xl border border-gray-300 text-xs bg-white"
+                >
+                  <option value="starter">Starter</option>
+                  <option value="pro">Pro</option>
+                  <option value="enterprise">Enterprise</option>
+                </select>
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                disabled={isSaving}
+                className="flex-1 py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
+              >
+                {isSaving ? 'Criando...' : 'Cadastrar'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowCreateForm(false)}
+                className="py-2 px-3 rounded-xl border border-gray-300 text-xs font-semibold text-gray-600 cursor-pointer"
+              >
+                Cancelar
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+
+      {/* SUBTAB: HEALTH (Always accessible in local dev or SuperAdmin without exposing secrets) */}
+      {subTab === 'health' && (
+        <div className="space-y-4">
+          <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm space-y-4">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <h3 className="text-sm font-semibold text-gray-900">
+                  Saúde Técnica do Servidor e Serviços
+                </h3>
+                <p className="text-xs text-gray-500">
+                  Telemetria sanitizada em tempo real. Chaves secretas e dados pessoais nunca são exibidos aqui.
+                </p>
+              </div>
+              {systemHealth && (
+                <span className="text-xs text-gray-500 font-mono">
+                  Uptime: {systemHealth.uptimeSeconds}s
+                </span>
+              )}
+            </div>
+
+            {systemHealth ? (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                  <div className="rounded-xl border border-gray-200 p-4 bg-gray-50/70">
+                    <p className="text-gray-500 font-medium">APIs & Rotas Principais</p>
+                    <p className="font-bold text-emerald-700 mt-1">Operacionais</p>
+                    <p className="text-[11px] text-gray-500 mt-1">
+                      Chat: {systemHealth.apis.chatRoute} · Widget: {systemHealth.apis.widgetRoute}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-gray-200 p-4 bg-gray-50/70">
+                    <p className="text-gray-500 font-medium">Banco de Dados ({systemHealth.database.provider})</p>
+                    <p
+                      className={`font-bold mt-1 ${
+                        systemHealth.database.status === 'connected' ? 'text-emerald-700' : 'text-amber-700'
+                      }`}
+                    >
+                      {systemHealth.database.status === 'connected'
+                        ? 'Conectado e Isolado (RLS)'
+                        : 'Aguardando Configuração Externa'}
+                    </p>
+                    {systemHealth.database.missingEnvVars.length > 0 && (
+                      <p className="text-[11px] text-gray-500 mt-1 font-mono">
+                        Faltando: {systemHealth.database.missingEnvVars.join(', ')}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="rounded-xl border border-gray-200 p-4 bg-gray-50/70">
+                    <p className="text-gray-500 font-medium">Motor Central de IA (Gemini)</p>
+                    <p
+                      className={`font-bold mt-1 ${
+                        systemHealth.ai.status === 'configured' ? 'text-emerald-700' : 'text-red-700'
+                      }`}
+                    >
+                      {systemHealth.ai.status === 'configured' ? 'Configurado no Servidor' : 'Chave Ausente'}
+                    </p>
+                    <p className="text-[11px] text-gray-500 mt-1">
+                      Erros recentes: {systemHealth.ai.recentErrorsCount}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-gray-200 p-4 bg-gray-50/70">
+                    <p className="text-gray-500 font-medium">Webhooks & Eventos</p>
+                    <p className="font-bold text-gray-900 mt-1">
+                      {systemHealth.webhooks.recentErrorsCount} falha(s) de entrega
+                    </p>
+                    <p className="text-[11px] text-gray-500 mt-1">
+                      Erros de servidor: {systemHealth.serverErrors.length}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Recent sanitized events & errors */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2">
+                  <div className="border border-gray-200 rounded-xl p-4 space-y-2">
+                    <h4 className="text-xs font-semibold text-gray-800">
+                      Falhas Recentes de IA e Webhooks
+                    </h4>
+                    {systemHealth.ai.recentErrors.length === 0 &&
+                    systemHealth.webhooks.recentErrors.length === 0 ? (
+                      <p className="text-xs text-gray-500">Nenhuma falha registrada desde a inicialização do servidor.</p>
+                    ) : (
+                      <div className="space-y-2 max-h-52 overflow-y-auto text-xs">
+                        {systemHealth.ai.recentErrors.map((e, idx) => (
+                          <div key={`ai-${idx}`} className="p-2 rounded-lg bg-red-50 border border-red-100 text-red-900">
+                            <span className="font-semibold">[IA · {e.reasonCode}]</span> {e.message}
+                          </div>
+                        ))}
+                        {systemHealth.webhooks.recentErrors.map((w, idx) => (
+                          <div key={`wh-${idx}`} className="p-2 rounded-lg bg-amber-50 border border-amber-100 text-amber-950">
+                            <span className="font-semibold">[Webhook HTTP {w.statusCode} · {w.targetHost}]</span> {w.message}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="border border-gray-200 rounded-xl p-4 space-y-2">
+                    <h4 className="text-xs font-semibold text-gray-800">
+                      Eventos Recentes do Servidor (Sanitizados)
+                    </h4>
+                    {systemHealth.recentEvents.length === 0 ? (
+                      <p className="text-xs text-gray-500">Nenhum evento técnico crítico recente.</p>
+                    ) : (
+                      <div className="space-y-1.5 max-h-52 overflow-y-auto text-xs">
+                        {systemHealth.recentEvents.map((ev) => (
+                          <div key={ev.id} className="p-2 rounded-lg bg-gray-50 border border-gray-200 flex justify-between gap-2">
+                            <span className="text-gray-800">
+                              <strong className="uppercase">{ev.source}</strong> ({ev.code}): {ev.message}
+                            </span>
+                            <span className="text-[10px] text-gray-400 shrink-0">
+                              {new Date(ev.timestamp).toLocaleTimeString('pt-BR')}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </>
+            ) : (
+              <p className="text-xs text-gray-500">Carregando diagnóstico do sistema...</p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Gate for other sub-tabs when not SuperAdmin & not Demo Mode */}
+      {subTab !== 'health' && !canRenderFullCentral && (
+        <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm space-y-4">
+          {!isConfigured ? (
+            <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-5 space-y-2">
+              <div className="flex items-start gap-3">
+                <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                <div className="space-y-2 text-xs text-amber-950">
+                  <p className="font-semibold text-sm">
+                    Banco de dados e Supabase Auth ainda não configurados neste ambiente
+                  </p>
+                  <p className="text-amber-900 leading-relaxed">
+                    Os dados reais de empresas, planos, pagamentos manuais e telemetria persistida dependem das variáveis{' '}
+                    <code className="font-mono">
+                      {(authStatus?.missingEnvVars || ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY']).join(', ')}
+                    </code>
+                    . Enquanto não estiverem configuradas, você pode consultar a aba <strong>Saúde do Sistema</strong> acima ou clicar em{' '}
+                    <strong>Ver Demonstração do Painel Central</strong> para visualizar a interface com dados explicitamente marcados como demonstração.
+                  </p>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setUseDemoMode(true)}
+                      className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
+                    >
+                      Ver Demonstração do Painel Central
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onGoToLogin}
+                      className="px-4 py-2 rounded-lg border border-amber-300 bg-white hover:bg-amber-100 text-amber-950 text-xs font-semibold cursor-pointer"
+                    >
+                      Ver Configuração de Acesso
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : !sessionProfile ? (
+            <div className="rounded-xl border border-gray-200 bg-gray-50 p-6 text-center space-y-3">
+              <p className="text-sm font-semibold text-gray-900">
+                Faça login como SuperAdmin NechLabs para acessar a gestão central
+              </p>
+              <button
+                type="button"
+                onClick={onGoToLogin}
+                className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer"
+              >
+                Ir para Tela de Login
+              </button>
+            </div>
+          ) : (
+            <div className="rounded-xl border border-red-200 bg-red-50/80 p-5 flex items-start gap-3">
+              <ShieldAlert className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+              <div className="text-xs text-red-900 space-y-1">
+                <p className="font-semibold text-sm">Acesso restrito ao SuperAdmin NechLabs</p>
+                <p>
+                  Sua conta ({sessionProfile.email}) não possui papel global <code className="font-mono">superadmin_nech</code>.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {subTab === 'support' && sandboxSupport.length > 0 && (
+            <div className="border-t border-gray-200 pt-4 space-y-2">
+              <h4 className="text-xs font-semibold text-gray-700">
+                Chamados enviados no Sandbox Local nesta sessão ({sandboxSupport.length})
+              </h4>
+              <div className="space-y-2">
+                {sandboxSupport.map((s) => (
+                  <div key={s.id} className="p-3 rounded-xl border border-gray-200 text-xs bg-gray-50">
+                    <div className="font-semibold text-gray-900">{s.subject} ({s.category})</div>
+                    <p className="text-gray-600 mt-0.5">{s.message}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* SUBTAB: COMPANIES & OVERVIEW */}
+      {subTab === 'companies' && canRenderFullCentral && (
+        <>
+          {totals && (
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm">
+                <p className="text-xs text-gray-500 flex items-center gap-1.5">
+                  <Building2 className="w-3.5 h-3.5 text-indigo-600" />
+                  Empresas Cadastradas
+                </p>
+                <p className="text-2xl font-bold text-gray-900 mt-1 tabular-nums">{totals.companiesTotal}</p>
+                <p className="text-xs text-gray-500 mt-1">
+                  {totals.companiesActive} ativas · {totals.companiesSuspended} suspensas
+                </p>
+              </div>
+
+              <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm">
+                <p className="text-xs text-gray-500 flex items-center gap-1.5">
+                  <Bot className="w-3.5 h-3.5 text-emerald-600" />
+                  Atendentes Configurados
+                </p>
+                <p className="text-2xl font-bold text-gray-900 mt-1 tabular-nums">{totals.agentsActive}</p>
+                <p className="text-xs text-gray-500 mt-1">
+                  {totals.aiRequestsTotal} reqs de IA no mês
+                </p>
+              </div>
+
+              <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm">
+                <p className="text-xs text-gray-500 flex items-center gap-1.5">
+                  <Users className="w-3.5 h-3.5 text-amber-600" />
+                  Leads & Qualificação
+                </p>
+                <p className="text-2xl font-bold text-gray-900 mt-1 tabular-nums">{totals.totalLeads}</p>
+                <p className="text-xs text-gray-500 mt-1">{totals.qualifiedLeads} qualificados</p>
+              </div>
+
+              <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm">
+                <p className="text-xs text-gray-500 flex items-center gap-1.5">
+                  <MessageSquare className="w-3.5 h-3.5 text-sky-600" />
+                  Conversas & Transbordos
+                </p>
+                <p className="text-2xl font-bold text-gray-900 mt-1 tabular-nums">{totals.totalConversations}</p>
+                <p className="text-xs text-gray-500 mt-1 flex items-center gap-1">
+                  <PhoneCall className="w-3 h-3" /> {totals.pendingHandovers} aguardando humano
+                </p>
+              </div>
+            </div>
+          )}
+
+          <div className="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden">
+            <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-gray-900">
+                Empresas Clientes, Limites e Status
+              </h3>
+              <span className="text-xs text-gray-500">
+                {overview?.companies.length || 0} registro(s)
+              </span>
+            </div>
+
+            {!overview || overview.companies.length === 0 ? (
+              <div className="p-8 text-center text-xs text-gray-500">
+                Nenhuma empresa cadastrada ainda no banco. Clique em "Nova Empresa" para cadastrar a primeira.
+              </div>
+            ) : (
+              <div className="divide-y divide-gray-100">
+                {overview.companies.map((company) => {
+                  const isEditing = editingCompany?.id === company.id;
+                  return (
+                    <div key={company.id} className="p-5 space-y-3">
+                      {isEditing ? (
+                        <form onSubmit={handleSaveEdit} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+                          <div>
+                            <label className="block text-[11px] font-semibold text-gray-600 mb-1">Nome</label>
+                            <input
+                              type="text"
+                              required
+                              value={editName}
+                              onChange={(e) => setEditName(e.target.value)}
+                              className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-semibold text-gray-600 mb-1">Nicho</label>
+                            <input
+                              type="text"
+                              required
+                              value={editNiche}
+                              onChange={(e) => setEditNiche(e.target.value)}
+                              className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-semibold text-gray-600 mb-1">Plano</label>
+                            <select
+                              value={editPlan}
+                              onChange={(e) => setEditPlan(e.target.value as any)}
+                              className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs bg-white"
+                            >
+                              <option value="starter">Starter</option>
+                              <option value="pro">Pro</option>
+                              <option value="enterprise">Enterprise</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-semibold text-gray-600 mb-1">Onboarding</label>
+                            <select
+                              value={editOnboarding}
+                              onChange={(e) => setEditOnboarding(e.target.value as OnboardingStatus)}
+                              className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs bg-white"
+                            >
+                              <option value="setup_pending">Setup Pendente</option>
+                              <option value="configuring">Em Configuração</option>
+                              <option value="live">Em Operação</option>
+                              <option value="paused">Pausado</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-semibold text-gray-600 mb-1">Status Comercial</label>
+                            <select
+                              value={editSubscription}
+                              onChange={(e) => setEditSubscription(e.target.value as SubscriptionStatus)}
+                              className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs bg-white"
+                            >
+                              <option value="trial">Trial (Teste)</option>
+                              <option value="active">Ativo</option>
+                              <option value="past_due">Pendência Manual</option>
+                              <option value="suspended">Suspenso</option>
+                              <option value="cancelled">Cancelado</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-semibold text-gray-600 mb-1">Limite Req. IA/mês</label>
+                            <input
+                              type="number"
+                              min={50}
+                              value={editReqLimit}
+                              onChange={(e) => setEditReqLimit(Number(e.target.value))}
+                              className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-semibold text-gray-600 mb-1">Limite Tokens/mês</label>
+                            <input
+                              type="number"
+                              min={10000}
+                              step={10000}
+                              value={editTokLimit}
+                              onChange={(e) => setEditTokLimit(Number(e.target.value))}
+                              className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs"
+                            />
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="submit"
+                              disabled={isSaving}
+                              className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                            >
+                              <Check className="w-3.5 h-3.5" /> Salvar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingCompany(null)}
+                              className="px-3 py-1.5 rounded-lg border border-gray-300 text-xs font-semibold text-gray-600 flex items-center gap-1 cursor-pointer"
+                            >
+                              <X className="w-3.5 h-3.5" /> Cancelar
+                            </button>
+                          </div>
+                        </form>
+                      ) : (
+                        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <h4 className="text-sm font-semibold text-gray-900">{company.name}</h4>
+                              <span className="text-xs text-gray-500 font-mono">/{company.slug}</span>
+                              {company.usage.alertLevel !== 'ok' && (
+                                <span
+                                  className={`text-[11px] font-semibold px-2 py-0.5 rounded ${
+                                    company.usage.alertLevel === 'limit_reached'
+                                      ? 'bg-red-100 text-red-800'
+                                      : 'bg-amber-100 text-amber-900'
+                                  }`}
+                                >
+                                  {company.usage.alertLevel === 'limit_reached'
+                                    ? 'Limite IA Atingido'
+                                    : 'Consumo IA >= 80%'}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs text-gray-600">
+                              {company.niche} · Plano {company.plan_tier.toUpperCase()} · Comercial: {company.subscription_status.toUpperCase()} ·{' '}
+                              <span className={company.status === 'active' ? 'text-emerald-700 font-semibold' : 'text-red-600 font-semibold'}>
+                                {company.status === 'active' ? 'Empresa Ativa' : 'Empresa Suspensa'}
+                              </span>
+                            </p>
+                            <p className="text-xs text-gray-500">
+                              Atendente: {company.agentName} ({company.agentActive ? 'Ativo' : 'Pausado'} · {company.aiModel}) ·{' '}
+                              {company.usage.requestsTotal}/{company.usage.requestsLimit} reqs IA ·{' '}
+                              {company.totalLeads} leads · {company.totalConversations} conversas
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-2 flex-wrap shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleInspectCompany(company)}
+                              className="px-3 py-1.5 rounded-lg border border-gray-200 hover:bg-gray-50 text-gray-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>Detalhes</span>
+                            </button>
+                            {!overview.isDemonstrationData && (
+                              <button
+                                type="button"
+                                onClick={() => onOpenCompanyWorkspace(company.id)}
+                                className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                              >
+                                <ExternalLink className="w-3.5 h-3.5" />
+                                <span>Abrir Espaço</span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => startEdit(company)}
+                              className="px-3 py-1.5 rounded-lg border border-gray-200 hover:bg-gray-50 text-gray-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                              <span>Editar</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleStatus(company)}
+                              className={`px-3 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 cursor-pointer ${
+                                company.status === 'active'
+                                  ? 'border-red-200 text-red-700 hover:bg-red-50'
+                                  : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'
+                              }`}
+                            >
+                              <Power className="w-3.5 h-3.5" />
+                              <span>{company.status === 'active' ? 'Suspender' : 'Ativar'}</span>
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Individual Company Deep Inspection */}
+          {(loadingDetail || selectedDetail) && (
+            <div className="bg-white border border-indigo-200 rounded-2xl p-6 shadow-sm space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-gray-900">
+                  {loadingDetail
+                    ? 'Carregando monitoramento individual...'
+                    : `Inspeção Individual: ${selectedDetail?.company.name}`}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setSelectedDetail(null)}
+                  className="text-xs text-gray-500 hover:text-gray-800 cursor-pointer"
+                >
+                  Fechar
+                </button>
+              </div>
+              {selectedDetail && (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                  <div className="rounded-xl border border-gray-200 p-4 space-y-1">
+                    <p className="font-semibold text-gray-800">Métricas de Atendimento</p>
+                    <p>Mensagens recebidas: {selectedDetail.company.metrics.messagesReceived}</p>
+                    <p>Respostas da IA: {selectedDetail.company.metrics.aiReplies}</p>
+                    <p>Conversas iniciadas: {selectedDetail.company.metrics.conversationsStarted}</p>
+                    <p>Conversas concluídas: {selectedDetail.company.metrics.conversationsResolved}</p>
+                    <p>Leads qualificados: {selectedDetail.company.metrics.qualifiedLeads}</p>
+                    <p>Transbordos humanos: {selectedDetail.company.metrics.humanHandovers}</p>
+                    <p>Falhas: {selectedDetail.company.metrics.attendanceErrors}</p>
+                  </div>
+                  <div className="rounded-xl border border-gray-200 p-4 space-y-1">
+                    <p className="font-semibold text-gray-800">Consumo & Limites IA</p>
+                    <p>
+                      Requisições: {selectedDetail.company.usage.requestsTotal} /{' '}
+                      {selectedDetail.company.usage.requestsLimit} ({selectedDetail.company.usage.requestsPct}%)
+                    </p>
+                    <p>
+                      Tokens totais: {selectedDetail.company.usage.totalTokens.toLocaleString('pt-BR')} /{' '}
+                      {selectedDetail.company.usage.tokensLimit.toLocaleString('pt-BR')}
+                    </p>
+                    <p>Medidos pela API: {selectedDetail.company.usage.measuredTokens.toLocaleString('pt-BR')}</p>
+                    <p>Estimados: {selectedDetail.company.usage.estimatedTokens.toLocaleString('pt-BR')}</p>
+                    <p>Custo estimado ref.: US$ {selectedDetail.company.usage.estimatedCostUsd.toFixed(4)}</p>
+                  </div>
+                  <div className="rounded-xl border border-gray-200 p-4 space-y-1">
+                    <p className="font-semibold text-gray-800">Equipe, Pagamentos & Chamados</p>
+                    <p>Membros ativos: {selectedDetail.membersCount}</p>
+                    <p>Pagamentos manuais registrados: {selectedDetail.paymentRecords.length}</p>
+                    <p>Chamados de suporte: {selectedDetail.supportRequests.length}</p>
+                    <p>Status comercial: {selectedDetail.company.subscription_status}</p>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </>
+      )}
+
+      {/* SUBTAB: MONITORING & AI CONSUMPTION */}
+      {subTab === 'monitoring' && canRenderFullCentral && overview && (
+        <div className="space-y-4">
+          <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm space-y-4">
+            <div>
+              <h3 className="text-sm font-semibold text-gray-900">
+                Monitoramento de Atendentes e Consumo de IA por Empresa
+              </h3>
+              <p className="text-xs text-gray-500">
+                Tokens com origem na API Gemini são contabilizados em "Medidos"; ausência de metadados usa estimativa explícita.
+              </p>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="border-b border-gray-200 text-gray-500">
+                    <th className="py-2 pr-3 font-semibold">Empresa</th>
+                    <th className="py-2 px-3 font-semibold">Msgs / IA</th>
+                    <th className="py-2 px-3 font-semibold">Conv. Ini/Conc</th>
+                    <th className="py-2 px-3 font-semibold">Leads Qual.</th>
+                    <th className="py-2 px-3 font-semibold">Transb. / Erros</th>
+                    <th className="py-2 px-3 font-semibold">Req. IA / Limite</th>
+                    <th className="py-2 px-3 font-semibold">Tokens (Medido / Est.)</th>
+                    <th className="py-2 pl-3 font-semibold">Custo Ref. (USD)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {overview.companies.map((c) => (
+                    <tr key={c.id} className="hover:bg-gray-50/70">
+                      <td className="py-3 pr-3 font-semibold text-gray-900">{c.name}</td>
+                      <td className="py-3 px-3 tabular-nums">
+                        {c.metrics.messagesReceived} / {c.metrics.aiReplies}
+                      </td>
+                      <td className="py-3 px-3 tabular-nums">
+                        {c.metrics.conversationsStarted} / {c.metrics.conversationsResolved}
+                      </td>
+                      <td className="py-3 px-3 tabular-nums">{c.metrics.qualifiedLeads}</td>
+                      <td className="py-3 px-3 tabular-nums">
+                        {c.metrics.humanHandovers} /{' '}
+                        <span className={c.metrics.attendanceErrors > 0 ? 'text-red-600 font-semibold' : ''}>
+                          {c.metrics.attendanceErrors}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 tabular-nums">
+                        <span
+                          className={`font-semibold ${
+                            c.usage.alertLevel === 'limit_reached'
+                              ? 'text-red-700'
+                              : c.usage.alertLevel === 'approaching'
+                              ? 'text-amber-700'
+                              : 'text-gray-900'
+                          }`}
+                        >
+                          {c.usage.requestsTotal} / {c.usage.requestsLimit} ({c.usage.requestsPct}%)
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 tabular-nums">
+                        {c.usage.measuredTokens.toLocaleString('pt-BR')} /{' '}
+                        {c.usage.estimatedTokens.toLocaleString('pt-BR')}
+                      </td>
+                      <td className="py-3 pl-3 tabular-nums font-mono">
+                        US$ {c.usage.estimatedCostUsd.toFixed(4)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SUBTAB: COMMERCIAL PLANS & MANUAL PAYMENTS */}
+      {subTab === 'commercial' && canRenderFullCentral && overview && (
+        <div className="space-y-6">
+          <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm space-y-4">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div>
+                <h3 className="text-sm font-semibold text-gray-900">Planos Comerciais NechLabs</h3>
+                <p className="text-xs text-gray-500">
+                  Catálogo de limites e valores de referência (sem cobrança automática ou gateway de cartão).
+                </p>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {overview.plans.map((plan) => (
+                <div key={plan.id} className="rounded-xl border border-gray-200 p-4 space-y-2 text-xs bg-gray-50/60">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-sm text-gray-900">{plan.display_name}</span>
+                    <span className="font-bold text-indigo-700">R$ {plan.monthly_price_brl.toFixed(2)}/mês</span>
+                  </div>
+                  <p className="text-gray-600">{plan.description}</p>
+                  <div className="pt-2 border-t border-gray-200 space-y-0.5 text-gray-700">
+                    <p>Limite de requisições IA/mês: <strong>{plan.monthly_ai_requests_limit.toLocaleString('pt-BR')}</strong></p>
+                    <p>Limite de tokens/mês: <strong>{plan.monthly_tokens_limit.toLocaleString('pt-BR')}</strong></p>
+                    <p>Membros na equipe: <strong>até {plan.max_team_members}</strong></p>
+                    <p>Trial padrão: <strong>{plan.default_trial_days} dias</strong></p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm space-y-4">
+            <div>
+              <h3 className="text-sm font-semibold text-gray-900">
+                Registro Administrativo Manual de Pagamentos
+              </h3>
+              <p className="text-xs text-gray-500">
+                Controle interno de mensalidades combinadas diretamente com o cliente. Nenhum processamento de cartão ou cobrança automática ocorre nesta etapa.
+              </p>
+            </div>
+
+            <form onSubmit={handleRecordManualPayment} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+              <div>
+                <label className="block text-[11px] font-semibold text-gray-700 mb-1">Empresa</label>
+                <select
+                  value={payCompanyId}
+                  onChange={(e) => setPayCompanyId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs bg-white"
+                >
+                  {overview.companies.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-gray-700 mb-1">Competência (AAAA-MM)</label>
+                <input
+                  type="text"
+                  required
+                  pattern="\d{4}-\d{2}"
+                  value={payMonth}
+                  onChange={(e) => setPayMonth(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-gray-700 mb-1">Valor (R$)</label>
+                <input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  required
+                  value={payAmount}
+                  onChange={(e) => setPayAmount(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-gray-700 mb-1">Situação</label>
+                <select
+                  value={payStatus}
+                  onChange={(e) => setPayStatus(e.target.value as any)}
+                  className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs bg-white"
+                >
+                  <option value="paid">Pago</option>
+                  <option value="pending">Pendente</option>
+                  <option value="overdue">Em atraso</option>
+                  <option value="waived">Cortesia / Isento</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-gray-700 mb-1">Forma / Observação</label>
+                <input
+                  type="text"
+                  value={payMethodNote}
+                  onChange={(e) => setPayMethodNote(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs"
+                />
+              </div>
+              <button
+                type="submit"
+                className="py-2 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
+              >
+                Registrar Pagamento
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* SUBTAB: SUPPORT REQUESTS */}
+      {subTab === 'support' && canRenderFullCentral && overview && (
+        <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-gray-900">
+              Chamados de Ajuda das Empresas Clientes
+            </h3>
+            <span className="text-xs text-gray-500">
+              {overview.supportRequests.length} chamado(s)
+            </span>
+          </div>
+
+          {overview.supportRequests.length === 0 ? (
+            <p className="text-xs text-gray-500">Nenhum chamado registrado até o momento.</p>
+          ) : (
+            <div className="space-y-3">
+              {overview.supportRequests.map((req) => (
+                <div key={req.id} className="rounded-xl border border-gray-200 p-4 space-y-2 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="font-bold text-gray-900">{req.subject}</span>{' '}
+                      <span className="text-gray-500">· {req.companyName || req.company_id} · {req.category}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`px-2 py-0.5 rounded font-semibold ${
+                          req.status === 'resolved'
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : req.status === 'in_progress'
+                            ? 'bg-sky-50 text-sky-700'
+                            : 'bg-amber-50 text-amber-800'
+                        }`}
+                      >
+                        {req.status === 'resolved' ? 'Resolvido' : req.status === 'in_progress' ? 'Em atendimento' : 'Aberto'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReplyTargetId(req.id);
+                          setReplyText(req.admin_response || '');
+                          setReplyStatus('resolved');
+                        }}
+                        className="px-2.5 py-1 rounded-lg border border-gray-200 hover:bg-gray-50 font-semibold text-gray-700 cursor-pointer"
+                      >
+                        Responder
+                      </button>
+                    </div>
+                  </div>
+                  <p className="text-gray-600">{req.message}</p>
+                  {req.admin_response && (
+                    <div className="p-2 rounded-lg bg-indigo-50 border border-indigo-100 text-indigo-950">
+                      <strong>Resposta atual:</strong> {req.admin_response}
+                    </div>
+                  )}
+                  {replyTargetId === req.id && (
+                    <div className="pt-2 border-t border-gray-100 flex flex-col sm:flex-row gap-2">
+                      <select
+                        value={replyStatus}
+                        onChange={(e) => setReplyStatus(e.target.value as any)}
+                        className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white"
+                      >
+                        <option value="in_progress">Em atendimento</option>
+                        <option value="resolved">Resolvido</option>
+                        <option value="open">Manter aberto</option>
+                      </select>
+                      <input
+                        type="text"
+                        value={replyText}
+                        onChange={(e) => setReplyText(e.target.value)}
+                        placeholder="Escreva a resposta para a empresa..."
+                        className="flex-1 px-3 py-1.5 rounded-lg border border-gray-300"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleReplySupport(req.id)}
+                        className="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-semibold cursor-pointer"
+                      >
+                        Enviar
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

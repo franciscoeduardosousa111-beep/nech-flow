@@ -1,0 +1,2887 @@
+import crypto from 'crypto';
+import {
+  AgentConfigRecord,
+  AgentMonitoringMetrics,
+  AiUsageSummary,
+  BusinessConfig,
+  CentralCompanyMonitoringDetail,
+  CentralCompanySummary,
+  CentralDashboardOverview,
+  CommercialPlanRecord,
+  CompanyIndicatorsPayload,
+  CompanyRecord,
+  CompanyRole,
+  CompanyStatus,
+  CompanyWorkspacePayload,
+  ContactRecord,
+  ConversationCrmNote,
+  ConversationRecord,
+  InboxConversationDetail,
+  InboxConversationSummary,
+  LeadItem,
+  LgpdRetentionPolicy,
+  MessageRecord,
+  OnboardingStatus,
+  PaymentRecord,
+  SubscriptionStatus,
+  SupportRequestRecord,
+  SystemLogRecord,
+  TenantActor,
+  WebWidgetChannelView,
+  WebhookConfig,
+  WebhookDeliveryLog,
+  WebhookServerConfigView,
+  WidgetVisibleMessage,
+} from '../src/types';
+import { NICHE_PRESETS } from '../src/data/presets';
+import { getSupabaseAdminClient, getSupabaseUserClient } from './supabaseClient';
+import {
+  generatePublicWidgetId,
+  normalizeAllowedOrigins,
+  sanitizeWidgetText,
+  validateWidgetAppearanceConfig,
+} from './widgetSecurity';
+import {
+  DEFAULT_COMMERCIAL_PLANS,
+  evaluateCompanyUsageLimits,
+  sanitizeTelemetryMessage,
+} from './telemetryStore';
+
+/**
+ * Multi-tenant repository & isolation guard for NechLabs Smart Business.
+ * Enforces:
+ *   1. Strict `company_id` binding on every tenant operation.
+ *   2. Role-based authorization checks aligned with PostgreSQL RLS policies.
+ *   3. AES-256-GCM encryption at rest for webhook/channel secrets.
+ */
+
+export class TenantAccessError extends Error {
+  statusCode: number;
+  code: string;
+  constructor(statusCode: number, code: string, message: string) {
+    super(message);
+    this.statusCode = statusCode;
+    this.code = code;
+  }
+}
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export function assertValidUuid(value: unknown, fieldName: string): string {
+  if (typeof value !== 'string' || !UUID_REGEX.test(value.trim())) {
+    throw new TenantAccessError(400, 'INVALID_UUID', `Identificador inválido para ${fieldName}.`);
+  }
+  return value.trim();
+}
+
+/**
+ * Application-layer tenant & RBAC guard (mirrors PostgreSQL RLS rules).
+ */
+export function assertCompanyScope(
+  actor: TenantActor | null | undefined,
+  companyId: string,
+  allowedRoles: CompanyRole[] = ['company_admin', 'company_agent', 'company_viewer']
+): { companyId: string; role: CompanyRole | 'superadmin_nech' } {
+  const validCompanyId = assertValidUuid(companyId, 'company_id');
+
+  if (!actor || !actor.userId) {
+    throw new TenantAccessError(401, 'UNAUTHENTICATED', 'Autenticação obrigatória para acessar dados da empresa.');
+  }
+
+  if (actor.globalRole === 'superadmin_nech') {
+    return { companyId: validCompanyId, role: 'superadmin_nech' };
+  }
+
+  const membership = actor.memberships.find(
+    (m) => m.companyId === validCompanyId && m.isActive
+  );
+
+  if (!membership) {
+    throw new TenantAccessError(
+      403,
+      'TENANT_ACCESS_DENIED',
+      'Acesso negado: usuário não pertence a esta empresa.'
+    );
+  }
+
+  if (!allowedRoles.includes(membership.role)) {
+    throw new TenantAccessError(
+      403,
+      'INSUFFICIENT_ROLE',
+      `Permissão insuficiente. Papel necessário: ${allowedRoles.join(' ou ')}.`
+    );
+  }
+
+  return { companyId: validCompanyId, role: membership.role };
+}
+
+// ============================================================================
+// SECRET ENCRYPTION AT REST (AES-256-GCM) FOR WEBHOOKS & CHANNEL TOKENS
+// ============================================================================
+
+function getEncryptionKeyBuffer(): Buffer {
+  const rawKey = process.env.NECH_ENCRYPTION_KEY?.trim();
+  if (!rawKey || rawKey.length < 16) {
+    throw new TenantAccessError(
+      500,
+      'ENCRYPTION_KEY_MISSING',
+      'NECH_ENCRYPTION_KEY não configurada no servidor (mínimo 16 caracteres).'
+    );
+  }
+  return crypto.createHash('sha256').update(rawKey, 'utf8').digest();
+}
+
+export function encryptSecret(plaintext: string): string {
+  const key = getEncryptionKeyBuffer();
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const encrypted = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
+  const authTag = cipher.getAuthTag();
+  return `${iv.toString('hex')}:${authTag.toString('hex')}:${encrypted.toString('hex')}`;
+}
+
+export function decryptSecret(ciphertext: string): string {
+  const parts = ciphertext.split(':');
+  if (parts.length !== 3) {
+    throw new Error('Formato de segredo criptografado inválido.');
+  }
+  const [ivHex, tagHex, dataHex] = parts;
+  const key = getEncryptionKeyBuffer();
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(ivHex, 'hex'));
+  decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
+  const decrypted = Buffer.concat([decipher.update(Buffer.from(dataHex, 'hex')), decipher.final()]);
+  return decrypted.toString('utf8');
+}
+
+export function buildSecretHint(secret: string): string {
+  if (!secret || secret.length < 4) return '****';
+  return `••••${secret.slice(-4)}`;
+}
+
+// ============================================================================
+// MULTI-TENANT SUPABASE REPOSITORY FUNCTIONS (Ready for Phase 3 activation)
+// ============================================================================
+
+export async function listCompaniesForActor(
+  actor: TenantActor,
+  accessToken: string
+): Promise<CompanyRecord[]> {
+  const db = getSupabaseUserClient(accessToken);
+
+  if (actor.globalRole === 'superadmin_nech') {
+    const { data, error } = await db
+      .from('companies')
+      .select('*')
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    return (data || []) as CompanyRecord[];
+  }
+
+  const companyIds = actor.memberships.filter((m) => m.isActive).map((m) => m.companyId);
+  if (companyIds.length === 0) return [];
+
+  const { data, error } = await db
+    .from('companies')
+    .select('*')
+    .in('id', companyIds)
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  return (data || []) as CompanyRecord[];
+}
+
+export async function getActiveAgentConfigForCompany(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string
+): Promise<AgentConfigRecord | null> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin', 'company_agent', 'company_viewer']);
+  const db = getSupabaseUserClient(accessToken);
+
+  const { data, error } = await db
+    .from('agent_configs')
+    .select('*')
+    .eq('company_id', scope.companyId)
+    .eq('is_active', true)
+    .order('version', { ascending: false })
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) throw error;
+  return data as AgentConfigRecord | null;
+}
+
+export async function saveNextAgentConfigVersion(params: {
+  db: any;
+  companyId: string;
+  updatedByUserId: string;
+  businessData: BusinessConfig;
+  aiModel?: string;
+}): Promise<AgentConfigRecord> {
+  const aiModel = params.aiModel || 'gemini-4-hydrogen';
+
+  const { data: latestRow, error: latestErr } = await params.db
+    .from('agent_configs')
+    .select('id, version')
+    .eq('company_id', params.companyId)
+    .order('version', { ascending: false })
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (latestErr) throw latestErr;
+
+  const currentMaxVersion = Number(latestRow?.version || 0);
+  const nextVersion = Number.isFinite(currentMaxVersion) && currentMaxVersion >= 1 ? currentMaxVersion + 1 : 1;
+
+  const { data: inserted, error: insertErr } = await params.db
+    .from('agent_configs')
+    .insert({
+      company_id: params.companyId,
+      agent_name: params.businessData.nomeEmpresa,
+      is_active: true,
+      version: nextVersion,
+      ai_model: aiModel,
+      voice_tone: params.businessData.tomDeVoz || 'Consultivo, acolhedor, empático e natural.',
+      business_data: params.businessData,
+      updated_by: params.updatedByUserId,
+    })
+    .select()
+    .single();
+
+  if (insertErr) throw insertErr;
+
+  const { error: deactivateErr } = await params.db
+    .from('agent_configs')
+    .update({ is_active: false })
+    .eq('company_id', params.companyId)
+    .eq('is_active', true)
+    .neq('id', inserted.id);
+
+  if (deactivateErr) throw deactivateErr;
+
+  return inserted as AgentConfigRecord;
+}
+
+export async function upsertAgentConfigForCompany(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  businessData: BusinessConfig,
+  aiModel = 'gemini-4-hydrogen'
+): Promise<AgentConfigRecord> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin']);
+  const db = getSupabaseUserClient(accessToken);
+
+  return saveNextAgentConfigVersion({
+    db,
+    companyId: scope.companyId,
+    updatedByUserId: actor.userId,
+    businessData,
+    aiModel,
+  });
+}
+
+export async function listLeadsForCompany(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string
+): Promise<LeadItem[]> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin', 'company_agent', 'company_viewer']);
+  const db = getSupabaseUserClient(accessToken);
+
+  const { data, error } = await db
+    .from('leads')
+    .select('*')
+    .eq('company_id', scope.companyId)
+    .order('updated_at', { ascending: false });
+
+  if (error) throw error;
+
+  return (data || []).map((row: any) => ({
+    id: row.id,
+    nome: row.name,
+    telefone: row.phone || undefined,
+    email: row.email || undefined,
+    produtoInteresse: row.product_interest || undefined,
+    temperatura: row.temperature,
+    intencao: row.intent,
+    necessidade: row.need || undefined,
+    orcamento: row.budget || undefined,
+    urgencia: row.urgency || undefined,
+    status: row.status,
+    valorEstimado: row.estimated_value ? Number(row.estimated_value) : undefined,
+    dataCriacao: new Date(row.created_at).toLocaleDateString('pt-BR'),
+    ultimaMensagem: row.last_message || '',
+    mensagensTotal: row.messages_total || 1,
+  }));
+}
+
+export async function listConversationsForCompany(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string
+): Promise<ConversationRecord[]> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin', 'company_agent', 'company_viewer']);
+  const db = getSupabaseUserClient(accessToken);
+
+  const { data, error } = await db
+    .from('conversations')
+    .select('*')
+    .eq('company_id', scope.companyId)
+    .order('last_message_at', { ascending: false });
+
+  if (error) throw error;
+  return (data || []) as ConversationRecord[];
+}
+
+export async function listMessagesForConversation(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  conversationId: string
+): Promise<MessageRecord[]> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin', 'company_agent', 'company_viewer']);
+  const validConvId = assertValidUuid(conversationId, 'conversation_id');
+  const db = getSupabaseUserClient(accessToken);
+
+  const { data, error } = await db
+    .from('messages')
+    .select('*')
+    .eq('company_id', scope.companyId)
+    .eq('conversation_id', validConvId)
+    .order('created_at', { ascending: true });
+
+  if (error) throw error;
+  return (data || []) as MessageRecord[];
+}
+
+const SENSITIVE_LOG_KEY_REGEX =
+  /password|secret|token|authorization|apikey|api_key|cookie|phone|telefone|email|content|message|messages|cpf|cnpj/i;
+
+export function sanitizeLogDetails(raw: unknown): Record<string, any> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const clean: Record<string, any> = {};
+  for (const [key, val] of Object.entries(raw as Record<string, unknown>)) {
+    if (SENSITIVE_LOG_KEY_REGEX.test(key)) {
+      clean[key] = '[REDACTED_LGPD]';
+      continue;
+    }
+    if (typeof val === 'string') {
+      clean[key] = val
+        .replace(/AIza[0-9A-Za-z\-_]{20,}/g, '[REDACTED_KEY]')
+        .replace(/Bearer\s+[0-9A-Za-z\-_.=:+/]{8,}/gi, 'Bearer [REDACTED]')
+        .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[REDACTED_EMAIL]')
+        .slice(0, 160);
+    } else if (typeof val === 'number' || typeof val === 'boolean' || val === null) {
+      clean[key] = val;
+    }
+  }
+  return clean;
+}
+
+/**
+ * Server-side system log writer (never throws on logging failure; strips PII & secrets for LGPD compliance).
+ */
+export async function writeSystemLogIfConfigured(entry: Omit<SystemLogRecord, 'id' | 'created_at'>): Promise<void> {
+  try {
+    const db = getSupabaseAdminClient();
+    const safeMsg = String(entry.message || '')
+      .replace(/AIza[0-9A-Za-z\-_]{20,}/g, '[REDACTED_KEY]')
+      .replace(/Bearer\s+[0-9A-Za-z\-_.=:+/]{8,}/gi, 'Bearer [REDACTED]')
+      .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[REDACTED_EMAIL]')
+      .slice(0, 300);
+
+    await db.from('system_logs').insert({
+      company_id: entry.company_id || null,
+      level: entry.level,
+      source: entry.source,
+      reason_code: entry.reason_code || null,
+      message: safeMsg,
+      details: sanitizeLogDetails(entry.details),
+    });
+  } catch {
+    // Database not yet configured or unreachable in sandbox; skip silently.
+  }
+}
+
+// ============================================================================
+// FASE 3: CENTRAL NECHLABS ADMIN PANEL & COMPANY WORKSPACE (RLS-ENFORCED)
+// ============================================================================
+
+function assertSuperAdminActor(actor: TenantActor | null | undefined): void {
+  if (!actor || !actor.userId) {
+    throw new TenantAccessError(401, 'UNAUTHENTICATED', 'Autenticação obrigatória.');
+  }
+  if (actor.globalRole !== 'superadmin_nech') {
+    throw new TenantAccessError(403, 'SUPERADMIN_REQUIRED', 'Acesso restrito ao SuperAdmin NechLabs.');
+  }
+}
+
+function buildUsageSummaryFromRows(
+  rows: any[],
+  requestsLimit: number,
+  tokensLimit: number
+): AiUsageSummary {
+  const requestsTotal = rows.length;
+  const fallbackCount = rows.filter((r) => Boolean(r.used_fallback)).length;
+  const measuredTokens = rows
+    .filter((r) => r.measurement_source === 'api_measured')
+    .reduce((sum, r) => sum + Number(r.total_tokens || 0), 0);
+  const estimatedTokens = rows
+    .filter((r) => r.measurement_source !== 'api_measured')
+    .reduce((sum, r) => sum + Number(r.total_tokens || 0), 0);
+  const totalTokens = measuredTokens + estimatedTokens;
+  const estimatedCostUsd = Number(
+    rows.reduce((sum, r) => sum + Number(r.estimated_cost_usd || 0), 0).toFixed(6)
+  );
+  const evalResult = evaluateCompanyUsageLimits({
+    aiRequestsCount: requestsTotal,
+    totalTokens,
+    aiRequestsLimit: requestsLimit,
+    tokensLimit,
+  });
+
+  return {
+    requestsTotal,
+    measuredTokens,
+    estimatedTokens,
+    totalTokens,
+    estimatedCostUsd,
+    fallbackCount,
+    requestsLimit,
+    tokensLimit,
+    requestsPct: evalResult.requestsPct,
+    tokensPct: evalResult.tokensPct,
+    alertLevel: evalResult.alertLevel,
+    hasMeasuredData: measuredTokens > 0,
+  };
+}
+
+function buildMetricsFromRows(params: {
+  companyMessages: any[];
+  companyConvs: any[];
+  companyLeads: any[];
+  companyHandovers: any[];
+  companyUsageRows: any[];
+}): AgentMonitoringMetrics {
+  const messagesReceived = params.companyMessages.filter((m) => m.sender_type === 'contact').length;
+  const aiReplies = params.companyMessages.filter((m) => m.sender_type === 'bot').length;
+  const conversationsStarted = params.companyConvs.length;
+  const conversationsResolved = params.companyConvs.filter((c) => c.status === 'resolved').length;
+  const qualifiedLeads = params.companyLeads.filter(
+    (l) => l.temperature === 'QUENTE' || l.temperature === 'PRONTO' || l.status === 'ganho_fechado'
+  ).length;
+  const humanHandovers = params.companyHandovers.length;
+  const attendanceErrors =
+    params.companyMessages.filter((m) => Boolean(m.used_fallback)).length +
+    params.companyUsageRows.filter((u) => Boolean(u.error_code)).length;
+
+  return {
+    messagesReceived,
+    aiReplies,
+    conversationsStarted,
+    conversationsResolved,
+    qualifiedLeads,
+    humanHandovers,
+    attendanceErrors,
+  };
+}
+
+function getCurrentMonthStartIso(): string {
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 0, 0)).toISOString();
+}
+
+export async function getCentralOverviewForSuperAdmin(
+  actor: TenantActor,
+  accessToken: string
+): Promise<CentralDashboardOverview> {
+  assertSuperAdminActor(actor);
+  const db = getSupabaseUserClient(accessToken);
+  const monthStart = getCurrentMonthStartIso();
+
+  const [
+    companiesRes,
+    agentsRes,
+    leadsRes,
+    convsRes,
+    membersRes,
+    handoversRes,
+    logsRes,
+    messagesRes,
+    usageRes,
+    plansRes,
+    supportRes,
+  ] = await Promise.all([
+    db.from('companies').select('*').order('created_at', { ascending: false }),
+    db.from('agent_configs').select('id, company_id, agent_name, is_active, ai_model, version'),
+    db.from('leads').select('id, company_id, temperature, status'),
+    db.from('conversations').select('id, company_id, status'),
+    db.from('company_members').select('id, company_id, is_active'),
+    db.from('handovers').select('id, company_id, status'),
+    db.from('system_logs').select('*').order('created_at', { ascending: false }).limit(20),
+    db.from('messages').select('id, company_id, sender_type, used_fallback'),
+    db
+      .from('ai_usage_events')
+      .select('id, company_id, total_tokens, measurement_source, estimated_cost_usd, used_fallback, error_code, created_at')
+      .gte('created_at', monthStart),
+    db.from('commercial_plans').select('*').order('monthly_price_brl', { ascending: true }),
+    db.from('support_requests').select('*').order('created_at', { ascending: false }).limit(50),
+  ]);
+
+  if (companiesRes.error) throw companiesRes.error;
+  if (agentsRes.error) throw agentsRes.error;
+  if (leadsRes.error) throw leadsRes.error;
+  if (convsRes.error) throw convsRes.error;
+  if (membersRes.error) throw membersRes.error;
+  if (handoversRes.error) throw handoversRes.error;
+
+  const companies = (companiesRes.data || []) as CompanyRecord[];
+  const agents = agentsRes.data || [];
+  const leads = leadsRes.data || [];
+  const convs = convsRes.data || [];
+  const members = membersRes.data || [];
+  const handovers = handoversRes.data || [];
+  const messages = messagesRes.error ? [] : messagesRes.data || [];
+  const usageRows = usageRes.error ? [] : usageRes.data || [];
+  const plans: CommercialPlanRecord[] =
+    plansRes.error || !plansRes.data || plansRes.data.length === 0
+      ? DEFAULT_COMMERCIAL_PLANS
+      : (plansRes.data as any[]).map((p) => ({
+          id: p.id,
+          display_name: p.display_name,
+          description: p.description || '',
+          monthly_price_brl: Number(p.monthly_price_brl || 0),
+          monthly_ai_requests_limit: Number(p.monthly_ai_requests_limit || 1000),
+          monthly_tokens_limit: Number(p.monthly_tokens_limit || 500000),
+          max_team_members: Number(p.max_team_members || 3),
+          default_trial_days: Number(p.default_trial_days || 14),
+          is_active: Boolean(p.is_active),
+        }));
+  const companyNameMap = new Map<string, string>(companies.map((c) => [c.id, c.name]));
+  const supportRequests: SupportRequestRecord[] = (supportRes.error ? [] : supportRes.data || []).map(
+    (r: any) => ({
+      ...r,
+      companyName: companyNameMap.get(r.company_id) || 'Empresa',
+    })
+  );
+  const recentLogs = (logsRes.data || []) as SystemLogRecord[];
+
+  const summaries: CentralCompanySummary[] = companies.map((company) => {
+    const companyAgents = agents
+      .filter((a: any) => a.company_id === company.id)
+      .sort((a: any, b: any) => (b.version || 0) - (a.version || 0));
+    const activeAgent = companyAgents.find((a: any) => a.is_active) || companyAgents[0];
+
+    const companyLeads = leads.filter((l: any) => l.company_id === company.id);
+    const companyConvs = convs.filter((c: any) => c.company_id === company.id);
+    const companyMessages = messages.filter((m: any) => m.company_id === company.id);
+    const companyHandovers = handovers.filter((h: any) => h.company_id === company.id);
+    const companyUsageRows = usageRows.filter((u: any) => u.company_id === company.id);
+
+    const planDefault = plans.find((p) => p.id === company.plan_tier) || DEFAULT_COMMERCIAL_PLANS[0];
+    const reqLimit = Number(company.monthly_ai_requests_limit || planDefault.monthly_ai_requests_limit || 1000);
+    const tokLimit = Number(company.monthly_tokens_limit || planDefault.monthly_tokens_limit || 500000);
+
+    const metrics = buildMetricsFromRows({
+      companyMessages,
+      companyConvs,
+      companyLeads,
+      companyHandovers,
+      companyUsageRows,
+    });
+    const usage = buildUsageSummaryFromRows(companyUsageRows, reqLimit, tokLimit);
+
+    return {
+      ...company,
+      onboarding_status: (company.onboarding_status || 'configuring') as OnboardingStatus,
+      subscription_status: (company.subscription_status || 'trial') as SubscriptionStatus,
+      trial_ends_at: company.trial_ends_at || null,
+      monthly_ai_requests_limit: reqLimit,
+      monthly_tokens_limit: tokLimit,
+      agentActive: Boolean(activeAgent?.is_active && company.status === 'active'),
+      agentName: activeAgent?.agent_name || company.name,
+      aiModel: activeAgent?.ai_model || 'gemini-4-hydrogen',
+      totalLeads: companyLeads.length,
+      totalConversations: companyConvs.length,
+      totalMembers: members.filter((m: any) => m.company_id === company.id && m.is_active).length,
+      metrics,
+      usage,
+    };
+  });
+
+  const pendingHandoversCount =
+    handovers.filter((h: any) => h.status === 'pending').length +
+    convs.filter((c: any) => c.status === 'waiting_human').length;
+
+  return {
+    totals: {
+      companiesTotal: companies.length,
+      companiesActive: companies.filter((c) => c.status === 'active').length,
+      companiesSuspended: companies.filter((c) => c.status !== 'active').length,
+      agentsActive: summaries.filter((c) => c.agentActive).length,
+      totalLeads: leads.length,
+      totalConversations: convs.length,
+      pendingHandovers: pendingHandoversCount,
+      messagesReceived: summaries.reduce((s, c) => s + c.metrics.messagesReceived, 0),
+      aiReplies: summaries.reduce((s, c) => s + c.metrics.aiReplies, 0),
+      qualifiedLeads: summaries.reduce((s, c) => s + c.metrics.qualifiedLeads, 0),
+      attendanceErrors: summaries.reduce((s, c) => s + c.metrics.attendanceErrors, 0),
+      aiRequestsTotal: summaries.reduce((s, c) => s + c.usage.requestsTotal, 0),
+      totalTokens: summaries.reduce((s, c) => s + c.usage.totalTokens, 0),
+      estimatedCostUsd: Number(summaries.reduce((s, c) => s + c.usage.estimatedCostUsd, 0).toFixed(6)),
+      openSupportRequests: supportRequests.filter((r) => r.status !== 'resolved').length,
+    },
+    companies: summaries,
+    recentLogs,
+    plans,
+    supportRequests,
+    isDemonstrationData: false,
+  };
+}
+
+function normalizeCompanySlug(raw: string): string {
+  return raw
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60);
+}
+
+export async function createCompanyWithDefaultAgent(
+  actor: TenantActor,
+  accessToken: string,
+  input: {
+    name: string;
+    slug?: string;
+    niche: string;
+    plan_tier?: 'starter' | 'pro' | 'enterprise';
+    presetId?: string;
+    trial_days?: number;
+  }
+): Promise<CompanyRecord> {
+  assertSuperAdminActor(actor);
+
+  const name = input.name?.trim().slice(0, 120);
+  const niche = input.niche?.trim().slice(0, 120);
+  const slug = normalizeCompanySlug(input.slug?.trim() || name || '');
+  const planTier =
+    input.plan_tier === 'pro' || input.plan_tier === 'enterprise' ? input.plan_tier : 'starter';
+
+  if (!name || name.length < 2) {
+    throw new TenantAccessError(400, 'INVALID_COMPANY_NAME', 'Nome da empresa é obrigatório (mínimo 2 caracteres).');
+  }
+  if (!niche || niche.length < 2) {
+    throw new TenantAccessError(400, 'INVALID_COMPANY_NICHE', 'Nicho da empresa é obrigatório.');
+  }
+  if (!slug || slug.length < 2) {
+    throw new TenantAccessError(400, 'INVALID_COMPANY_SLUG', 'Slug da empresa inválido.');
+  }
+
+  const db = getSupabaseUserClient(accessToken);
+  const planRef = DEFAULT_COMMERCIAL_PLANS.find((p) => p.id === planTier) || DEFAULT_COMMERCIAL_PLANS[0];
+  const trialDays =
+    typeof input.trial_days === 'number' && input.trial_days >= 0 && input.trial_days <= 90
+      ? Math.round(input.trial_days)
+      : planRef.default_trial_days;
+  const trialEndsAt =
+    trialDays > 0 ? new Date(Date.now() + trialDays * 24 * 60 * 60 * 1000).toISOString() : null;
+
+  const { data: company, error: companyErr } = await db
+    .from('companies')
+    .insert({
+      name,
+      slug,
+      niche,
+      status: 'active',
+      plan_tier: planTier,
+      onboarding_status: 'configuring',
+      subscription_status: 'trial',
+      trial_ends_at: trialEndsAt,
+      monthly_ai_requests_limit: planRef.monthly_ai_requests_limit,
+      monthly_tokens_limit: planRef.monthly_tokens_limit,
+      created_by: actor.userId,
+    })
+    .select('*')
+    .single();
+
+  if (companyErr) {
+    if (companyErr.code === '23505') {
+      throw new TenantAccessError(409, 'SLUG_CONFLICT', 'Já existe uma empresa cadastrada com este slug.');
+    }
+    throw companyErr;
+  }
+
+  const basePreset = NICHE_PRESETS.find((p) => p.id === input.presetId) || NICHE_PRESETS[0];
+  const initialBusinessData: BusinessConfig = {
+    ...basePreset,
+    id: company.id,
+    nomeEmpresa: company.name,
+    nicho: company.niche,
+  };
+
+  await db.from('agent_configs').insert({
+    company_id: company.id,
+    agent_name: company.name,
+    is_active: true,
+    ai_model: 'gemini-4-hydrogen',
+    voice_tone: initialBusinessData.tomDeVoz || 'Consultivo, acolhedor, empático e natural.',
+    business_data: initialBusinessData,
+    updated_by: actor.userId,
+  });
+
+  return company as CompanyRecord;
+}
+
+export async function updateCompanyAdmin(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  patch: {
+    name?: string;
+    niche?: string;
+    status?: CompanyStatus;
+    plan_tier?: 'starter' | 'pro' | 'enterprise';
+    onboarding_status?: OnboardingStatus;
+    subscription_status?: SubscriptionStatus;
+    trial_ends_at?: string | null;
+    monthly_ai_requests_limit?: number;
+    monthly_tokens_limit?: number;
+  }
+): Promise<CompanyRecord> {
+  assertSuperAdminActor(actor);
+  const validCompanyId = assertValidUuid(companyId, 'company_id');
+  const db = getSupabaseUserClient(accessToken);
+
+  const updateFields: Record<string, any> = {};
+  if (typeof patch.name === 'string' && patch.name.trim().length >= 2) {
+    updateFields.name = patch.name.trim().slice(0, 120);
+  }
+  if (typeof patch.niche === 'string' && patch.niche.trim().length >= 2) {
+    updateFields.niche = patch.niche.trim().slice(0, 120);
+  }
+  if (patch.status && ['active', 'inactive', 'suspended'].includes(patch.status)) {
+    updateFields.status = patch.status;
+  }
+  if (patch.plan_tier && ['starter', 'pro', 'enterprise'].includes(patch.plan_tier)) {
+    updateFields.plan_tier = patch.plan_tier;
+  }
+  if (
+    patch.onboarding_status &&
+    ['setup_pending', 'configuring', 'live', 'paused'].includes(patch.onboarding_status)
+  ) {
+    updateFields.onboarding_status = patch.onboarding_status;
+  }
+  if (
+    patch.subscription_status &&
+    ['trial', 'active', 'past_due', 'suspended', 'cancelled'].includes(patch.subscription_status)
+  ) {
+    updateFields.subscription_status = patch.subscription_status;
+  }
+  if (patch.trial_ends_at === null) {
+    updateFields.trial_ends_at = null;
+  } else if (typeof patch.trial_ends_at === 'string' && !Number.isNaN(Date.parse(patch.trial_ends_at))) {
+    updateFields.trial_ends_at = new Date(patch.trial_ends_at).toISOString();
+  }
+  if (
+    typeof patch.monthly_ai_requests_limit === 'number' &&
+    Number.isFinite(patch.monthly_ai_requests_limit) &&
+    patch.monthly_ai_requests_limit >= 50
+  ) {
+    updateFields.monthly_ai_requests_limit = Math.round(patch.monthly_ai_requests_limit);
+  }
+  if (
+    typeof patch.monthly_tokens_limit === 'number' &&
+    Number.isFinite(patch.monthly_tokens_limit) &&
+    patch.monthly_tokens_limit >= 10000
+  ) {
+    updateFields.monthly_tokens_limit = Math.round(patch.monthly_tokens_limit);
+  }
+
+  if (Object.keys(updateFields).length === 0) {
+    throw new TenantAccessError(400, 'EMPTY_UPDATE', 'Nenhum campo válido informado para atualização.');
+  }
+
+  const { data, error } = await db
+    .from('companies')
+    .update(updateFields)
+    .eq('id', validCompanyId)
+    .select('*')
+    .single();
+
+  if (error) throw error;
+  return data as CompanyRecord;
+}
+
+export async function getCompanyWorkspace(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string
+): Promise<CompanyWorkspacePayload> {
+  const scope = assertCompanyScope(actor, companyId, [
+    'company_admin',
+    'company_agent',
+    'company_viewer',
+  ]);
+  const db = getSupabaseUserClient(accessToken);
+
+  const { data: company, error: companyErr } = await db
+    .from('companies')
+    .select('*')
+    .eq('id', scope.companyId)
+    .maybeSingle();
+
+  if (companyErr) throw companyErr;
+  if (!company) {
+    throw new TenantAccessError(404, 'COMPANY_NOT_FOUND', 'Empresa não encontrada ou acesso negado.');
+  }
+
+  const [agentConfig, leads, convRes] = await Promise.all([
+    getActiveAgentConfigForCompany(actor, accessToken, scope.companyId),
+    listLeadsForCompany(actor, accessToken, scope.companyId),
+    db.from('conversations').select('id', { count: 'exact', head: true }).eq('company_id', scope.companyId),
+  ]);
+
+  let membersCount = 0;
+  let webhookConfigSummary: CompanyWorkspacePayload['webhookConfigSummary'] = null;
+
+  if (scope.role === 'superadmin_nech' || scope.role === 'company_admin') {
+    const [memRes, whRes] = await Promise.all([
+      db
+        .from('company_members')
+        .select('id', { count: 'exact', head: true })
+        .eq('company_id', scope.companyId)
+        .eq('is_active', true),
+      db
+        .from('webhook_configs')
+        .select('enabled, url, secret_token_hint, events')
+        .eq('company_id', scope.companyId)
+        .maybeSingle(),
+    ]);
+    membersCount = memRes.count || 0;
+    if (whRes.data) {
+      webhookConfigSummary = {
+        enabled: Boolean(whRes.data.enabled),
+        url: whRes.data.url || '',
+        secretTokenHint: whRes.data.secret_token_hint || null,
+        events: whRes.data.events || {
+          leadClosed: true,
+          leadQualified: true,
+          humanHandover: true,
+        },
+      };
+    }
+  }
+
+  return {
+    company: company as CompanyRecord,
+    role: scope.role,
+    agentConfig,
+    leads,
+    conversationsCount: convRes.count || 0,
+    membersCount,
+    webhookConfigSummary,
+  };
+}
+
+export async function saveCompanyLead(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  lead: Partial<LeadItem> & { nome: string }
+): Promise<LeadItem> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin', 'company_agent']);
+  const db = getSupabaseUserClient(accessToken);
+
+  const payload = {
+    company_id: scope.companyId,
+    name: String(lead.nome || 'Cliente em Atendimento').trim().slice(0, 120),
+    phone: lead.telefone ? String(lead.telefone).slice(0, 40) : null,
+    email: lead.email ? String(lead.email).slice(0, 160) : null,
+    product_interest: lead.produtoInteresse ? String(lead.produtoInteresse).slice(0, 200) : null,
+    temperature: ['FRIO', 'MORNO', 'QUENTE', 'PRONTO'].includes(String(lead.temperatura))
+      ? lead.temperatura
+      : 'MORNO',
+    intent: String(lead.intencao || 'INFORMAÇÃO').slice(0, 60),
+    need: lead.necessidade ? String(lead.necessidade).slice(0, 500) : null,
+    budget: lead.orcamento ? String(lead.orcamento).slice(0, 120) : null,
+    urgency: lead.urgencia ? String(lead.urgencia).slice(0, 120) : null,
+    status: ['em_atendimento', 'ganho_fechado', 'encaminhado_humano', 'recuperacao'].includes(
+      String(lead.status)
+    )
+      ? lead.status
+      : 'em_atendimento',
+    estimated_value: typeof lead.valorEstimado === 'number' ? lead.valorEstimado : null,
+    last_message: lead.ultimaMensagem ? String(lead.ultimaMensagem).slice(0, 500) : null,
+    messages_total: typeof lead.mensagensTotal === 'number' ? lead.mensagensTotal : 1,
+  };
+
+  const validLeadId = lead.id && UUID_REGEX.test(lead.id) ? lead.id : null;
+
+  const query = validLeadId
+    ? db
+        .from('leads')
+        .update(payload)
+        .eq('id', validLeadId)
+        .eq('company_id', scope.companyId)
+        .select('*')
+        .single()
+    : db.from('leads').insert(payload).select('*').single();
+
+  const { data: row, error } = await query;
+  if (error) throw error;
+
+  return {
+    id: row.id,
+    nome: row.name,
+    telefone: row.phone || undefined,
+    email: row.email || undefined,
+    produtoInteresse: row.product_interest || undefined,
+    temperatura: row.temperature,
+    intencao: row.intent,
+    necessidade: row.need || undefined,
+    orcamento: row.budget || undefined,
+    urgencia: row.urgency || undefined,
+    status: row.status,
+    valorEstimado: row.estimated_value ? Number(row.estimated_value) : undefined,
+    dataCriacao: new Date(row.created_at).toLocaleDateString('pt-BR'),
+    ultimaMensagem: row.last_message || '',
+    mensagensTotal: row.messages_total || 1,
+  };
+}
+
+export async function listCompanyMembersForAdmin(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string
+): Promise<Array<{ id: string; user_id: string; role: CompanyRole; is_active: boolean; created_at: string }>> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin']);
+  const db = getSupabaseUserClient(accessToken);
+
+  const { data, error } = await db
+    .from('company_members')
+    .select('id, user_id, role, is_active, created_at')
+    .eq('company_id', scope.companyId)
+    .order('created_at', { ascending: true });
+
+  if (error) throw error;
+  return (data || []) as any;
+}
+
+export async function deleteCompanyLead(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  leadId: string
+): Promise<void> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin']);
+  const validLeadId = assertValidUuid(leadId, 'lead_id');
+  const db = getSupabaseUserClient(accessToken);
+
+  const { error } = await db
+    .from('leads')
+    .delete()
+    .eq('id', validLeadId)
+    .eq('company_id', scope.companyId);
+
+  if (error) throw error;
+}
+
+// ============================================================================
+// FASE 4: WEBHOOK SERVER-SIDE ENCRYPTION & LGPD DATA PROTECTION
+// ============================================================================
+
+export async function getCompanyWebhookConfigSafe(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string
+): Promise<WebhookServerConfigView> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin']);
+  const db = getSupabaseUserClient(accessToken);
+
+  const [cfgRes, logsRes] = await Promise.all([
+    db
+      .from('webhook_configs')
+      .select('id, enabled, url, secret_token_hint, events')
+      .eq('company_id', scope.companyId)
+      .maybeSingle(),
+    db
+      .from('webhook_logs')
+      .select('id, event, target_url, status, status_code, duration_ms, payload_summary, response_snippet, created_at')
+      .eq('company_id', scope.companyId)
+      .order('created_at', { ascending: false })
+      .limit(20),
+  ]);
+
+  if (cfgRes.error) throw cfgRes.error;
+  if (logsRes.error) throw logsRes.error;
+
+  const logs: WebhookDeliveryLog[] = (logsRes.data || []).map((row: any) => ({
+    id: row.id,
+    timestamp: new Date(row.created_at).toLocaleTimeString('pt-BR', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    }),
+    event: row.event,
+    url: row.target_url,
+    status: row.status,
+    statusCode: row.status_code ?? undefined,
+    durationMs: row.duration_ms || 0,
+    payloadSummary: row.payload_summary || 'Evento corporativo',
+    response: row.response_snippet || undefined,
+  }));
+
+  const cfg = cfgRes.data;
+  return {
+    enabled: Boolean(cfg?.enabled),
+    url: cfg?.url || '',
+    hasSecretToken: Boolean(cfg?.secret_token_hint),
+    secretTokenHint: cfg?.secret_token_hint || null,
+    events: cfg?.events || { leadClosed: true, leadQualified: true, humanHandover: true },
+    logs,
+  };
+}
+
+export async function upsertCompanyWebhookConfig(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  input: {
+    enabled: boolean;
+    url: string;
+    secretToken?: string;
+    clearSecretToken?: boolean;
+    events: WebhookConfig['events'];
+  }
+): Promise<WebhookServerConfigView> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin']);
+  const db = getSupabaseUserClient(accessToken);
+
+  const { data: existing } = await db
+    .from('webhook_configs')
+    .select('id, secret_token_encrypted, secret_token_hint')
+    .eq('company_id', scope.companyId)
+    .maybeSingle();
+
+  let nextEncrypted: string | null = existing?.secret_token_encrypted ?? null;
+  let nextHint: string | null = existing?.secret_token_hint ?? null;
+
+  if (input.clearSecretToken) {
+    nextEncrypted = null;
+    nextHint = null;
+  } else if (typeof input.secretToken === 'string' && input.secretToken.trim().length > 0) {
+    const tokenClean = input.secretToken.trim();
+    if (!/^[\x21-\x7E]{8,256}$/.test(tokenClean)) {
+      throw new TenantAccessError(
+        400,
+        'INVALID_WEBHOOK_TOKEN',
+        'Token secreto deve ter entre 8 e 256 caracteres sem espaços.'
+      );
+    }
+    nextEncrypted = encryptSecret(tokenClean);
+    nextHint = buildSecretHint(tokenClean);
+  }
+
+  const upsertPayload = {
+    company_id: scope.companyId,
+    enabled: Boolean(input.enabled),
+    url: String(input.url || '').trim().slice(0, 500),
+    secret_token_encrypted: nextEncrypted,
+    secret_token_hint: nextHint,
+    events: {
+      leadClosed: Boolean(input.events?.leadClosed),
+      leadQualified: Boolean(input.events?.leadQualified),
+      humanHandover: Boolean(input.events?.humanHandover),
+    },
+  };
+
+  const { error } = await db
+    .from('webhook_configs')
+    .upsert(upsertPayload, { onConflict: 'company_id' });
+
+  if (error) throw error;
+  return getCompanyWebhookConfigSafe(actor, accessToken, scope.companyId);
+}
+
+export async function resolveCompanyWebhookDispatchSecret(
+  actor: TenantActor,
+  _accessToken: string,
+  companyId: string,
+  options?: { adminDb?: any }
+): Promise<{
+  webhookConfigId: string | null;
+  enabled: boolean;
+  url: string;
+  secretToken: string | null;
+  events: WebhookConfig['events'];
+}> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin', 'company_agent']);
+  const adminDb = options?.adminDb || getSupabaseAdminClient();
+
+  if (scope.role !== 'superadmin_nech') {
+    const { data: companyRow, error: companyErr } = await adminDb
+      .from('companies')
+      .select('id, status')
+      .eq('id', scope.companyId)
+      .maybeSingle();
+
+    if (companyErr) throw companyErr;
+    if (!companyRow || companyRow.status !== 'active') {
+      throw new TenantAccessError(
+        403,
+        'COMPANY_INACTIVE',
+        'Operação bloqueada: empresa suspensa ou inativa.'
+      );
+    }
+  }
+
+  const { data, error } = await adminDb
+    .from('webhook_configs')
+    .select('id, enabled, url, secret_token_encrypted, events')
+    .eq('company_id', scope.companyId)
+    .maybeSingle();
+
+  if (error) {
+    void writeSystemLogIfConfigured({
+      company_id: scope.companyId,
+      level: 'error',
+      source: 'webhook',
+      reason_code: 'WEBHOOK_CONFIG_READ_FAILED',
+      message: 'Erro ao consultar configuração de webhook da empresa no servidor.',
+      details: {},
+    });
+    throw error;
+  }
+
+  if (!data) {
+    return {
+      webhookConfigId: null,
+      enabled: false,
+      url: '',
+      secretToken: null,
+      events: { leadClosed: true, leadQualified: true, humanHandover: true },
+    };
+  }
+
+  let secretToken: string | null = null;
+  if (data.secret_token_encrypted) {
+    try {
+      secretToken = decryptSecret(data.secret_token_encrypted);
+    } catch {
+      void writeSystemLogIfConfigured({
+        company_id: scope.companyId,
+        level: 'error',
+        source: 'webhook',
+        reason_code: 'WEBHOOK_SECRET_DECRYPT_FAILED',
+        message: 'Falha ao descriptografar segredo de webhook no servidor.',
+        details: {},
+      });
+      throw new TenantAccessError(
+        500,
+        'WEBHOOK_SECRET_DECRYPT_FAILED',
+        'Não foi possível validar o segredo do webhook no servidor.'
+      );
+    }
+  }
+
+  return {
+    webhookConfigId: data.id,
+    enabled: Boolean(data.enabled),
+    url: data.url || '',
+    secretToken,
+    events: data.events || { leadClosed: true, leadQualified: true, humanHandover: true },
+  };
+}
+
+export async function recordCompanyWebhookDelivery(params: {
+  companyId: string;
+  webhookConfigId: string | null;
+  event: string;
+  targetUrl: string;
+  status: 'success' | 'error';
+  statusCode?: number;
+  durationMs: number;
+  payloadSummary: string;
+  responseSnippet?: string;
+}): Promise<void> {
+  try {
+    const db = getSupabaseAdminClient();
+    await db.from('webhook_logs').insert({
+      company_id: params.companyId,
+      webhook_config_id: params.webhookConfigId,
+      event: params.event.slice(0, 60),
+      target_url: params.targetUrl.slice(0, 300),
+      status: params.status,
+      status_code: params.statusCode ?? null,
+      duration_ms: Math.max(0, Math.round(params.durationMs)),
+      payload_summary: params.payloadSummary.slice(0, 120),
+      response_snippet: params.responseSnippet ? params.responseSnippet.slice(0, 200) : null,
+    });
+  } catch {
+    // Skip silently if DB not configured
+  }
+}
+
+export async function getCompanyLgpdPolicy(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string
+): Promise<LgpdRetentionPolicy> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin']);
+  const db = getSupabaseUserClient(accessToken);
+
+  const { data, error } = await db
+    .from('companies')
+    .select('id, lgpd_retention_days')
+    .eq('id', scope.companyId)
+    .single();
+
+  if (error) throw error;
+  return {
+    companyId: data.id,
+    retentionDays: Number(data.lgpd_retention_days || 365),
+  };
+}
+
+export async function updateCompanyLgpdPolicy(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  retentionDays: number
+): Promise<LgpdRetentionPolicy> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin']);
+  const days = Math.round(Number(retentionDays));
+  if (!Number.isFinite(days) || days < 30 || days > 3650) {
+    throw new TenantAccessError(
+      400,
+      'INVALID_RETENTION_DAYS',
+      'O período de retenção LGPD deve estar entre 30 e 3650 dias.'
+    );
+  }
+
+  const db = getSupabaseUserClient(accessToken);
+  const { data, error } = await db
+    .from('companies')
+    .update({ lgpd_retention_days: days })
+    .eq('id', scope.companyId)
+    .select('id, lgpd_retention_days')
+    .single();
+
+  if (error) throw error;
+  return {
+    companyId: data.id,
+    retentionDays: Number(data.lgpd_retention_days),
+  };
+}
+
+export async function anonymizeContactForCompany(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  contactId: string,
+  reason = 'Solicitação do titular (LGPD)'
+): Promise<{ anonymized: boolean }> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin']);
+  const validContactId = assertValidUuid(contactId, 'contact_id');
+  const db = getSupabaseUserClient(accessToken);
+
+  const { data, error } = await db.rpc('anonymize_contact_lgpd', {
+    p_company_id: scope.companyId,
+    p_contact_id: validContactId,
+    p_reason: String(reason || 'Solicitação LGPD').slice(0, 200),
+  });
+
+  if (error) throw error;
+  return { anonymized: Boolean(data) };
+}
+
+// ============================================================================
+// FASE 5: INBOX, MESSAGE HISTORY, AI/HUMAN TAKEOVER & CRM NOTES (RLS-ENFORCED)
+// ============================================================================
+
+export async function listCompanyInboxConversations(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  filters?: { q?: string; status?: string; period?: 'today' | '7d' | '30d' | 'all' }
+): Promise<InboxConversationSummary[]> {
+  const scope = assertCompanyScope(actor, companyId, [
+    'company_admin',
+    'company_agent',
+    'company_viewer',
+  ]);
+  const db = getSupabaseUserClient(accessToken);
+
+  let query = db
+    .from('conversations')
+    .select(`
+      id,
+      company_id,
+      contact_id,
+      channel_type,
+      attendance_mode,
+      status,
+      last_message_at,
+      last_message_preview,
+      last_sender_type,
+      assigned_user_id,
+      contacts (
+        id,
+        name,
+        phone,
+        email
+      ),
+      leads (
+        id,
+        temperature,
+        status
+      )
+    `)
+    .eq('company_id', scope.companyId)
+    .order('last_message_at', { ascending: false });
+
+  if (filters?.status && ['open', 'waiting_human', 'in_human_care', 'resolved'].includes(filters.status)) {
+    query = query.eq('status', filters.status);
+  }
+
+  if (filters?.period && filters.period !== 'all') {
+    const now = Date.now();
+    const days = filters.period === 'today' ? 1 : filters.period === '7d' ? 7 : 30;
+    const cutoff = new Date(now - days * 24 * 60 * 60 * 1000).toISOString();
+    query = query.gte('last_message_at', cutoff);
+  }
+
+  const { data, error } = await query;
+  if (error) throw error;
+
+  const searchLower = filters?.q?.trim().toLowerCase() || '';
+
+  return (data || [])
+    .map((row: any): InboxConversationSummary => {
+      const contact = row.contacts || {};
+      const lead = Array.isArray(row.leads) ? row.leads[0] : row.leads;
+      return {
+        id: row.id,
+        company_id: row.company_id,
+        contact_id: row.contact_id,
+        contactName: contact.name || 'Cliente',
+        contactPhone: contact.phone || null,
+        contactEmail: contact.email || null,
+        channel_type: row.channel_type,
+        attendance_mode: row.attendance_mode,
+        status: row.status || 'open',
+        last_message_at: row.last_message_at,
+        last_message_preview: row.last_message_preview || '',
+        last_sender_type: row.last_sender_type || 'contact',
+        assigned_user_id: row.assigned_user_id || null,
+        leadTemperature: lead?.temperature || null,
+        leadStatus: lead?.status || null,
+        leadId: lead?.id || null,
+      };
+    })
+    .filter((item) => {
+      if (!searchLower) return true;
+      return (
+        item.contactName.toLowerCase().includes(searchLower) ||
+        (item.contactPhone || '').toLowerCase().includes(searchLower) ||
+        item.last_message_preview.toLowerCase().includes(searchLower)
+      );
+    });
+}
+
+export async function getCompanyInboxConversationDetail(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  conversationId: string
+): Promise<InboxConversationDetail> {
+  const scope = assertCompanyScope(actor, companyId, [
+    'company_admin',
+    'company_agent',
+    'company_viewer',
+  ]);
+  const validConvId = assertValidUuid(conversationId, 'conversation_id');
+  const db = getSupabaseUserClient(accessToken);
+
+  const { data: conv, error: convErr } = await db
+    .from('conversations')
+    .select('*, contacts(*)')
+    .eq('company_id', scope.companyId)
+    .eq('id', validConvId)
+    .maybeSingle();
+
+  if (convErr) throw convErr;
+  if (!conv) {
+    throw new TenantAccessError(404, 'CONVERSATION_NOT_FOUND', 'Conversa não encontrada nesta empresa.');
+  }
+
+  const [messages, leadRes, notesRes] = await Promise.all([
+    listMessagesForConversation(actor, accessToken, scope.companyId, validConvId),
+    db
+      .from('leads')
+      .select('*')
+      .eq('company_id', scope.companyId)
+      .eq('conversation_id', validConvId)
+      .order('updated_at', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    db
+      .from('conversation_crm_notes')
+      .select('*')
+      .eq('company_id', scope.companyId)
+      .eq('conversation_id', validConvId)
+      .order('created_at', { ascending: false }),
+  ]);
+
+  if (leadRes.error) throw leadRes.error;
+  if (notesRes.error) throw notesRes.error;
+
+  const leadRow = leadRes.data;
+  const lead: LeadItem | null = leadRow
+    ? {
+        id: leadRow.id,
+        nome: leadRow.name,
+        telefone: leadRow.phone || undefined,
+        email: leadRow.email || undefined,
+        produtoInteresse: leadRow.product_interest || undefined,
+        temperatura: leadRow.temperature,
+        intencao: leadRow.intent,
+        necessidade: leadRow.need || undefined,
+        orcamento: leadRow.budget || undefined,
+        urgencia: leadRow.urgency || undefined,
+        status: leadRow.status,
+        valorEstimado: leadRow.estimated_value ? Number(leadRow.estimated_value) : undefined,
+        dataCriacao: new Date(leadRow.created_at).toLocaleDateString('pt-BR'),
+        ultimaMensagem: leadRow.last_message || '',
+        mensagensTotal: leadRow.messages_total || 1,
+      }
+    : null;
+
+  const contact = (conv.contacts || {
+    id: conv.contact_id,
+    company_id: scope.companyId,
+    name: 'Cliente',
+    metadata: {},
+    created_at: conv.created_at,
+    updated_at: conv.updated_at,
+  }) as ContactRecord;
+
+  return {
+    conversation: {
+      id: conv.id,
+      company_id: conv.company_id,
+      contact_id: conv.contact_id,
+      contactName: contact.name,
+      contactPhone: contact.phone || null,
+      contactEmail: contact.email || null,
+      channel_type: conv.channel_type,
+      attendance_mode: conv.attendance_mode,
+      status: conv.status || 'open',
+      last_message_at: conv.last_message_at,
+      last_message_preview: conv.last_message_preview || '',
+      last_sender_type: conv.last_sender_type || 'contact',
+      assigned_user_id: conv.assigned_user_id || null,
+      leadTemperature: lead?.temperatura || null,
+      leadStatus: lead?.status || null,
+      leadId: lead?.id || null,
+    },
+    contact,
+    messages,
+    lead,
+    crmNotes: (notesRes.data || []) as ConversationCrmNote[],
+  };
+}
+
+export async function createCompanyInboxConversation(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  input: { contactName: string; contactPhone?: string; contactEmail?: string }
+): Promise<InboxConversationDetail> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin', 'company_agent']);
+  const db = getSupabaseUserClient(accessToken);
+
+  const contactName = String(input.contactName || 'Cliente').trim().slice(0, 120);
+  const contactPhone = input.contactPhone ? String(input.contactPhone).trim().slice(0, 40) : null;
+  const contactEmail = input.contactEmail ? String(input.contactEmail).trim().slice(0, 160) : null;
+
+  const { data: contact, error: contactErr } = await db
+    .from('contacts')
+    .insert({
+      company_id: scope.companyId,
+      name: contactName,
+      phone: contactPhone,
+      email: contactEmail,
+    })
+    .select('*')
+    .single();
+
+  if (contactErr) throw contactErr;
+
+  const { data: conv, error: convErr } = await db
+    .from('conversations')
+    .insert({
+      company_id: scope.companyId,
+      contact_id: contact.id,
+      channel_type: 'simulator',
+      attendance_mode: 'bot',
+      status: 'open',
+      last_message_preview: 'Conversa iniciada',
+      last_sender_type: 'system',
+    })
+    .select('*')
+    .single();
+
+  if (convErr) throw convErr;
+
+  await db.from('leads').insert({
+    company_id: scope.companyId,
+    contact_id: contact.id,
+    conversation_id: conv.id,
+    name: contactName,
+    phone: contactPhone,
+    email: contactEmail,
+    temperature: 'FRIO',
+    intent: 'CURIOSIDADE',
+    status: 'em_atendimento',
+    last_message: 'Conversa iniciada',
+    messages_total: 0,
+  });
+
+  return getCompanyInboxConversationDetail(actor, accessToken, scope.companyId, conv.id);
+}
+
+/**
+ * Pure policy evaluator: guarantees AI is strictly paused whenever human takeover is active.
+ */
+export function evaluateInboxAiPolicy(params: {
+  attendanceMode: 'bot' | 'human' | 'closed';
+  senderType: 'contact' | 'human_agent';
+}): { aiAllowed: boolean; pauseReason: string | null } {
+  if (params.senderType !== 'contact') {
+    return { aiAllowed: false, pauseReason: 'HUMAN_AGENT_MESSAGE' };
+  }
+  if (params.attendanceMode === 'human') {
+    return { aiAllowed: false, pauseReason: 'AI_PAUSED_HUMAN_CARE' };
+  }
+  if (params.attendanceMode === 'closed') {
+    return { aiAllowed: false, pauseReason: 'CONVERSATION_CLOSED' };
+  }
+  return { aiAllowed: true, pauseReason: null };
+}
+
+export async function insertInboxMessage(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  conversationId: string,
+  params: {
+    senderType: 'contact' | 'bot' | 'human_agent' | 'system';
+    content: string;
+    aiAnalysis?: any;
+    aiModelUsed?: string | null;
+    usedFallback?: boolean;
+    fallbackReason?: string | null;
+  }
+): Promise<MessageRecord> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin', 'company_agent']);
+  const validConvId = assertValidUuid(conversationId, 'conversation_id');
+  const db = getSupabaseUserClient(accessToken);
+
+  const cleanContent = String(params.content || '').trim().slice(0, 2000);
+  if (!cleanContent) {
+    throw new TenantAccessError(400, 'EMPTY_MESSAGE', 'A mensagem não pode estar vazia.');
+  }
+
+  const { data: msg, error: msgErr } = await db
+    .from('messages')
+    .insert({
+      company_id: scope.companyId,
+      conversation_id: validConvId,
+      sender_type: params.senderType,
+      sender_user_id: params.senderType === 'human_agent' ? actor.userId : null,
+      content: cleanContent,
+      ai_analysis: params.aiAnalysis || null,
+      ai_model_used: params.aiModelUsed || null,
+      used_fallback: Boolean(params.usedFallback),
+      fallback_reason: params.fallbackReason || null,
+    })
+    .select('*')
+    .single();
+
+  if (msgErr) throw msgErr;
+
+  await db
+    .from('conversations')
+    .update({
+      last_message_at: msg.created_at,
+      last_message_preview: cleanContent.slice(0, 140),
+      last_sender_type: params.senderType,
+    })
+    .eq('company_id', scope.companyId)
+    .eq('id', validConvId);
+
+  return msg as MessageRecord;
+}
+
+export async function takeoverInboxConversation(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  conversationId: string,
+  reason = 'Atendimento assumido manualmente pela equipe'
+): Promise<InboxConversationDetail> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin', 'company_agent']);
+  const validConvId = assertValidUuid(conversationId, 'conversation_id');
+  const db = getSupabaseUserClient(accessToken);
+
+  const { error: convErr } = await db
+    .from('conversations')
+    .update({
+      attendance_mode: 'human',
+      status: 'in_human_care',
+      assigned_user_id: actor.userId,
+      ai_paused_reason: reason.slice(0, 200),
+    })
+    .eq('company_id', scope.companyId)
+    .eq('id', validConvId);
+
+  if (convErr) throw convErr;
+
+  await Promise.all([
+    db.from('conversation_crm_notes').insert({
+      company_id: scope.companyId,
+      conversation_id: validConvId,
+      author_user_id: actor.userId,
+      note_type: 'mode_change',
+      content: 'Atendimento assumido por humano (IA pausada nesta conversa).',
+      metadata: { mode: 'human' },
+    }),
+    db.from('handovers').insert({
+      company_id: scope.companyId,
+      conversation_id: validConvId,
+      assigned_user_id: actor.userId,
+      reason: reason.slice(0, 200),
+      status: 'in_progress',
+    }),
+  ]);
+
+  return getCompanyInboxConversationDetail(actor, accessToken, scope.companyId, validConvId);
+}
+
+export async function releaseInboxConversationToAi(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  conversationId: string
+): Promise<InboxConversationDetail> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin', 'company_agent']);
+  const validConvId = assertValidUuid(conversationId, 'conversation_id');
+  const db = getSupabaseUserClient(accessToken);
+
+  const { error: convErr } = await db
+    .from('conversations')
+    .update({
+      attendance_mode: 'bot',
+      status: 'open',
+      ai_paused_reason: null,
+    })
+    .eq('company_id', scope.companyId)
+    .eq('id', validConvId);
+
+  if (convErr) throw convErr;
+
+  await Promise.all([
+    db
+      .from('handovers')
+      .update({ status: 'resolved', resolved_at: new Date().toISOString() })
+      .eq('company_id', scope.companyId)
+      .eq('conversation_id', validConvId)
+      .in('status', ['pending', 'in_progress']),
+    db.from('conversation_crm_notes').insert({
+      company_id: scope.companyId,
+      conversation_id: validConvId,
+      author_user_id: actor.userId,
+      note_type: 'mode_change',
+      content: 'Atendimento devolvido para a IA (IA reativada nesta conversa).',
+      metadata: { mode: 'bot' },
+    }),
+  ]);
+
+  return getCompanyInboxConversationDetail(actor, accessToken, scope.companyId, validConvId);
+}
+
+export async function resolveInboxConversation(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  conversationId: string,
+  resolutionNote = 'Atendimento concluído pela equipe.'
+): Promise<InboxConversationDetail> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin', 'company_agent']);
+  const validConvId = assertValidUuid(conversationId, 'conversation_id');
+  const db = getSupabaseUserClient(accessToken);
+  const now = new Date().toISOString();
+  const cleanNote = String(resolutionNote || 'Atendimento concluído pela equipe.').trim().slice(0, 300);
+
+  const { error: convErr } = await db
+    .from('conversations')
+    .update({
+      attendance_mode: 'closed',
+      status: 'resolved',
+      ai_paused_reason: 'CONVERSATION_RESOLVED',
+      last_message_at: now,
+      last_sender_type: 'system',
+      last_message_preview: cleanNote.slice(0, 140),
+    })
+    .eq('company_id', scope.companyId)
+    .eq('id', validConvId);
+
+  if (convErr) throw convErr;
+
+  await Promise.all([
+    db
+      .from('handovers')
+      .update({ status: 'resolved', resolved_at: now })
+      .eq('company_id', scope.companyId)
+      .eq('conversation_id', validConvId)
+      .in('status', ['pending', 'in_progress']),
+    db.from('messages').insert({
+      company_id: scope.companyId,
+      conversation_id: validConvId,
+      sender_type: 'system',
+      sender_user_id: actor.userId,
+      content: cleanNote,
+      used_fallback: false,
+    }),
+    db.from('conversation_crm_notes').insert({
+      company_id: scope.companyId,
+      conversation_id: validConvId,
+      author_user_id: actor.userId,
+      note_type: 'status_change',
+      content: `Conversa concluída na Inbox (${cleanNote}).`,
+      metadata: { status: 'resolved', attendance_mode: 'closed' },
+    }),
+  ]);
+
+  return getCompanyInboxConversationDetail(actor, accessToken, scope.companyId, validConvId);
+}
+
+export async function addInboxCrmNote(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  conversationId: string,
+  content: string,
+  leadId?: string | null
+): Promise<ConversationCrmNote> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin', 'company_agent']);
+  const validConvId = assertValidUuid(conversationId, 'conversation_id');
+  const validLeadId = leadId ? assertValidUuid(leadId, 'lead_id') : null;
+  const cleanContent = String(content || '').trim().slice(0, 1000);
+  if (!cleanContent) {
+    throw new TenantAccessError(400, 'EMPTY_NOTE', 'A observação não pode estar vazia.');
+  }
+
+  const db = getSupabaseUserClient(accessToken);
+  const { data, error } = await db
+    .from('conversation_crm_notes')
+    .insert({
+      company_id: scope.companyId,
+      conversation_id: validConvId,
+      lead_id: validLeadId,
+      author_user_id: actor.userId,
+      note_type: 'note',
+      content: cleanContent,
+    })
+    .select('*')
+    .single();
+
+  if (error) throw error;
+  return data as ConversationCrmNote;
+}
+
+// ============================================================================
+// FASE 6: WEB WIDGET CHANNEL (COMPANY ADMIN CONFIG & ISOLATED PUBLIC ENGINE)
+// ============================================================================
+
+export async function getCompanyWidgetChannel(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string
+): Promise<WebWidgetChannelView> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin']);
+  const db = getSupabaseUserClient(accessToken);
+
+  const [{ data: companyRow, error: compErr }, { data: channelRow, error: chErr }] = await Promise.all([
+    db.from('companies').select('id, name').eq('id', scope.companyId).single(),
+    db
+      .from('channels')
+      .select('id, company_id, external_identifier, is_enabled, allowed_origins, config_public, updated_at')
+      .eq('company_id', scope.companyId)
+      .eq('channel_type', 'web_widget')
+      .maybeSingle(),
+  ]);
+
+  if (compErr || !companyRow) {
+    throw new TenantAccessError(404, 'COMPANY_NOT_FOUND', 'Empresa não encontrada.');
+  }
+  if (chErr) throw chErr;
+
+  return {
+    id: channelRow?.id || '',
+    companyId: scope.companyId,
+    widgetId: channelRow?.external_identifier || '',
+    isEnabled: Boolean(channelRow?.is_enabled),
+    allowedOrigins: Array.isArray(channelRow?.allowed_origins) ? channelRow.allowed_origins : [],
+    config: validateWidgetAppearanceConfig(channelRow?.config_public, companyRow.name),
+    updatedAt: channelRow?.updated_at,
+  };
+}
+
+export async function upsertCompanyWidgetChannel(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  payload: {
+    isEnabled?: boolean;
+    allowedOrigins?: unknown;
+    config?: unknown;
+    regenerateWidgetId?: boolean;
+  }
+): Promise<WebWidgetChannelView> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin']);
+  const db = getSupabaseUserClient(accessToken);
+
+  const [{ data: companyRow, error: compErr }, { data: existing, error: exErr }] = await Promise.all([
+    db.from('companies').select('id, name').eq('id', scope.companyId).single(),
+    db
+      .from('channels')
+      .select('id, external_identifier, is_enabled, allowed_origins, config_public')
+      .eq('company_id', scope.companyId)
+      .eq('channel_type', 'web_widget')
+      .maybeSingle(),
+  ]);
+
+  if (compErr || !companyRow) {
+    throw new TenantAccessError(404, 'COMPANY_NOT_FOUND', 'Empresa não encontrada.');
+  }
+  if (exErr) throw exErr;
+
+  let nextAllowedOrigins: string[] = Array.isArray(existing?.allowed_origins)
+    ? existing.allowed_origins
+    : [];
+  if (payload.allowedOrigins !== undefined) {
+    try {
+      nextAllowedOrigins = normalizeAllowedOrigins(payload.allowedOrigins);
+    } catch (err: any) {
+      throw new TenantAccessError(400, 'INVALID_WIDGET_ORIGINS', err?.message || 'Domínios inválidos.');
+    }
+  }
+
+  const nextConfig = validateWidgetAppearanceConfig(
+    payload.config !== undefined ? payload.config : existing?.config_public,
+    companyRow.name
+  );
+
+  const widgetId =
+    payload.regenerateWidgetId || !existing?.external_identifier
+      ? generatePublicWidgetId('nw_')
+      : existing.external_identifier;
+
+  const isEnabled =
+    payload.isEnabled !== undefined ? Boolean(payload.isEnabled) : Boolean(existing?.is_enabled);
+
+  if (existing?.id) {
+    const { data: updated, error: updErr } = await db
+      .from('channels')
+      .update({
+        external_identifier: widgetId,
+        is_enabled: isEnabled,
+        allowed_origins: nextAllowedOrigins,
+        config_public: nextConfig,
+      })
+      .eq('id', existing.id)
+      .eq('company_id', scope.companyId)
+      .select('id, company_id, external_identifier, is_enabled, allowed_origins, config_public, updated_at')
+      .single();
+
+    if (updErr) throw updErr;
+    return {
+      id: updated.id,
+      companyId: updated.company_id,
+      widgetId: updated.external_identifier,
+      isEnabled: updated.is_enabled,
+      allowedOrigins: updated.allowed_origins || [],
+      config: validateWidgetAppearanceConfig(updated.config_public, companyRow.name),
+      updatedAt: updated.updated_at,
+    };
+  }
+
+  const { data: inserted, error: insErr } = await db
+    .from('channels')
+    .insert({
+      company_id: scope.companyId,
+      channel_type: 'web_widget',
+      external_identifier: widgetId,
+      is_enabled: isEnabled,
+      allowed_origins: nextAllowedOrigins,
+      config_public: nextConfig,
+    })
+    .select('id, company_id, external_identifier, is_enabled, allowed_origins, config_public, updated_at')
+    .single();
+
+  if (insErr) throw insErr;
+  return {
+    id: inserted.id,
+    companyId: inserted.company_id,
+    widgetId: inserted.external_identifier,
+    isEnabled: inserted.is_enabled,
+    allowedOrigins: inserted.allowed_origins || [],
+    config: validateWidgetAppearanceConfig(inserted.config_public, companyRow.name),
+    updatedAt: inserted.updated_at,
+  };
+}
+
+export async function resolveActiveWidgetChannelForPublic(widgetId: string): Promise<{
+  channelId: string;
+  companyId: string;
+  companyName: string;
+  widgetId: string;
+  allowedOrigins: string[];
+  widgetConfig: ReturnType<typeof validateWidgetAppearanceConfig>;
+  businessConfig: BusinessConfig;
+} | null> {
+  const cleanId = sanitizeWidgetText(widgetId, 80);
+  if (!cleanId || !/^nw_[a-zA-Z0-9_-]{8,64}$/.test(cleanId)) {
+    return null;
+  }
+
+  const adminDb = getSupabaseAdminClient();
+  const { data: channelRow, error: chErr } = await adminDb
+    .from('channels')
+    .select('id, company_id, external_identifier, is_enabled, allowed_origins, config_public')
+    .eq('channel_type', 'web_widget')
+    .eq('external_identifier', cleanId)
+    .eq('is_enabled', true)
+    .maybeSingle();
+
+  if (chErr || !channelRow) return null;
+
+  const [{ data: companyRow }, { data: agentRow }] = await Promise.all([
+    adminDb
+      .from('companies')
+      .select('id, name, status')
+      .eq('id', channelRow.company_id)
+      .maybeSingle(),
+    adminDb
+      .from('agent_configs')
+      .select('business_data, is_active')
+      .eq('company_id', channelRow.company_id)
+      .eq('is_active', true)
+      .order('version', { ascending: false })
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
+
+  if (!companyRow || companyRow.status !== 'active' || !agentRow?.business_data) {
+    return null;
+  }
+
+  return {
+    channelId: channelRow.id,
+    companyId: channelRow.company_id,
+    companyName: companyRow.name,
+    widgetId: channelRow.external_identifier,
+    allowedOrigins: Array.isArray(channelRow.allowed_origins) ? channelRow.allowed_origins : [],
+    widgetConfig: validateWidgetAppearanceConfig(channelRow.config_public, companyRow.name),
+    businessConfig: agentRow.business_data as BusinessConfig,
+  };
+}
+
+export async function ensureWidgetVisitorConversation(params: {
+  companyId: string;
+  channelId: string;
+  visitorKey: string;
+  visitorName?: string;
+}): Promise<{
+  conversationId: string;
+  contactId: string;
+  attendanceMode: 'bot' | 'human' | 'closed';
+  status: string;
+}> {
+  const adminDb = getSupabaseAdminClient();
+  const validCompanyId = assertValidUuid(params.companyId, 'company_id');
+  const validChannelId = assertValidUuid(params.channelId, 'channel_id');
+  const safeVisitorKey = sanitizeWidgetText(params.visitorKey, 100);
+  if (!safeVisitorKey) {
+    throw new TenantAccessError(400, 'INVALID_VISITOR_KEY', 'Identificador de sessão do visitante inválido.');
+  }
+
+  // 1. Find or create contact scoped strictly to company_id
+  let { data: contactRow } = await adminDb
+    .from('contacts')
+    .select('id, name')
+    .eq('company_id', validCompanyId)
+    .eq('external_id', safeVisitorKey)
+    .maybeSingle();
+
+  if (!contactRow) {
+    const safeName =
+      sanitizeWidgetText(params.visitorName, 80, '') ||
+      `Visitante do Site #${safeVisitorKey.slice(-4).toUpperCase()}`;
+
+    const { data: createdContact, error: contactErr } = await adminDb
+      .from('contacts')
+      .insert({
+        company_id: validCompanyId,
+        name: safeName,
+        external_id: safeVisitorKey,
+        metadata: { source: 'web_widget' },
+      })
+      .select('id, name')
+      .single();
+
+    if (contactErr || !createdContact) {
+      throw contactErr || new Error('Erro ao registrar contato do widget.');
+    }
+    contactRow = createdContact;
+  }
+
+  // 2. Find active conversation for this contact in this company & channel
+  let { data: convRow } = await adminDb
+    .from('conversations')
+    .select('id, attendance_mode, status')
+    .eq('company_id', validCompanyId)
+    .eq('contact_id', contactRow.id)
+    .eq('channel_type', 'web_widget')
+    .neq('status', 'resolved')
+    .order('last_message_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (!convRow) {
+    const { data: createdConv, error: convErr } = await adminDb
+      .from('conversations')
+      .insert({
+        company_id: validCompanyId,
+        contact_id: contactRow.id,
+        channel_id: validChannelId,
+        channel_type: 'web_widget',
+        attendance_mode: 'bot',
+        status: 'open',
+        last_message_preview: 'Conversa iniciada via Widget do site',
+        last_sender_type: 'system',
+        last_message_at: new Date().toISOString(),
+      })
+      .select('id, attendance_mode, status')
+      .single();
+
+    if (convErr || !createdConv) {
+      throw convErr || new Error('Erro ao criar conversa do widget.');
+    }
+    convRow = createdConv;
+
+    await adminDb.from('conversation_crm_notes').insert({
+      company_id: validCompanyId,
+      conversation_id: convRow.id,
+      note_type: 'status_change',
+      content: 'Conversa iniciada pelo visitante através do Widget de Site.',
+      metadata: { channel: 'web_widget' },
+    });
+  }
+
+  return {
+    conversationId: convRow.id,
+    contactId: contactRow.id,
+    attendanceMode: convRow.attendance_mode as 'bot' | 'human' | 'closed',
+    status: convRow.status || 'open',
+  };
+}
+
+export async function getWidgetVisibleHistory(params: {
+  companyId: string;
+  conversationId: string;
+}): Promise<{
+  attendanceMode: 'bot' | 'human' | 'closed';
+  status: string;
+  messages: WidgetVisibleMessage[];
+} | null> {
+  const adminDb = getSupabaseAdminClient();
+  const validCompanyId = assertValidUuid(params.companyId, 'company_id');
+  const validConvId = assertValidUuid(params.conversationId, 'conversation_id');
+
+  const [{ data: convRow }, { data: msgRows }] = await Promise.all([
+    adminDb
+      .from('conversations')
+      .select('id, attendance_mode, status')
+      .eq('company_id', validCompanyId)
+      .eq('id', validConvId)
+      .maybeSingle(),
+    adminDb
+      .from('messages')
+      .select('id, sender_type, content, created_at')
+      .eq('company_id', validCompanyId)
+      .eq('conversation_id', validConvId)
+      .in('sender_type', ['contact', 'bot', 'human_agent'])
+      .order('created_at', { ascending: true })
+      .limit(50),
+  ]);
+
+  if (!convRow) return null;
+
+  return {
+    attendanceMode: convRow.attendance_mode as 'bot' | 'human' | 'closed',
+    status: convRow.status || 'open',
+    messages: (msgRows || []).map((m: any) => ({
+      id: m.id,
+      senderType: m.sender_type,
+      content: m.content,
+      createdAt: m.created_at,
+    })),
+  };
+}
+
+export async function recordWidgetMessageAndLead(
+  params: {
+    companyId: string;
+    conversationId: string;
+    contactId?: string;
+    senderType: 'contact' | 'bot';
+    content: string;
+    aiAnalysis?: any;
+    aiModelUsed?: string | null;
+    usedFallback?: boolean;
+    fallbackReason?: string | null;
+  },
+  options?: { adminDb?: any }
+): Promise<void> {
+  const adminDb = options?.adminDb || getSupabaseAdminClient();
+  const validCompanyId = assertValidUuid(params.companyId, 'company_id');
+  const validConvId = assertValidUuid(params.conversationId, 'conversation_id');
+  let effectiveContactId = params.contactId ? assertValidUuid(params.contactId, 'contact_id') : undefined;
+  const now = new Date().toISOString();
+  const cleanContent = sanitizeWidgetText(params.content, 2000);
+
+  await adminDb.from('messages').insert({
+    company_id: validCompanyId,
+    conversation_id: validConvId,
+    sender_type: params.senderType,
+    content: cleanContent,
+    ai_analysis: params.aiAnalysis || null,
+    ai_model_used: params.aiModelUsed || null,
+    used_fallback: Boolean(params.usedFallback),
+    fallback_reason: params.fallbackReason || null,
+  });
+
+  await adminDb
+    .from('conversations')
+    .update({
+      last_message_at: now,
+      last_message_preview: cleanContent.slice(0, 140),
+      last_sender_type: params.senderType,
+    })
+    .eq('company_id', validCompanyId)
+    .eq('id', validConvId);
+
+  // Sync extracted contact/lead signals into company CRM if provided by AI
+  if (params.senderType === 'bot' && params.aiAnalysis && effectiveContactId) {
+    const extracted = params.aiAnalysis.extractedLeadData || {};
+    const cleanName =
+      extracted.name && typeof extracted.name === 'string'
+        ? sanitizeWidgetText(extracted.name, 80)
+        : '';
+    const cleanPhone =
+      extracted.phone && typeof extracted.phone === 'string'
+        ? sanitizeWidgetText(extracted.phone, 40)
+        : '';
+    const cleanEmail =
+      extracted.email && typeof extracted.email === 'string'
+        ? sanitizeWidgetText(extracted.email, 120)
+        : '';
+
+    const contactUpdates: Record<string, any> = {};
+    if (cleanName) contactUpdates.name = cleanName;
+    if (cleanPhone) contactUpdates.phone = cleanPhone;
+    if (cleanEmail) contactUpdates.email = cleanEmail;
+
+    const reconcileSameCompanyPhoneContact = async (canonicalContactId: string): Promise<string> => {
+      const { data: canonicalRow } = await adminDb
+        .from('contacts')
+        .select('id, company_id, name, phone, email')
+        .eq('company_id', validCompanyId)
+        .eq('id', canonicalContactId)
+        .maybeSingle();
+
+      if (!canonicalRow || canonicalRow.company_id !== validCompanyId) {
+        return effectiveContactId!;
+      }
+
+      // Re-point current conversation and any existing leads to canonical same-company contact
+      await Promise.all([
+        adminDb
+          .from('conversations')
+          .update({ contact_id: canonicalContactId })
+          .eq('company_id', validCompanyId)
+          .eq('id', validConvId),
+        adminDb
+          .from('leads')
+          .update({ contact_id: canonicalContactId })
+          .eq('company_id', validCompanyId)
+          .eq('conversation_id', validConvId),
+      ]);
+
+      const canonicalPatch: Record<string, any> = {};
+      if (
+        cleanName &&
+        (!canonicalRow.name || String(canonicalRow.name).startsWith('Visitante do Site'))
+      ) {
+        canonicalPatch.name = cleanName;
+      }
+      if (cleanEmail && !canonicalRow.email) {
+        canonicalPatch.email = cleanEmail;
+      }
+      if (Object.keys(canonicalPatch).length > 0) {
+        await adminDb
+          .from('contacts')
+          .update(canonicalPatch)
+          .eq('company_id', validCompanyId)
+          .eq('id', canonicalContactId);
+      }
+
+      // Clean up temporary orphan widget contact only if nothing else in this company references it
+      if (effectiveContactId && effectiveContactId !== canonicalContactId) {
+        try {
+          const [{ count: otherConvs }, { count: otherLeads }] = await Promise.all([
+            adminDb
+              .from('conversations')
+              .select('id', { count: 'exact', head: true })
+              .eq('company_id', validCompanyId)
+              .eq('contact_id', effectiveContactId),
+            adminDb
+              .from('leads')
+              .select('id', { count: 'exact', head: true })
+              .eq('company_id', validCompanyId)
+              .eq('contact_id', effectiveContactId),
+          ]);
+          if ((otherConvs || 0) === 0 && (otherLeads || 0) === 0) {
+            await adminDb
+              .from('contacts')
+              .delete()
+              .eq('company_id', validCompanyId)
+              .eq('id', effectiveContactId);
+          }
+        } catch {
+          // Non-fatal: keep conversation & lead intact even if temp contact cleanup is skipped
+        }
+      }
+
+      return canonicalContactId;
+    };
+
+    if (Object.keys(contactUpdates).length > 0) {
+      let handledDuplicatePhone = false;
+
+      if (cleanPhone) {
+        const { data: existingPhoneContact } = await adminDb
+          .from('contacts')
+          .select('id')
+          .eq('company_id', validCompanyId)
+          .eq('phone', cleanPhone)
+          .neq('id', effectiveContactId)
+          .limit(1)
+          .maybeSingle();
+
+        if (existingPhoneContact?.id) {
+          effectiveContactId = await reconcileSameCompanyPhoneContact(existingPhoneContact.id);
+          handledDuplicatePhone = true;
+        }
+      }
+
+      if (!handledDuplicatePhone) {
+        const { error: contactUpdateErr } = await adminDb
+          .from('contacts')
+          .update(contactUpdates)
+          .eq('company_id', validCompanyId)
+          .eq('id', effectiveContactId);
+
+        const isUniqueConflict =
+          contactUpdateErr &&
+          (contactUpdateErr.code === '23505' ||
+            String(contactUpdateErr.message || '').includes('uq_contacts_company_phone') ||
+            String(contactUpdateErr.message || '').toLowerCase().includes('duplicate key'));
+
+        if (isUniqueConflict && cleanPhone) {
+          const { data: racePhoneContact } = await adminDb
+            .from('contacts')
+            .select('id')
+            .eq('company_id', validCompanyId)
+            .eq('phone', cleanPhone)
+            .neq('id', effectiveContactId)
+            .limit(1)
+            .maybeSingle();
+
+          if (racePhoneContact?.id) {
+            effectiveContactId = await reconcileSameCompanyPhoneContact(racePhoneContact.id);
+          } else {
+            const safeNonPhonePatch: Record<string, any> = {};
+            if (cleanName) safeNonPhonePatch.name = cleanName;
+            if (cleanEmail) safeNonPhonePatch.email = cleanEmail;
+            if (Object.keys(safeNonPhonePatch).length > 0) {
+              await adminDb
+                .from('contacts')
+                .update(safeNonPhonePatch)
+                .eq('company_id', validCompanyId)
+                .eq('id', effectiveContactId);
+            }
+          }
+        } else if (contactUpdateErr) {
+          throw contactUpdateErr;
+        }
+      }
+    }
+
+    if (
+      params.aiAnalysis.isWarmSignal ||
+      params.aiAnalysis.requiresHumanHandover ||
+      Boolean(cleanPhone || cleanEmail)
+    ) {
+      const [{ data: existingLead }, { data: contactData }, { count: msgCount }] = await Promise.all([
+        adminDb
+          .from('leads')
+          .select('id, status')
+          .eq('company_id', validCompanyId)
+          .eq('conversation_id', validConvId)
+          .maybeSingle(),
+        adminDb
+          .from('contacts')
+          .select('name, phone, email')
+          .eq('company_id', validCompanyId)
+          .eq('id', effectiveContactId)
+          .maybeSingle(),
+        adminDb
+          .from('messages')
+          .select('id', { count: 'exact', head: true })
+          .eq('company_id', validCompanyId)
+          .eq('conversation_id', validConvId),
+      ]);
+
+      const nextStatus = params.aiAnalysis.requiresHumanHandover
+        ? 'encaminhado_humano'
+        : existingLead?.status === 'ganho_fechado'
+        ? 'ganho_fechado'
+        : 'em_atendimento';
+
+      const leadPayload = {
+        company_id: validCompanyId,
+        contact_id: effectiveContactId,
+        conversation_id: validConvId,
+        name: contactData?.name || cleanName || 'Visitante do Site',
+        phone: contactData?.phone || cleanPhone || null,
+        email: contactData?.email || cleanEmail || null,
+        product_interest:
+          sanitizeWidgetText(extracted.productInterest || params.aiAnalysis.recommendedProduct, 160) || null,
+        temperature: params.aiAnalysis.leadScore || 'QUENTE',
+        intent: params.aiAnalysis.intent || 'INTENÇÃO DE COMPRA',
+        need: sanitizeWidgetText(params.aiAnalysis.customerNeeds, 300) || null,
+        status: nextStatus,
+        last_message: cleanContent.slice(0, 200),
+        messages_total: typeof msgCount === 'number' && msgCount > 0 ? msgCount : 1,
+      };
+
+      if (existingLead?.id) {
+        await adminDb
+          .from('leads')
+          .update(leadPayload)
+          .eq('company_id', validCompanyId)
+          .eq('id', existingLead.id);
+      } else {
+        await adminDb.from('leads').insert(leadPayload);
+      }
+    }
+  }
+}
+
+// ============================================================================
+// FASE 7: AI USAGE TELEMETRY, COMMERCIAL PLANS, PAYMENTS & SUPPORT REQUESTS
+// ============================================================================
+
+export async function recordAiUsageEventIfConfigured(params: {
+  companyId: string;
+  conversationId?: string | null;
+  channelType: 'simulator' | 'web_widget' | 'inbox' | 'summary' | 'other';
+  modelUsed: string | null;
+  promptTokens: number;
+  candidatesTokens: number;
+  totalTokens: number;
+  measurementSource: 'api_measured' | 'estimated';
+  estimatedCostUsd: number;
+  usedFallback: boolean;
+  errorCode?: string | null;
+}): Promise<void> {
+  if (!UUID_REGEX.test(params.companyId || '')) return;
+  try {
+    const adminDb = getSupabaseAdminClient();
+    await adminDb.from('ai_usage_events').insert({
+      company_id: params.companyId,
+      conversation_id:
+        params.conversationId && UUID_REGEX.test(params.conversationId) ? params.conversationId : null,
+      channel_type: params.channelType,
+      model_used: params.modelUsed || null,
+      prompt_tokens: Math.max(0, Math.round(params.promptTokens)),
+      candidates_tokens: Math.max(0, Math.round(params.candidatesTokens)),
+      total_tokens: Math.max(0, Math.round(params.totalTokens)),
+      measurement_source: params.measurementSource,
+      estimated_cost_usd: params.estimatedCostUsd,
+      used_fallback: Boolean(params.usedFallback),
+      error_code: params.errorCode || null,
+    });
+  } catch {
+    // Database not yet configured or unreachable; skip silently without blocking chat.
+  }
+}
+
+export async function checkCompanyAiLimitBeforeCall(companyId: string): Promise<{
+  allowed: boolean;
+  code?: string;
+  reason?: string;
+  alertLevel: 'ok' | 'approaching' | 'limit_reached';
+}> {
+  if (!UUID_REGEX.test(companyId || '')) {
+    return { allowed: true, alertLevel: 'ok' };
+  }
+  try {
+    const adminDb = getSupabaseAdminClient();
+    const monthStart = getCurrentMonthStartIso();
+    const [{ data: company }, { data: usageRows }] = await Promise.all([
+      adminDb
+        .from('companies')
+        .select('id, status, subscription_status, monthly_ai_requests_limit, monthly_tokens_limit')
+        .eq('id', companyId)
+        .maybeSingle(),
+      adminDb
+        .from('ai_usage_events')
+        .select('total_tokens')
+        .eq('company_id', companyId)
+        .gte('created_at', monthStart),
+    ]);
+
+    if (!company) {
+      return { allowed: false, code: 'COMPANY_NOT_FOUND', reason: 'Empresa não encontrada.', alertLevel: 'limit_reached' };
+    }
+    if (company.status !== 'active' || company.subscription_status === 'suspended' || company.subscription_status === 'cancelled') {
+      return {
+        allowed: false,
+        code: 'COMPANY_SUSPENDED',
+        reason: 'Operação de IA bloqueada: esta empresa está suspensa ou inativa.',
+        alertLevel: 'limit_reached',
+      };
+    }
+
+    const totalTokens = (usageRows || []).reduce((s: number, r: any) => s + Number(r.total_tokens || 0), 0);
+    const evalResult = evaluateCompanyUsageLimits({
+      aiRequestsCount: (usageRows || []).length,
+      totalTokens,
+      aiRequestsLimit: Number(company.monthly_ai_requests_limit || 1000),
+      tokensLimit: Number(company.monthly_tokens_limit || 500000),
+    });
+
+    if (!evalResult.allowed) {
+      return {
+        allowed: false,
+        code: 'COMPANY_USAGE_LIMIT_REACHED',
+        reason: evalResult.reason || 'Limite de consumo mensal da empresa atingido.',
+        alertLevel: 'limit_reached',
+      };
+    }
+    return { allowed: true, alertLevel: evalResult.alertLevel };
+  } catch {
+    return { allowed: true, alertLevel: 'ok' };
+  }
+}
+
+export async function getCompanyDetailedMonitoringForSuperAdmin(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string
+): Promise<CentralCompanyMonitoringDetail> {
+  assertSuperAdminActor(actor);
+  const validCompanyId = assertValidUuid(companyId, 'company_id');
+  const db = getSupabaseUserClient(accessToken);
+
+  const overview = await getCentralOverviewForSuperAdmin(actor, accessToken);
+  const company = overview.companies.find((c) => c.id === validCompanyId);
+  if (!company) {
+    throw new TenantAccessError(404, 'COMPANY_NOT_FOUND', 'Empresa não encontrada.');
+  }
+
+  const [paymentsRes, supportRes, logsRes] = await Promise.all([
+    db
+      .from('payment_records')
+      .select('*')
+      .eq('company_id', validCompanyId)
+      .order('reference_month', { ascending: false }),
+    db
+      .from('support_requests')
+      .select('*')
+      .eq('company_id', validCompanyId)
+      .order('created_at', { ascending: false }),
+    db
+      .from('system_logs')
+      .select('*')
+      .eq('company_id', validCompanyId)
+      .order('created_at', { ascending: false })
+      .limit(20),
+  ]);
+
+  return {
+    company,
+    membersCount: company.totalMembers,
+    paymentRecords: (paymentsRes.error ? [] : paymentsRes.data || []) as PaymentRecord[],
+    supportRequests: (supportRes.error ? [] : supportRes.data || []) as SupportRequestRecord[],
+    recentLogs: (logsRes.error ? [] : logsRes.data || []) as SystemLogRecord[],
+  };
+}
+
+export async function listCommercialPlansAdmin(
+  actor: TenantActor,
+  accessToken: string
+): Promise<CommercialPlanRecord[]> {
+  assertSuperAdminActor(actor);
+  const db = getSupabaseUserClient(accessToken);
+  const { data, error } = await db
+    .from('commercial_plans')
+    .select('*')
+    .order('monthly_price_brl', { ascending: true });
+  if (error || !data || data.length === 0) return DEFAULT_COMMERCIAL_PLANS;
+  return (data as any[]).map((p) => ({
+    id: p.id,
+    display_name: p.display_name,
+    description: p.description || '',
+    monthly_price_brl: Number(p.monthly_price_brl || 0),
+    monthly_ai_requests_limit: Number(p.monthly_ai_requests_limit || 1000),
+    monthly_tokens_limit: Number(p.monthly_tokens_limit || 500000),
+    max_team_members: Number(p.max_team_members || 3),
+    default_trial_days: Number(p.default_trial_days || 14),
+    is_active: Boolean(p.is_active),
+  }));
+}
+
+export async function updateCommercialPlanAdmin(
+  actor: TenantActor,
+  accessToken: string,
+  planId: string,
+  patch: Partial<CommercialPlanRecord>
+): Promise<CommercialPlanRecord> {
+  assertSuperAdminActor(actor);
+  if (!['starter', 'pro', 'enterprise'].includes(planId)) {
+    throw new TenantAccessError(400, 'INVALID_PLAN_ID', 'Plano inválido. Use starter, pro ou enterprise.');
+  }
+  const db = getSupabaseUserClient(accessToken);
+  const fields: Record<string, any> = {};
+  if (typeof patch.display_name === 'string' && patch.display_name.trim()) {
+    fields.display_name = patch.display_name.trim().slice(0, 60);
+  }
+  if (typeof patch.description === 'string') {
+    fields.description = patch.description.trim().slice(0, 240);
+  }
+  if (typeof patch.monthly_price_brl === 'number' && Number.isFinite(patch.monthly_price_brl) && patch.monthly_price_brl >= 0) {
+    fields.monthly_price_brl = Number(patch.monthly_price_brl.toFixed(2));
+  }
+  if (typeof patch.monthly_ai_requests_limit === 'number' && patch.monthly_ai_requests_limit >= 50) {
+    fields.monthly_ai_requests_limit = Math.round(patch.monthly_ai_requests_limit);
+  }
+  if (typeof patch.monthly_tokens_limit === 'number' && patch.monthly_tokens_limit >= 10000) {
+    fields.monthly_tokens_limit = Math.round(patch.monthly_tokens_limit);
+  }
+  if (typeof patch.max_team_members === 'number' && patch.max_team_members >= 1) {
+    fields.max_team_members = Math.round(patch.max_team_members);
+  }
+  if (typeof patch.default_trial_days === 'number' && patch.default_trial_days >= 0 && patch.default_trial_days <= 90) {
+    fields.default_trial_days = Math.round(patch.default_trial_days);
+  }
+  if (typeof patch.is_active === 'boolean') {
+    fields.is_active = patch.is_active;
+  }
+
+  const { data, error } = await db
+    .from('commercial_plans')
+    .update(fields)
+    .eq('id', planId)
+    .select('*')
+    .single();
+  if (error) throw error;
+  return {
+    ...data,
+    monthly_price_brl: Number(data.monthly_price_brl || 0),
+  } as CommercialPlanRecord;
+}
+
+export async function createCompanyPaymentRecordAdmin(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  input: {
+    reference_month: string;
+    amount_brl: number;
+    status?: 'pending' | 'paid' | 'overdue' | 'waived';
+    payment_method_note?: string;
+    notes?: string;
+  }
+): Promise<PaymentRecord> {
+  assertSuperAdminActor(actor);
+  const validCompanyId = assertValidUuid(companyId, 'company_id');
+  const month = String(input.reference_month || '').trim();
+  if (!/^\d{4}-\d{2}$/.test(month)) {
+    throw new TenantAccessError(400, 'INVALID_MONTH', 'Informe o mês de referência no formato AAAA-MM.');
+  }
+  const amount = Number(input.amount_brl);
+  if (!Number.isFinite(amount) || amount < 0) {
+    throw new TenantAccessError(400, 'INVALID_AMOUNT', 'Valor em R$ inválido.');
+  }
+  const status = ['pending', 'paid', 'overdue', 'waived'].includes(String(input.status))
+    ? (input.status as PaymentRecord['status'])
+    : 'pending';
+
+  const db = getSupabaseUserClient(accessToken);
+  const { data, error } = await db
+    .from('payment_records')
+    .insert({
+      company_id: validCompanyId,
+      reference_month: month,
+      amount_brl: Number(amount.toFixed(2)),
+      status,
+      payment_method_note: sanitizeTelemetryMessage(input.payment_method_note || 'Registro manual NechLabs').slice(0, 120),
+      paid_at: status === 'paid' ? new Date().toISOString() : null,
+      notes: sanitizeTelemetryMessage(input.notes || '').slice(0, 400),
+      recorded_by: actor.userId,
+    })
+    .select('*')
+    .single();
+
+  if (error) throw error;
+  return { ...data, amount_brl: Number(data.amount_brl || 0) } as PaymentRecord;
+}
+
+export async function updatePaymentRecordAdmin(
+  actor: TenantActor,
+  accessToken: string,
+  paymentId: string,
+  patch: { status?: 'pending' | 'paid' | 'overdue' | 'waived'; notes?: string }
+): Promise<PaymentRecord> {
+  assertSuperAdminActor(actor);
+  const validPaymentId = assertValidUuid(paymentId, 'payment_id');
+  const fields: Record<string, any> = {};
+  if (patch.status && ['pending', 'paid', 'overdue', 'waived'].includes(patch.status)) {
+    fields.status = patch.status;
+    fields.paid_at = patch.status === 'paid' ? new Date().toISOString() : null;
+  }
+  if (typeof patch.notes === 'string') {
+    fields.notes = sanitizeTelemetryMessage(patch.notes).slice(0, 400);
+  }
+  const db = getSupabaseUserClient(accessToken);
+  const { data, error } = await db
+    .from('payment_records')
+    .update(fields)
+    .eq('id', validPaymentId)
+    .select('*')
+    .single();
+  if (error) throw error;
+  return { ...data, amount_brl: Number(data.amount_brl || 0) } as PaymentRecord;
+}
+
+export async function listSupportRequestsAdmin(
+  actor: TenantActor,
+  accessToken: string
+): Promise<SupportRequestRecord[]> {
+  assertSuperAdminActor(actor);
+  const db = getSupabaseUserClient(accessToken);
+  const [{ data: reqs, error }, { data: comps }] = await Promise.all([
+    db.from('support_requests').select('*').order('created_at', { ascending: false }).limit(100),
+    db.from('companies').select('id, name'),
+  ]);
+  if (error) throw error;
+  const nameMap = new Map<string, string>((comps || []).map((c: any) => [c.id, c.name]));
+  return (reqs || []).map((r: any) => ({
+    ...r,
+    companyName: nameMap.get(r.company_id) || 'Empresa',
+  })) as SupportRequestRecord[];
+}
+
+export async function updateSupportRequestAdmin(
+  actor: TenantActor,
+  accessToken: string,
+  requestId: string,
+  patch: { status?: 'open' | 'in_progress' | 'resolved'; admin_response?: string }
+): Promise<SupportRequestRecord> {
+  assertSuperAdminActor(actor);
+  const validReqId = assertValidUuid(requestId, 'support_request_id');
+  const fields: Record<string, any> = {};
+  if (patch.status && ['open', 'in_progress', 'resolved'].includes(patch.status)) {
+    fields.status = patch.status;
+  }
+  if (typeof patch.admin_response === 'string') {
+    fields.admin_response = sanitizeTelemetryMessage(patch.admin_response).slice(0, 1000);
+  }
+  const db = getSupabaseUserClient(accessToken);
+  const { data, error } = await db
+    .from('support_requests')
+    .update(fields)
+    .eq('id', validReqId)
+    .select('*')
+    .single();
+  if (error) throw error;
+  return data as SupportRequestRecord;
+}
+
+export async function getCompanyIndicators(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string
+): Promise<CompanyIndicatorsPayload> {
+  const scope = assertCompanyScope(actor, companyId, [
+    'company_admin',
+    'company_agent',
+    'company_viewer',
+  ]);
+  const db = getSupabaseUserClient(accessToken);
+  const monthStart = getCurrentMonthStartIso();
+
+  const [companyRes, leadsRes, convsRes, messagesRes, handoversRes, usageRes, plansRes, supportRes] =
+    await Promise.all([
+      db.from('companies').select('*').eq('id', scope.companyId).single(),
+      db.from('leads').select('id, temperature, status').eq('company_id', scope.companyId),
+      db.from('conversations').select('id, status').eq('company_id', scope.companyId),
+      db.from('messages').select('id, sender_type, used_fallback').eq('company_id', scope.companyId),
+      db.from('handovers').select('id, status').eq('company_id', scope.companyId),
+      db
+        .from('ai_usage_events')
+        .select('id, total_tokens, measurement_source, estimated_cost_usd, used_fallback, error_code')
+        .eq('company_id', scope.companyId)
+        .gte('created_at', monthStart),
+      db.from('commercial_plans').select('*'),
+      db
+        .from('support_requests')
+        .select('*')
+        .eq('company_id', scope.companyId)
+        .order('created_at', { ascending: false })
+        .limit(20),
+    ]);
+
+  if (companyRes.error || !companyRes.data) {
+    throw new TenantAccessError(404, 'COMPANY_NOT_FOUND', 'Empresa não encontrada ou acesso negado.');
+  }
+
+  const company = companyRes.data as CompanyRecord;
+  const plans: CommercialPlanRecord[] =
+    plansRes.error || !plansRes.data || plansRes.data.length === 0
+      ? DEFAULT_COMMERCIAL_PLANS
+      : (plansRes.data as any[]).map((p) => ({
+          ...p,
+          monthly_price_brl: Number(p.monthly_price_brl || 0),
+        }));
+  const matchedPlan = plans.find((p) => p.id === company.plan_tier) || DEFAULT_COMMERCIAL_PLANS[0];
+
+  const reqLimit = Number(company.monthly_ai_requests_limit || matchedPlan.monthly_ai_requests_limit || 1000);
+  const tokLimit = Number(company.monthly_tokens_limit || matchedPlan.monthly_tokens_limit || 500000);
+  const usageRows = usageRes.error ? [] : usageRes.data || [];
+
+  const metrics = buildMetricsFromRows({
+    companyMessages: messagesRes.error ? [] : messagesRes.data || [],
+    companyConvs: convsRes.error ? [] : convsRes.data || [],
+    companyLeads: leadsRes.error ? [] : leadsRes.data || [],
+    companyHandovers: handoversRes.error ? [] : handoversRes.data || [],
+    companyUsageRows: usageRows,
+  });
+  const usage = buildUsageSummaryFromRows(usageRows, reqLimit, tokLimit);
+
+  let paymentRecords: PaymentRecord[] | undefined = undefined;
+  if (scope.role === 'company_admin' || scope.role === 'superadmin_nech') {
+    const payRes = await db
+      .from('payment_records')
+      .select('*')
+      .eq('company_id', scope.companyId)
+      .order('reference_month', { ascending: false })
+      .limit(12);
+    if (!payRes.error && payRes.data) {
+      paymentRecords = (payRes.data as any[]).map((p) => ({
+        ...p,
+        amount_brl: Number(p.amount_brl || 0),
+      }));
+    }
+  }
+
+  return {
+    companyId: company.id,
+    companyName: company.name,
+    dataOrigin: 'supabase_postgres',
+    metrics,
+    usage,
+    plan: matchedPlan,
+    commercial: {
+      onboardingStatus: (company.onboarding_status || 'configuring') as OnboardingStatus,
+      subscriptionStatus: (company.subscription_status || 'trial') as SubscriptionStatus,
+      trialEndsAt: company.trial_ends_at || null,
+      monthlyAiRequestsLimit: reqLimit,
+      monthlyTokensLimit: tokLimit,
+    },
+    supportRequests: (supportRes.error ? [] : supportRes.data || []) as SupportRequestRecord[],
+    paymentRecords,
+  };
+}
+
+export async function createCompanySupportRequest(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  input: {
+    subject: string;
+    category?: SupportRequestRecord['category'];
+    message: string;
+    priority?: SupportRequestRecord['priority'];
+  }
+): Promise<SupportRequestRecord> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin', 'company_agent']);
+  const subject = sanitizeTelemetryMessage(input.subject || '').slice(0, 120);
+  const message = sanitizeTelemetryMessage(input.message || '').slice(0, 1000);
+  if (subject.length < 3 || message.length < 5) {
+    throw new TenantAccessError(
+      400,
+      'INVALID_SUPPORT_REQUEST',
+      'Informe um assunto (mínimo 3 caracteres) e descreva sua solicitação.'
+    );
+  }
+  const category = ['duvida', 'configuracao', 'erro_tecnico', 'ajuste_comercial'].includes(
+    String(input.category)
+  )
+    ? (input.category as SupportRequestRecord['category'])
+    : 'duvida';
+  const priority = input.priority === 'alta' ? 'alta' : 'normal';
+
+  const db = getSupabaseUserClient(accessToken);
+  const { data, error } = await db
+    .from('support_requests')
+    .insert({
+      company_id: scope.companyId,
+      requested_by: actor.userId,
+      subject,
+      category,
+      message,
+      priority,
+      status: 'open',
+    })
+    .select('*')
+    .single();
+  if (error) throw error;
+  return data as SupportRequestRecord;
+}
+
+
+
+
+
