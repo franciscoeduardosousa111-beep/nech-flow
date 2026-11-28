@@ -1,21 +1,46 @@
-import { useState, useEffect } from 'react';
-import { verticals } from '../config/verticals';
+import { useState } from 'react';
+import { useSession } from '../app/SessionProvider';
+import { DEFAULT_VERTICAL, isVerticalKey, verticals, type VerticalDefinition, type VerticalKey } from '../config/verticals';
 
-export function useVertical() {
-  const [vertical, setVertical] = useState<'odontologia' | 'padaria' | 'imobiliaria'>('odontologia');
+const STORAGE_KEY = 'nech_flow_vertical';
 
-  useEffect(() => {
-    // Try to load vertical from localStorage on mount
-    const saved = localStorage.getItem('nech_flow_vertical');
-    if (saved && Object.values(verticals).some((v) => v.id === saved)) {
-      setVertical(saved as 'odontologia' | 'padaria' | 'imobiliaria');
+function readDemoVertical(): VerticalKey {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (isVerticalKey(saved)) return saved;
+  } catch {
+    // armazenamento indisponível: usa o padrão
+  }
+  return DEFAULT_VERTICAL;
+}
+
+/**
+ * Segmento (vertical) em uso.
+ * - Com empresa real aberta: vem do workspace (campo `vertical` da empresa).
+ * - Modo demonstração: estado local do navegador (padrão odontologia).
+ */
+export function useVertical(): {
+  key: VerticalKey;
+  data: VerticalDefinition;
+  isFromCompany: boolean;
+  setDemoVertical: (next: VerticalKey) => void;
+} {
+  const { activeWorkspace, isAuthenticatedWorkspace } = useSession();
+  const [demoKey, setDemoKey] = useState<VerticalKey>(readDemoVertical);
+
+  const companyValue = isAuthenticatedWorkspace ? activeWorkspace?.company?.vertical : undefined;
+  const isFromCompany = isVerticalKey(companyValue);
+  const key: VerticalKey = isVerticalKey(companyValue) ? companyValue : demoKey;
+
+  const setDemoVertical = (next: VerticalKey) => {
+    if (!isVerticalKey(next)) return;
+    setDemoKey(next);
+    try {
+      localStorage.setItem(STORAGE_KEY, next);
+    } catch {
+      // sem armazenamento: vale só até recarregar a página
     }
-  }, []);
-
-  const setVerticalHandler = (newVertical: 'odontologia' | 'padaria' | 'imobiliaria') => {
-    setVertical(newVertical);
-    localStorage.setItem('nech_flow_vertical', newVertical);
   };
 
-  return { vertical, setVertical: setVerticalHandler };
+  return { key, data: verticals[key], isFromCompany, setDemoVertical };
 }

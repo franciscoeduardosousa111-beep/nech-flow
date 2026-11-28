@@ -11,7 +11,7 @@ import { dispatchWebhookEvent, getStoredWebhookConfig } from '../utils/webhookSe
 
 const SessionContext = createContext<any>(null);
 
-export type AppTab = 'dashboard' | 'chat' | 'inbox' | 'widget' | 'nicho' | 'objecoes' | 'crm' | 'prompt' | 'central' | 'auth';
+export type AppTab = 'dashboard' | 'chat' | 'inbox' | 'widget' | 'nicho' | 'objecoes' | 'crm' | 'prompt' | 'central' | 'auth' | 'ajustes';
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [activeTab, setActiveTab] = useState<AppTab>('chat');

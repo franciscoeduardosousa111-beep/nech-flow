@@ -11,6 +11,7 @@ export const TAB_TO_PATH: Record<AppTab, string> = {
   widget: '/integracoes',
   central: '/plataforma',
   auth: '/login',
+  ajustes: '/ajustes',
 };
 
 export function pathToTab(pathname: string): AppTab | null {

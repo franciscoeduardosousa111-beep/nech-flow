@@ -15,6 +15,7 @@ import {
   Globe,
   Landmark,
   UserCog,
+  Settings,
 } from 'lucide-react';
 import { NICHE_PRESETS } from '../data/presets';
 import { useSession } from './SessionProvider';
@@ -60,6 +61,7 @@ export function AppLayout() {
     ...(isSuperadmin
       ? [{ label: 'Plataforma', to: '/plataforma', group: 'Plataforma', icon: <Landmark className={iconClass} /> }]
       : []),
+    { label: 'Dados da empresa', to: '/ajustes', group: 'Conta', icon: <Settings className={iconClass} /> },
     { label: 'Acesso e perfis', to: '/login', group: 'Conta', icon: <UserCog className={iconClass} /> },
   ];
 
