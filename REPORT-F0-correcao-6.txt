@@ -1,0 +1,28 @@
+REPORT F0 correcao 6 - Router fix (createRouter import recovered)
+
+=== src/router.tsx ANTES (após erro) ===
+import { routeTree } from './routeTree.gen';
+
+// strictNullChecks está desligado no projeto; o cast evita o erro de tipo do TanStack. Remover quando o strictNullChecks for ligado.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export const router = createRouter({ routeTree } as never);
+
+=== src/router.tsx DEPOIS (corrigido) ===
+import { createRouter } from '@tanstack/react-router';
+import { routeTree } from './routeTree.gen';
+
+// strictNullChecks está desligado no projeto; o cast evita o erro de tipo do TanStack.
+// Remover o cast quando o strictNullChecks for ligado.
+export const router = createRouter({ routeTree } as never);
+
+=== Alterações ===
+- Recuperado import de createRouter de '@tanstack/react-router' (era um acerto anterior)
+- Manter import de routeTree de './routeTree.gen'
+- Manter comentário explicando o motivo do cast
+- Manter cast `as never` no createRouter
+- Remover eslint-disable-line que nao era necessario
+
+=== Verificacao ===
+- Arquivo tem exatamente 2 imports: createRouter e routeTree ✓
+- createRouter aparece no import e no uso ✓
+- Comentario em portugues sobre strictNullChecks ✓

@@ -1,0 +1,22 @@
+REPORT F0 correcao 3 - Rotas e router TanStack
+
+O que foi lido no routeTree.gen.ts:
+- Arquivo gerado automaticamente pelo TanStack Router
+- Importa Route como rootRouteImport de './routes/__root'
+- Define interfaces de routes (FileRoutesByFullPath, FileRoutesByTo, FileRoutesById, FileRouteTypes, RootRouteChildren)
+- Exporta const routeTree = rootRouteImport._addFileChildren(rootRouteChildren)._addFileTypes<FileRouteTypes>()
+
+O que foi alterado em src/routes/__root.tsx (ANTES DEPOIS):
+- Antes: import { Outlet } from '@tanstack/react-router'; export default function Root() { return <Outlet />; }
+- Depois: import { createRootRoute, Outlet } from '@tanstack/react-router'; export const Route = createRootRoute({ component: () => <Outlet /> });
+
+O que foi alterado em src/router.tsx (ANTES DEPOIS):
+- Antes: import routeTree from './routeTree.gen';
+- Depois: import { routeTree } from './routeTree.gen';
+
+O que nao conseguiu confirmar:
+- Nenhum comando foi executado (npm run dev/build/lint/tsc interditado)
+- Os testes nao foram rodados
+- O build nao foi verificado
+
+PARE AQUI - conforme instrucao final.

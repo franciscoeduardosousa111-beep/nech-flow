@@ -1,0 +1,23 @@
+Relatorio da correcao do erro do TanStack Router plugin
+
+ERRO ORIGINAL:
+SyntaxError: The requested module '@tanstack/router-plugin' does not provide an export named 'tanstackRouterPlugin' (vite.config.ts linha 3).
+
+O QUE FOI CONFERIDO:
+1. node_modules/@tanstack/router-plugin/package.json - campo "exports" ./vite apontando para ./dist/esm/vite.js
+2. node_modules/@tanstack/router-plugin/dist/esm/vite.d.ts - Confirma que o export default eh 'tanstackRouter' (e nao 'tanstackRouterPlugin'). Existem tambem exports nomeados: tanstackRouterGenerator, tanStackRouterCodeSplitter, TanStackRouterVite (deprecated).
+
+ARQUIVO ALTERADO: vite.config.ts
+
+ANTES:
+import { tanstackRouterPlugin } from '@tanstack/router-plugin';
+plugins: [tanstackRouterPlugin({ autoCodeSplitting: false }), react(), tailwindcss()];
+
+DEPOIS:
+import { tanstackRouter } from '@tanstack/router-plugin';
+plugins: [tanstackRouter({ autoCodeSplitting: false }), react(), tailwindcss()];
+
+O QUE NAO FOI POSSIVEL CONFERIR:
+- Executar o comando npm run dev para verificar se o erro some (nao permitido pelas restriccoes de execucao)
+
+Resumo: A correcao substituiu o import e uso de 'tanstackRouterPlugin' pelo nome correto 'tanstackRouter', que eh o export padrao do modulo @tanstack/router-plugin conforme suas definicoes de tipo.
