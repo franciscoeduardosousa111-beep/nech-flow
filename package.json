@@ -9,7 +9,9 @@
     "start": "node dist/server.cjs",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test:phase8": "tsx tests/phase8.test.ts",
+    "test:phase10": "tsx tests/phase10.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

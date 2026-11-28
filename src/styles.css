@@ -1,0 +1,40 @@
+/* Protótipo visual - Nech Flow Tokens Globais */
+:root {
+  --foreground: oklch(0.145 0 0);
+  --background: oklch(0.98 0 0);
+  --muted-foreground: oklch(0.556 0.01 285.7);
+  --muted-background: oklch(0.966 0 0);
+  --accent: oklch(0.514 0.254 256.894);
+  --card: oklch(1 0 0);
+  --border: oklch(0.836 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --input: oklch(0.98 0 0);
+  --ring: oklch(0.514 0.254 256.894);
+  --chart-1: oklch(0.646 0.222 41.116);
+  --chart-2: oklch(0.6 0.118 185.236);
+  --chart-3: oklch(0.398 0.321 55.161);
+  --chart-4: oklch(0.828 0.172 231.155);
+  --chart-5: oklch(0.769 0.188 70.087);
+}
+
+/* Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--muted-background);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--muted-foreground);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent);
+}
+
+/* Focus outlines */
+*:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
