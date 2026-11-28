@@ -42,6 +42,7 @@ import {
   getCompanyLgpdPolicy,
   getCompanyWebhookConfigSafe,
   getCompanyWidgetChannel,
+  getCompanySettings,
   getCompanyWorkspace,
   getWidgetVisibleHistory,
   insertInboxMessage,
@@ -62,6 +63,7 @@ import {
   updateCommercialPlanAdmin,
   updateCompanyAdmin,
   updateCompanyLgpdPolicy,
+  updateCompanySettings,
   updatePaymentRecordAdmin,
   updateSupportRequestAdmin,
   upsertAgentConfigForCompany,
@@ -1685,6 +1687,33 @@ app.patch('/api/companies/:companyId/lgpd/policy', sameOriginTestGuard, requireA
     return res.json(policy);
   } catch (err: any) {
     return handleTenantRouteError(res, err, 'Erro ao atualizar retenção LGPD.');
+  }
+});
+
+app.get('/api/companies/:companyId/settings', sameOriginTestGuard, requireAuth, async (req, res) => {
+  try {
+    const settings = await getCompanySettings(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId
+    );
+    return res.json(settings);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao consultar dados da empresa.');
+  }
+});
+
+app.patch('/api/companies/:companyId/settings', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  try {
+    const settings = await updateCompanySettings(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.body
+    );
+    return res.json(settings);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao atualizar dados da empresa.');
   }
 });
 

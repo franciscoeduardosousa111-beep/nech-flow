@@ -157,9 +157,40 @@ export interface CompanyRecord {
   trial_ends_at?: string | null;
   monthly_ai_requests_limit?: number;
   monthly_tokens_limit?: number;
+  vertical?: CompanyVertical;
+  display_name?: string | null;
+  document?: string | null;
+  responsible_name?: string | null;
+  opening_time?: string | null;
+  closing_time?: string | null;
+  timezone?: string;
   created_by?: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export type CompanyVertical =
+  | 'odontologia'
+  | 'medicina'
+  | 'veterinaria'
+  | 'fisioterapia'
+  | 'psicologia'
+  | 'estetica'
+  | 'restaurante'
+  | 'padaria'
+  | 'loja'
+  | 'servicos';
+
+export interface CompanySettings {
+  companyId: string;
+  name: string;
+  vertical: CompanyVertical;
+  display_name: string | null;
+  document: string | null;
+  responsible_name: string | null;
+  opening_time: string | null;
+  closing_time: string | null;
+  timezone: string;
 }
 
 export interface CompanyMemberRecord {

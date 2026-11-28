@@ -17,6 +17,7 @@ import {
   ConversationCrmNote,
   ConversationRecord,
   InboxConversationDetail,
+  CompanySettings,
   InboxConversationSummary,
   LeadItem,
   LgpdRetentionPolicy,
@@ -35,6 +36,11 @@ import {
 } from '../src/types';
 import { NICHE_PRESETS } from '../src/data/presets';
 import { getSupabaseAdminClient, getSupabaseUserClient } from './supabaseClient';
+import {
+  normalizeTimeValue,
+  validateCompanySettingsPatch,
+  type CompanySettingsUpdate,
+} from './companySettings';
 import {
   generatePublicWidgetId,
   normalizeAllowedOrigins,
@@ -877,7 +883,11 @@ export async function getCompanyWorkspace(
   }
 
   return {
-    company: company as CompanyRecord,
+    company: {
+      ...(company as CompanyRecord),
+      opening_time: normalizeTimeValue((company as any).opening_time),
+      closing_time: normalizeTimeValue((company as any).closing_time),
+    },
     role: scope.role,
     agentConfig,
     leads,
@@ -1276,6 +1286,91 @@ export async function updateCompanyLgpdPolicy(
     companyId: data.id,
     retentionDays: Number(data.lgpd_retention_days),
   };
+}
+
+const COMPANY_SETTINGS_COLUMNS =
+  'id, name, vertical, display_name, document, responsible_name, opening_time, closing_time, timezone';
+
+function toCompanySettings(row: any): CompanySettings {
+  return {
+    companyId: row.id,
+    name: row.name,
+    vertical: row.vertical,
+    display_name: row.display_name ?? null,
+    document: row.document ?? null,
+    responsible_name: row.responsible_name ?? null,
+    opening_time: normalizeTimeValue(row.opening_time),
+    closing_time: normalizeTimeValue(row.closing_time),
+    timezone: row.timezone || 'America/Sao_Paulo',
+  };
+}
+
+/** Leitura dos dados cadastrais da empresa: qualquer papel ativo da própria empresa (ou superadmin). */
+export async function getCompanySettings(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string
+): Promise<CompanySettings> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin', 'company_agent', 'company_viewer']);
+  const db = getSupabaseUserClient(accessToken);
+  const { data, error } = await db
+    .from('companies')
+    .select(COMPANY_SETTINGS_COLUMNS)
+    .eq('id', scope.companyId)
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!data) {
+    throw new TenantAccessError(404, 'COMPANY_NOT_FOUND', 'Empresa não encontrada ou acesso negado.');
+  }
+  return toCompanySettings(data);
+}
+
+/** Alteração dos dados cadastrais: somente company_admin (superadmin passa pelo guard de escopo). */
+export async function updateCompanySettings(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  body: unknown
+): Promise<CompanySettings> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin']);
+  const db = getSupabaseUserClient(accessToken);
+
+  const { data: current, error: currentErr } = await db
+    .from('companies')
+    .select('id, opening_time, closing_time')
+    .eq('id', scope.companyId)
+    .maybeSingle();
+  if (currentErr) throw currentErr;
+  if (!current) {
+    throw new TenantAccessError(404, 'COMPANY_NOT_FOUND', 'Empresa não encontrada ou acesso negado.');
+  }
+
+  const checked = validateCompanySettingsPatch(body, current);
+  if (checked.ok === false) {
+    throw new TenantAccessError(400, checked.code, checked.message);
+  }
+  const update: CompanySettingsUpdate = checked.update;
+
+  const { data, error } = await db
+    .from('companies')
+    .update(update)
+    .eq('id', scope.companyId)
+    .select(COMPANY_SETTINGS_COLUMNS)
+    .single();
+  if (error) throw error;
+
+  // Só os NOMES dos campos alterados vão para o log (nunca o documento nem outros valores).
+  void writeSystemLogIfConfigured({
+    company_id: scope.companyId,
+    level: 'info',
+    source: 'system',
+    reason_code: 'COMPANY_SETTINGS_UPDATED',
+    message: 'Dados cadastrais da empresa atualizados.',
+    details: { changedFields: Object.keys(update).join(','), actorRole: scope.role },
+  });
+
+  return toCompanySettings(data);
 }
 
 export async function anonymizeContactForCompany(
