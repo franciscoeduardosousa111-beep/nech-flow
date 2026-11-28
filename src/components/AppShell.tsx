@@ -1,82 +1,111 @@
 import React from 'react';
-import {
-  Sparkles,
-  ChevronDown,
-  Lock,
-  Crown,
-  Building2,
-  MessageSquare,
-  Users,
-  Phone,
-  ShieldCheck,
-  CreditCard,
-  Calendar,
-  Settings,
-  HelpCircle,
-} from 'lucide-react';
+import { Link, useRouterState } from '@tanstack/react-router';
+
+export type NavItem = {
+  label: string;
+  to: string;
+  group?: string;
+  icon?: React.ReactNode;
+  badge?: number;
+};
 
 interface AppShellProps {
+  nav: NavItem[];
+  topbar?: React.ReactNode;
   children: React.ReactNode;
-  initialTab?: 'dashboard' | 'inbox' | 'widget' | 'leads' | 'ai' | 'integrations' | 'platform' | 'login';
 }
 
-export function AppShell({ children, initialTab = 'dashboard' }: AppShellProps) {
+function isActivePath(pathname: string, to: string): boolean {
+  const clean = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+  return clean === to;
+}
+
+// Agrupa os itens preservando a ordem em que aparecem em `nav`.
+function groupNav(nav: NavItem[]): Array<{ group: string; items: NavItem[] }> {
+  const groups: Array<{ group: string; items: NavItem[] }> = [];
+  for (const item of nav) {
+    const name = item.group ?? '';
+    let current = groups.find((g) => g.group === name);
+    if (!current) {
+      current = { group: name, items: [] };
+      groups.push(current);
+    }
+    current.items.push(item);
+  }
+  return groups;
+}
+
+function NavLink({ item, active }: { item: NavItem; active: boolean; key?: React.Key }) {
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <header className="border-b border-gray-200 bg-white shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            {/* Brand/Logo */}
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 bg-indigo-600 rounded-lg flex items-center justify-center text-white font-bold shadow-sm shadow-indigo-950/50">
-                <span className="text-sm font-black tracking-wider">PM</span>
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h1 className="font-semibold text-white text-base sm:text-lg tracking-tight font-display">
-                    Nech Flow
-                  </h1>
-                  <span className="hidden md:inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-indigo-600/20 text-indigo-300 border border-indigo-500/30">
-                    <Sparkles className="w-2.5 h-2.5 text-indigo-400" /> Smart Business
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-400 sm:block">
-                  Nech Flow · Modo Demonstrativo
-                </p>
-              </div>
-            </div>
+    <Link
+      to={item.to as never}
+      className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap ${
+        active
+          ? 'bg-indigo-600/20 text-indigo-200'
+          : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+      }`}
+      aria-current={active ? 'page' : undefined}
+    >
+      {item.icon}
+      <span>{item.label}</span>
+      {item.badge !== undefined && (
+        <span className="ml-auto rounded-full bg-slate-800 px-1.5 text-[10px] font-normal text-slate-300">
+          {item.badge}
+        </span>
+      )}
+    </Link>
+  );
+}
 
-            {/* Right controls */}
-            <div className="flex items-center gap-2">
-              {/* Vertical selector */}
-              <div className="relative">
-                <select
-                  className="appearance-none bg-slate-800 hover:bg-slate-700/90 border border-slate-700 text-xs text-white font-semibold rounded-lg py-1.5 pr-8 pl-3 focus:outline-none focus:border-indigo-500 cursor-pointer shadow-sm"
-                >
-                  <option value="odontologia">Odontologia</option>
-                  <option value="padaria">Padaria</option>
-                  <option value="imobiliaria">Imobiliária</option>
-                </select>
-                <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
+export function AppShell({ nav, topbar, children }: AppShellProps) {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const groups = groupNav(nav);
 
-              {/* Auth state - demo mode */}
-              <button
-                type="button"
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-700 text-slate-200 hover:bg-slate-700 transition-colors cursor-pointer"
-              >
-                Entrar
-              </button>
-            </div>
+  return (
+    <div className="flex min-h-screen flex-col bg-[#F3F4F6] text-gray-900 font-sans md:flex-row">
+      {/* Menu lateral (telas médias e grandes) */}
+      <aside className="hidden w-60 shrink-0 flex-col border-r border-slate-700/80 bg-[#1E293B] md:flex">
+        <div className="flex h-16 items-center gap-3 px-4">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-sm">
+            <span className="text-sm font-black tracking-wider">NF</span>
           </div>
+          <span className="font-display text-lg font-semibold tracking-tight text-white">Nech Flow</span>
         </div>
-      </header>
+        <nav className="flex-1 space-y-4 overflow-y-auto px-3 pb-6" aria-label="Menu principal">
+          {groups.map(({ group, items }) => (
+            <div key={group || '_'}>
+              {group && (
+                <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">{group}</p>
+              )}
+              <div className="space-y-0.5">
+                {items.map((item) => (
+                  <NavLink key={item.to} item={item} active={isActivePath(pathname, item.to)} />
+                ))}
+              </div>
+            </div>
+          ))}
+        </nav>
+      </aside>
 
-      {/* Main content */}
-      <main className="flex-1 p-4 sm:p-6 lg:p-8">
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Barra superior; no celular traz a marca e o menu em linha rolável */}
+        <header className="sticky top-0 z-40 border-b border-slate-700/80 bg-[#1E293B] shadow-md">
+          <div className="flex min-h-16 items-center justify-between gap-3 px-4 sm:px-6">
+            <span className="font-display text-base font-semibold text-white md:hidden">Nech Flow</span>
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{topbar}</div>
+          </div>
+          <nav
+            className="no-scrollbar flex gap-1 overflow-x-auto border-t border-slate-700/60 px-3 py-1 md:hidden"
+            aria-label="Menu principal (celular)"
+          >
+            {nav.map((item) => (
+              <NavLink key={item.to} item={item} active={isActivePath(pathname, item.to)} />
+            ))}
+          </nav>
+        </header>
+
         {children}
-      </main>
+      </div>
     </div>
   );
 }
