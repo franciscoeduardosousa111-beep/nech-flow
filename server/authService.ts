@@ -263,7 +263,7 @@ export function requireSuperAdmin(req: Request, res: Response, next: NextFunctio
   if (ctx.profile.globalRole !== 'superadmin_nech') {
     return res.status(403).json({
       code: 'SUPERADMIN_REQUIRED',
-      error: 'Acesso restrito ao SuperAdmin NechLabs.',
+      error: 'Acesso restrito ao SuperAdmin Nech Flow.',
     });
   }
 

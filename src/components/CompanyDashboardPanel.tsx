@@ -207,7 +207,7 @@ export function CompanyDashboardPanel({
 
       setSubject('');
       setMessage('');
-      setSupportSuccess('Solicitação registrada e enviada para a equipe NechLabs.');
+      setSupportSuccess('Solicitação registrada e enviada para a equipe Nech Flow.');
       await loadIndicators();
     } catch (err: any) {
       setErrorMsg(err?.message || 'Falha ao enviar solicitação de suporte.');
@@ -243,7 +243,7 @@ export function CompanyDashboardPanel({
               </span>
             </div>
             <p className="text-xs text-gray-500 mt-0.5">
-              Acompanhamento do atendente inteligente, consumo de IA, status comercial e suporte NechLabs
+              Acompanhamento do atendente inteligente, consumo de IA, status comercial e suporte Nech Flow
               {companyRole ? ` · Seu perfil: ${companyRole}` : ''}
             </p>
           </div>
@@ -489,10 +489,10 @@ export function CompanyDashboardPanel({
         <form onSubmit={handleSubmitSupport} className="space-y-3">
           <div className="flex items-center gap-2">
             <HelpCircle className="w-4 h-4 text-indigo-600" />
-            <h3 className="text-sm font-semibold text-gray-900">Solicitar Ajuda da NechLabs</h3>
+            <h3 className="text-sm font-semibold text-gray-900">Solicitar Ajuda da Nech Flow</h3>
           </div>
           <p className="text-xs text-gray-500">
-            Precisa ajustar o comportamento do atendente, aumentar limites ou relatar uma falha? Envie um chamado direto para o time NechLabs.
+            Precisa ajustar o comportamento do atendente, aumentar limites ou relatar uma falha? Envie um chamado direto para o time Nech Flow.
           </p>
 
           {supportSuccess && (
@@ -574,7 +574,7 @@ export function CompanyDashboardPanel({
             className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
           >
             <Send className="w-3.5 h-3.5" />
-            <span>{isSendingSupport ? 'Enviando...' : 'Enviar Solicitação à NechLabs'}</span>
+            <span>{isSendingSupport ? 'Enviando...' : 'Enviar Solicitação à Nech Flow'}</span>
           </button>
         </form>
 
@@ -612,7 +612,7 @@ export function CompanyDashboardPanel({
                   <p className="text-gray-600">{req.message}</p>
                   {req.admin_response && (
                     <div className="mt-1.5 p-2 rounded-lg bg-indigo-50/70 border border-indigo-100 text-indigo-950">
-                      <span className="font-semibold">Resposta NechLabs:</span> {req.admin_response}
+                      <span className="font-semibold">Resposta Nech Flow:</span> {req.admin_response}
                     </div>
                   )}
                 </div>

@@ -247,6 +247,7 @@ async function main() {
       '009_fase8_security_and_inbox_fixes.sql',
       '010_data_api_grants.sql',
       '011_f1_company_vertical_settings.sql',
+      '012_f2_contacts_customer_profile.sql',
     ]);
 
     assert.deepEqual(verificationFiles, [

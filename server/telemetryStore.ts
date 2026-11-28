@@ -43,7 +43,7 @@ export const DEFAULT_COMMERCIAL_PLANS: CommercialPlanRecord[] = [
   {
     id: 'enterprise',
     display_name: 'Enterprise',
-    description: 'Operação corporativa com limites estendidos e suporte prioritário NechLabs.',
+    description: 'Operação corporativa com limites estendidos e suporte prioritário Nech Flow.',
     monthly_price_brl: 997,
     monthly_ai_requests_limit: 25000,
     monthly_tokens_limit: 12000000,

@@ -29,7 +29,7 @@ interface AuthLoginPanelProps {
 const ROLE_DESCRIPTIONS = [
   {
     id: 'superadmin_nech',
-    title: 'SuperAdmin NechLabs',
+    title: 'SuperAdmin Nech Flow',
     scope: 'Plataforma Central',
     icon: Crown,
     description:
@@ -110,7 +110,7 @@ export function AuthLoginPanel({
   };
 
   const roleLabel = (role: string) => {
-    if (role === 'superadmin_nech') return 'SuperAdmin NechLabs';
+    if (role === 'superadmin_nech') return 'SuperAdmin Nech Flow';
     if (role === 'company_admin') return 'Administrador da empresa';
     if (role === 'company_agent') return 'Atendente';
     return 'Visualizador';
@@ -128,7 +128,7 @@ export function AuthLoginPanel({
               </div>
               <div>
                 <h2 className="text-lg font-semibold text-gray-900">
-                  Acesso Seguro NechLabs
+                  Acesso Seguro Nech Flow
                 </h2>
                 <p className="text-xs text-gray-500">
                   Autenticação real via Supabase Auth · Sessão mantida apenas em memória
@@ -174,7 +174,7 @@ export function AuthLoginPanel({
                   </span>
                   <span className="text-xs text-emerald-700 font-medium">
                     {roleLabel(sessionProfile.globalRole === 'superadmin_nech' ? 'superadmin_nech' : 'company_viewer').split(' ')[0] === 'SuperAdmin'
-                      ? 'SuperAdmin NechLabs'
+                      ? 'SuperAdmin Nech Flow'
                       : 'Conta Padrão'}
                   </span>
                 </div>
@@ -191,7 +191,7 @@ export function AuthLoginPanel({
                   className="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   <Crown className="w-4 h-4 text-amber-400" />
-                  <span>Abrir Painel Central NechLabs</span>
+                  <span>Abrir Painel Central Nech Flow</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               )}
@@ -203,7 +203,7 @@ export function AuthLoginPanel({
                 {sessionProfile.memberships.length === 0 ? (
                   <p className="text-xs text-gray-500 border border-gray-200 rounded-xl p-3">
                     {sessionProfile.globalRole === 'superadmin_nech'
-                      ? 'Use o Painel Central NechLabs para gerenciar e abrir qualquer empresa cadastrada.'
+                      ? 'Use o Painel Central Nech Flow para gerenciar e abrir qualquer empresa cadastrada.'
                       : 'Sua conta ainda não está vinculada a nenhuma empresa ativa.'}
                   </p>
                 ) : (
@@ -368,7 +368,7 @@ export function AuthLoginPanel({
             <p className="leading-relaxed">
               Cada sessão recebe um token verificado pelo servidor. Um membro autenticado da
               Empresa A jamais visualiza ou altera configurações, conversas, clientes ou leads
-              da Empresa B, nem consegue acionar rotas administrativas do Painel Central NechLabs.
+              da Empresa B, nem consegue acionar rotas administrativas do Painel Central Nech Flow.
             </p>
           </div>
         </div>

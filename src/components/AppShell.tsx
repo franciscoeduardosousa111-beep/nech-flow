@@ -17,7 +17,7 @@ interface AppShellProps {
 
 function isActivePath(pathname: string, to: string): boolean {
   const clean = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
-  return clean === to;
+  return clean === to || (to !== '/' && clean.startsWith(`${to}/`));
 }
 
 // Agrupa os itens preservando a ordem em que aparecem em `nav`.

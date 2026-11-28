@@ -173,7 +173,7 @@ export function buildEmbeddableWidgetScript(): string {
   var footerEl = document.createElement('div');
   footerEl.className = 'nw-footer';
   var footerText = document.createElement('span');
-  footerText.textContent = 'Atendimento inteligente NechLabs';
+  footerText.textContent = 'Atendimento inteligente Nech Flow';
   var charCountEl = document.createElement('span');
   charCountEl.textContent = '0/' + MAX_MSG_CHARS;
   footerEl.appendChild(footerText);
@@ -570,7 +570,7 @@ export function buildStandaloneWidgetTestHtml(rawWidgetId: string): string {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Site de Demonstração — Widget NechLabs</title>
+    <title>Site de Demonstração — Widget Nech Flow</title>
     <style>
       body {
         margin: 0;
@@ -622,11 +622,11 @@ export function buildStandaloneWidgetTestHtml(rawWidgetId: string): string {
   </head>
   <body>
     <main class="shell">
-      <span class="badge">Página Independente de Teste · Widget NechLabs</span>
+      <span class="badge">Página Independente de Teste · Widget Nech Flow</span>
       <section class="card">
         <h1>Simulação de Site Externo do Cliente</h1>
         <p>
-          Esta página é totalmente independente do painel administrativo da NechLabs. Ela carrega apenas o código
+          Esta página é totalmente independente do painel administrativo da Nech Flow. Ela carrega apenas o código
           público de instalação do widget no canto inferior da tela.
         </p>
         <div class="meta">

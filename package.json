@@ -12,7 +12,8 @@
     "lint": "tsc --noEmit",
     "test:phase8": "tsx tests/phase8.test.ts",
     "test:phase10": "tsx tests/phase10.test.ts",
-    "test:f1": "tsx tests/f1.test.ts"
+    "test:f1": "tsx tests/f1.test.ts",
+    "test:f2": "tsx tests/f2.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

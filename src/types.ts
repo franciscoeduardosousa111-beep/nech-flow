@@ -636,3 +636,37 @@ export interface CentralCompanyMonitoringDetail {
 
 
 
+
+// ---------------------------------------------------------------------------
+// F2: clientes (paciente, tutor, cliente) — ficha sobre public.contacts
+// ---------------------------------------------------------------------------
+
+export type CustomerStatus = 'active' | 'archived';
+
+/** Linha da lista: sem CPF nem observações. */
+export interface CustomerSummary {
+  id: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  birth_date: string | null;
+  status: CustomerStatus;
+  tags: string[];
+  /** Contato anonimizado por pedido LGPD: somente leitura. */
+  anonymized: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Ficha completa. */
+export interface Customer extends CustomerSummary {
+  document: string | null;
+  notes: string | null;
+}
+
+export interface CustomerListResult {
+  items: CustomerSummary[];
+  page: number;
+  pageSize: number;
+  total: number;
+}

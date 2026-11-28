@@ -64,6 +64,10 @@ import {
   updateCompanyAdmin,
   updateCompanyLgpdPolicy,
   updateCompanySettings,
+  listCustomers,
+  getCustomer,
+  createCustomer,
+  updateCustomer,
   updatePaymentRecordAdmin,
   updateSupportRequestAdmin,
   upsertAgentConfigForCompany,
@@ -1240,7 +1244,7 @@ app.get('/api/central/overview', sameOriginTestGuard, requireAuth, requireSuperA
     );
     return res.json(overview);
   } catch (err: any) {
-    return handleTenantRouteError(res, err, 'Erro ao carregar visão geral do Painel Central NechLabs.');
+    return handleTenantRouteError(res, err, 'Erro ao carregar visão geral do Painel Central Nech Flow.');
   }
 });
 
@@ -1498,7 +1502,7 @@ app.post('/api/companies/:companyId/support-requests', sameOriginTestGuard, requ
     );
     return res.status(201).json({ request: created });
   } catch (err: any) {
-    return handleTenantRouteError(res, err, 'Erro ao enviar solicitação de suporte para a NechLabs.');
+    return handleTenantRouteError(res, err, 'Erro ao enviar solicitação de suporte para a Nech Flow.');
   }
 });
 
@@ -1575,7 +1579,7 @@ app.post('/api/companies/:companyId/webhook-dispatch', sameOriginTestGuard, webh
   const payloadString = JSON.stringify({
     event,
     timestamp: new Date().toISOString(),
-    source: 'NechLabs Smart Business',
+    source: 'Nech Flow',
     companyId: req.params.companyId,
     data: data && typeof data === 'object' && !Array.isArray(data) ? data : {},
   });
@@ -1586,7 +1590,7 @@ app.post('/api/companies/:companyId/webhook-dispatch', sameOriginTestGuard, webh
 
   const requestHeaders: Record<string, string> = {
     'Content-Type': 'application/json',
-    'User-Agent': 'NechLabs-Webhook/1.0',
+    'User-Agent': 'Nech Flow-Webhook/1.0',
   };
   if (resolvedCfg.secretToken) {
     requestHeaders['Authorization'] = `Bearer ${resolvedCfg.secretToken}`;
@@ -1714,6 +1718,63 @@ app.patch('/api/companies/:companyId/settings', sameOriginTestGuard, configRateL
     return res.json(settings);
   } catch (err: any) {
     return handleTenantRouteError(res, err, 'Erro ao atualizar dados da empresa.');
+  }
+});
+
+app.get('/api/companies/:companyId/customers', sameOriginTestGuard, requireAuth, async (req, res) => {
+  try {
+    const result = await listCustomers(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.query as Record<string, unknown>
+    );
+    return res.json(result);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao listar clientes.');
+  }
+});
+
+app.post('/api/companies/:companyId/customers', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  try {
+    const customer = await createCustomer(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.body
+    );
+    return res.status(201).json(customer);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao cadastrar cliente.');
+  }
+});
+
+app.get('/api/companies/:companyId/customers/:customerId', sameOriginTestGuard, requireAuth, async (req, res) => {
+  try {
+    const customer = await getCustomer(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.params.customerId
+    );
+    return res.json(customer);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao consultar cliente.');
+  }
+});
+
+app.patch('/api/companies/:companyId/customers/:customerId', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  try {
+    const customer = await updateCustomer(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.params.customerId,
+      req.body
+    );
+    return res.json(customer);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao atualizar cliente.');
   }
 });
 

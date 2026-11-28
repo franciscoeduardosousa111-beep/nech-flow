@@ -163,7 +163,7 @@ export function WidgetChannelPanel({
   const baseOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://seu-servidor.com';
   const widgetId = channel?.widgetId || '';
   const installSnippet = widgetId
-    ? `<!-- NechLabs Smart Business — Widget de Atendimento -->\n<script\n  src="${baseOrigin}/widget.js"\n  data-nech-widget="${widgetId}"\n  async\n></script>`
+    ? `<!-- Nech Flow — Widget de Atendimento -->\n<script\n  src="${baseOrigin}/widget.js"\n  data-nech-widget="${widgetId}"\n  async\n></script>`
     : 'Salve a configuração acima para gerar o identificador público do Widget.';
 
   const copyText = (text: string, which: 'snippet' | 'id') => {
@@ -358,7 +358,7 @@ export function WidgetChannelPanel({
                   className="mt-0.5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
                 />
                 <span>
-                  Permitir testes na página de demonstração deste servidor NechLabs (desmarque se quiser restringir exclusivamente aos domínios listados acima).
+                  Permitir testes na página de demonstração deste servidor Nech Flow (desmarque se quiser restringir exclusivamente aos domínios listados acima).
                 </span>
               </label>
             </div>

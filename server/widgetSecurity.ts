@@ -3,7 +3,7 @@ import { WebWidgetAppearanceConfig } from '../src/types';
 
 /**
  * Security, Origin Authorization & Signed Visitor Session helpers for
- * NechLabs Web Widget (Phase 6).
+ * Nech Flow Web Widget (Phase 6).
  */
 
 const EPHEMERAL_FALLBACK_KEY = crypto.randomBytes(32).toString('hex');

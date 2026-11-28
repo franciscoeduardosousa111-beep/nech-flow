@@ -16,9 +16,11 @@ import {
   Landmark,
   UserCog,
   Settings,
+  Users,
 } from 'lucide-react';
 import { NICHE_PRESETS } from '../data/presets';
 import { useSession } from './SessionProvider';
+import { useVertical } from '../hooks/useVertical';
 import { AppShell, type NavItem } from '../components/AppShell';
 
 const iconClass = 'h-4 w-4 shrink-0';
@@ -42,10 +44,12 @@ export function AppLayout() {
   } = useSession();
 
   const isSuperadmin = sessionProfile?.globalRole === 'superadmin_nech';
+  const { data: verticalData } = useVertical();
 
   const nav: NavItem[] = [
     { label: 'Indicadores', to: '/', group: 'Visão geral', icon: <LayoutDashboard className={iconClass} /> },
     { label: 'Mensagens', to: '/mensagens', group: 'Atendimento', icon: <Inbox className={iconClass} /> },
+    { label: verticalData.rotulos.clientes, to: '/clientes', group: 'Atendimento', icon: <Users className={iconClass} /> },
     {
       label: 'Vendas',
       to: '/vendas',
@@ -179,7 +183,7 @@ export function AppLayout() {
 
       <footer className="border-t border-gray-200 bg-white py-4 text-center text-xs text-gray-500">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 sm:flex-row">
-          <span>NechLabs Smart Business · Prompt Mestre & Atendimento Multiempresa</span>
+          <span>Nech Flow · Prompt Mestre & Atendimento Multiempresa</span>
           <span>Dúvida → Entendimento → Necessidade → Solução → Confiança → Conversão</span>
         </div>
       </footer>

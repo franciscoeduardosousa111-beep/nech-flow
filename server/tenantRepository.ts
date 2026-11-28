@@ -14,6 +14,9 @@ import {
   CompanyStatus,
   CompanyWorkspacePayload,
   ContactRecord,
+  Customer,
+  CustomerListResult,
+  CustomerSummary,
   ConversationCrmNote,
   ConversationRecord,
   InboxConversationDetail,
@@ -35,6 +38,12 @@ import {
   WidgetVisibleMessage,
 } from '../src/types';
 import { NICHE_PRESETS } from '../src/data/presets';
+import {
+  buildCustomerSearchFilter,
+  parseCustomerListQuery,
+  validateCustomerCreate,
+  validateCustomerPatch,
+} from './customers';
 import { getSupabaseAdminClient, getSupabaseUserClient } from './supabaseClient';
 import {
   normalizeTimeValue,
@@ -54,7 +63,7 @@ import {
 } from './telemetryStore';
 
 /**
- * Multi-tenant repository & isolation guard for NechLabs Smart Business.
+ * Multi-tenant repository & isolation guard for Nech Flow.
  * Enforces:
  *   1. Strict `company_id` binding on every tenant operation.
  *   2. Role-based authorization checks aligned with PostgreSQL RLS policies.
@@ -420,7 +429,7 @@ function assertSuperAdminActor(actor: TenantActor | null | undefined): void {
     throw new TenantAccessError(401, 'UNAUTHENTICATED', 'Autenticação obrigatória.');
   }
   if (actor.globalRole !== 'superadmin_nech') {
-    throw new TenantAccessError(403, 'SUPERADMIN_REQUIRED', 'Acesso restrito ao SuperAdmin NechLabs.');
+    throw new TenantAccessError(403, 'SUPERADMIN_REQUIRED', 'Acesso restrito ao SuperAdmin Nech Flow.');
   }
 }
 
@@ -2751,7 +2760,7 @@ export async function createCompanyPaymentRecordAdmin(
       reference_month: month,
       amount_brl: Number(amount.toFixed(2)),
       status,
-      payment_method_note: sanitizeTelemetryMessage(input.payment_method_note || 'Registro manual NechLabs').slice(0, 120),
+      payment_method_note: sanitizeTelemetryMessage(input.payment_method_note || 'Registro manual Nech Flow').slice(0, 120),
       paid_at: status === 'paid' ? new Date().toISOString() : null,
       notes: sanitizeTelemetryMessage(input.notes || '').slice(0, 400),
       recorded_by: actor.userId,
@@ -2980,3 +2989,219 @@ export async function createCompanySupportRequest(
 
 
 
+
+
+// ============================================================================
+// F2: CLIENTES (paciente, tutor, cliente) sobre public.contacts — RLS-ENFORCED
+// ============================================================================
+// Leitura: company_admin, company_agent e company_viewer.
+// Escrita: company_admin e company_agent (viewer recebe 403).
+// Nome, telefone, CPF e observações NUNCA vão para system_logs.
+
+const CUSTOMER_SUMMARY_COLUMNS =
+  'id, name, phone, email, birth_date, status, tags, metadata, created_at, updated_at';
+const CUSTOMER_FULL_COLUMNS = `${CUSTOMER_SUMMARY_COLUMNS}, document, notes`;
+
+function isAnonymizedMetadata(metadata: unknown): boolean {
+  return (
+    typeof metadata === 'object' &&
+    metadata !== null &&
+    (metadata as Record<string, unknown>).anonymized === true
+  );
+}
+
+function toCustomerSummary(row: any): CustomerSummary {
+  return {
+    id: row.id,
+    name: row.name,
+    phone: row.phone ?? null,
+    email: row.email ?? null,
+    birth_date: row.birth_date ?? null,
+    status: row.status === 'archived' ? 'archived' : 'active',
+    tags: Array.isArray(row.tags) ? row.tags : [],
+    anonymized: isAnonymizedMetadata(row.metadata),
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  };
+}
+
+function toCustomer(row: any): Customer {
+  return {
+    ...toCustomerSummary(row),
+    document: row.document ?? null,
+    notes: row.notes ?? null,
+  };
+}
+
+/** Erro 23505 do Postgres (violação de índice único) vira 409 com mensagem clara. */
+function throwCustomerWriteError(error: any): never {
+  if (error?.code === '23505') {
+    throw new TenantAccessError(
+      409,
+      'CUSTOMER_PHONE_CONFLICT',
+      'Já existe um cadastro com este telefone nesta empresa.'
+    );
+  }
+  throw error;
+}
+
+export async function listCustomers(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  rawQuery?: Record<string, unknown>
+): Promise<CustomerListResult> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin', 'company_agent', 'company_viewer']);
+  const query = parseCustomerListQuery(rawQuery);
+  const db = getSupabaseUserClient(accessToken);
+
+  let request = db
+    .from('contacts')
+    .select(CUSTOMER_SUMMARY_COLUMNS, { count: 'exact' })
+    .eq('company_id', scope.companyId);
+
+  if (query.status !== 'all') request = request.eq('status', query.status);
+
+  const searchFilter = buildCustomerSearchFilter(query.q);
+  if (searchFilter) request = request.or(searchFilter);
+
+  const from = (query.page - 1) * query.pageSize;
+  const { data, error, count } = await request
+    .order('name', { ascending: true })
+    .order('id', { ascending: true })
+    .range(from, from + query.pageSize - 1);
+
+  if (error) throw error;
+  return {
+    items: (data || []).map(toCustomerSummary),
+    page: query.page,
+    pageSize: query.pageSize,
+    total: count ?? 0,
+  };
+}
+
+export async function getCustomer(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  customerId: string
+): Promise<Customer> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin', 'company_agent', 'company_viewer']);
+  const validCustomerId = assertValidUuid(customerId, 'customer_id');
+  const db = getSupabaseUserClient(accessToken);
+
+  const { data, error } = await db
+    .from('contacts')
+    .select(CUSTOMER_FULL_COLUMNS)
+    .eq('company_id', scope.companyId)
+    .eq('id', validCustomerId)
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!data) {
+    throw new TenantAccessError(404, 'CUSTOMER_NOT_FOUND', 'Cadastro não encontrado ou acesso negado.');
+  }
+  return toCustomer(data);
+}
+
+export async function createCustomer(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  body: unknown
+): Promise<Customer> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin', 'company_agent']);
+
+  const checked = validateCustomerCreate(body);
+  if (checked.ok === false) {
+    throw new TenantAccessError(400, checked.code, checked.message);
+  }
+
+  const db = getSupabaseUserClient(accessToken);
+  const { data, error } = await db
+    .from('contacts')
+    .insert({ ...checked.update, company_id: scope.companyId })
+    .select(CUSTOMER_FULL_COLUMNS)
+    .single();
+  if (error) throwCustomerWriteError(error);
+
+  // Só os NOMES dos campos preenchidos vão para o log, nunca os valores.
+  void writeSystemLogIfConfigured({
+    company_id: scope.companyId,
+    level: 'info',
+    source: 'system',
+    reason_code: 'CUSTOMER_CREATED',
+    message: 'Cadastro de cliente criado.',
+    details: {
+      customerId: data.id,
+      filledFields: Object.keys(checked.update).join(','),
+      actorRole: scope.role,
+    },
+  });
+
+  return toCustomer(data);
+}
+
+export async function updateCustomer(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  customerId: string,
+  body: unknown
+): Promise<Customer> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin', 'company_agent']);
+  const validCustomerId = assertValidUuid(customerId, 'customer_id');
+
+  const checked = validateCustomerPatch(body);
+  if (checked.ok === false) {
+    throw new TenantAccessError(400, checked.code, checked.message);
+  }
+  const update = checked.update;
+
+  const db = getSupabaseUserClient(accessToken);
+  const { data: current, error: currentErr } = await db
+    .from('contacts')
+    .select('id, metadata')
+    .eq('company_id', scope.companyId)
+    .eq('id', validCustomerId)
+    .maybeSingle();
+  if (currentErr) throw currentErr;
+  if (!current) {
+    throw new TenantAccessError(404, 'CUSTOMER_NOT_FOUND', 'Cadastro não encontrado ou acesso negado.');
+  }
+  if (isAnonymizedMetadata(current.metadata)) {
+    throw new TenantAccessError(
+      409,
+      'CUSTOMER_ANONYMIZED',
+      'Este cadastro foi anonimizado por pedido LGPD e não pode mais ser alterado.'
+    );
+  }
+
+  const { data, error } = await db
+    .from('contacts')
+    .update(update)
+    .eq('company_id', scope.companyId)
+    .eq('id', validCustomerId)
+    .select(CUSTOMER_FULL_COLUMNS)
+    .single();
+  if (error) throwCustomerWriteError(error);
+
+  const changedFields = Object.keys(update);
+  const statusChanged = 'status' in update;
+  void writeSystemLogIfConfigured({
+    company_id: scope.companyId,
+    level: 'info',
+    source: 'system',
+    reason_code: statusChanged && changedFields.length === 1
+      ? update.status === 'archived' ? 'CUSTOMER_ARCHIVED' : 'CUSTOMER_REACTIVATED'
+      : 'CUSTOMER_UPDATED',
+    message: 'Cadastro de cliente atualizado.',
+    details: {
+      customerId: validCustomerId,
+      changedFields: changedFields.join(','),
+      actorRole: scope.role,
+    },
+  });
+
+  return toCustomer(data);
+}

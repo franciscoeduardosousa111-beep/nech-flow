@@ -12,10 +12,13 @@ export const TAB_TO_PATH: Record<AppTab, string> = {
   central: '/plataforma',
   auth: '/login',
   ajustes: '/ajustes',
+  clientes: '/clientes',
 };
 
 export function pathToTab(pathname: string): AppTab | null {
   const clean = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+  // A ficha (/clientes/<id>) pertence à aba Clientes.
+  if (clean.startsWith('/clientes/')) return 'clientes';
   const entry = Object.entries(TAB_TO_PATH).find(([, path]) => path === clean);
   return entry ? (entry[0] as AppTab) : null;
 }

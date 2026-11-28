@@ -74,7 +74,7 @@ function buildDemoCentralOverview(): CentralDashboardOverview {
     {
       id: 'enterprise',
       display_name: 'Enterprise',
-      description: 'Operação corporativa com limites estendidos e suporte prioritário NechLabs.',
+      description: 'Operação corporativa com limites estendidos e suporte prioritário Nech Flow.',
       monthly_price_brl: 997,
       monthly_ai_requests_limit: 25000,
       monthly_tokens_limit: 12000000,
@@ -330,7 +330,7 @@ export function CentralAdminPanel({
         setSystemHealth(await healthRes.json());
       }
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Erro ao carregar Painel Central NechLabs.');
+      setErrorMsg(err?.message || 'Erro ao carregar Painel Central Nech Flow.');
     } finally {
       setIsLoading(false);
     }
@@ -576,7 +576,7 @@ export function CentralAdminPanel({
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-lg font-semibold text-gray-900">Painel Central NechLabs</h2>
+                <h2 className="text-lg font-semibold text-gray-900">Painel Central Nech Flow</h2>
                 {overview?.isDemonstrationData && (
                   <span className="px-2 py-0.5 rounded-md bg-amber-100 border border-amber-300 text-amber-900 text-[11px] font-bold">
                     DADOS DE DEMONSTRAÇÃO (NÃO PERSISTIDOS)
@@ -925,7 +925,7 @@ export function CentralAdminPanel({
           ) : !sessionProfile ? (
             <div className="rounded-xl border border-gray-200 bg-gray-50 p-6 text-center space-y-3">
               <p className="text-sm font-semibold text-gray-900">
-                Faça login como SuperAdmin NechLabs para acessar a gestão central
+                Faça login como SuperAdmin Nech Flow para acessar a gestão central
               </p>
               <button
                 type="button"
@@ -939,7 +939,7 @@ export function CentralAdminPanel({
             <div className="rounded-xl border border-red-200 bg-red-50/80 p-5 flex items-start gap-3">
               <ShieldAlert className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
               <div className="text-xs text-red-900 space-y-1">
-                <p className="font-semibold text-sm">Acesso restrito ao SuperAdmin NechLabs</p>
+                <p className="font-semibold text-sm">Acesso restrito ao SuperAdmin Nech Flow</p>
                 <p>
                   Sua conta ({sessionProfile.email}) não possui papel global <code className="font-mono">superadmin_nech</code>.
                 </p>
@@ -1351,7 +1351,7 @@ export function CentralAdminPanel({
           <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm space-y-4">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div>
-                <h3 className="text-sm font-semibold text-gray-900">Planos Comerciais NechLabs</h3>
+                <h3 className="text-sm font-semibold text-gray-900">Planos Comerciais Nech Flow</h3>
                 <p className="text-xs text-gray-500">
                   Catálogo de limites e valores de referência (sem cobrança automática ou gateway de cartão).
                 </p>

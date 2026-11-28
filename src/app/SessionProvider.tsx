@@ -11,7 +11,7 @@ import { dispatchWebhookEvent, getStoredWebhookConfig } from '../utils/webhookSe
 
 const SessionContext = createContext<any>(null);
 
-export type AppTab = 'dashboard' | 'chat' | 'inbox' | 'widget' | 'nicho' | 'objecoes' | 'crm' | 'prompt' | 'central' | 'auth' | 'ajustes';
+export type AppTab = 'dashboard' | 'chat' | 'inbox' | 'widget' | 'nicho' | 'objecoes' | 'crm' | 'prompt' | 'central' | 'auth' | 'ajustes' | 'clientes';
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [activeTab, setActiveTab] = useState<AppTab>('chat');
@@ -537,7 +537,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   };
 
   const roleDisplayName = (role: string | null) => {
-    if (role === 'superadmin_nech') return 'SuperAdmin NechLabs';
+    if (role === 'superadmin_nech') return 'SuperAdmin Nech Flow';
     if (role === 'company_admin') return 'Admin da Empresa';
     if (role === 'company_agent') return 'Atendente';
     if (role === 'company_viewer') return 'Visualizador';
