@@ -95,7 +95,7 @@ export function AppLayout() {
     {
       label: 'Ajustes',
       to: '/ajustes',
-      match: ['/equipe', '/contas'],
+      match: ['/equipe', '/contas', '/catalogo', '/tabelas'],
       group: 'Conta',
       icon: <Settings className={iconClass} />,
     },

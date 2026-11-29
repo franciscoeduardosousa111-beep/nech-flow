@@ -97,6 +97,18 @@ import {
   setFinancialAccountActive,
 } from './server/financialAccountsRepository';
 import { getBusinessIndicators } from './server/businessIndicatorsRepository';
+import {
+  createCatalogItem,
+  createPriceTable,
+  getCustomerPriceTable,
+  listCatalogItems,
+  listPriceTablePrices,
+  listPriceTables,
+  setCustomerPriceTable,
+  setPriceTablePrice,
+  updateCatalogItem,
+  updatePriceTable,
+} from './server/catalogRepository';
 import { getSalesGoalProgress, setSalesGoal } from './server/salesGoalsRepository';
 import {
   addStockMovement,
@@ -2099,6 +2111,149 @@ app.patch('/api/companies/:companyId/financial-accounts/:accountId', sameOriginT
     return res.json(result);
   } catch (err: any) {
     return handleTenantRouteError(res, err, 'Erro ao atualizar a conta.');
+  }
+});
+
+app.get('/api/companies/:companyId/catalog-items', sameOriginTestGuard, requireAuth, async (req, res) => {
+  try {
+    const result = await listCatalogItems(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId
+    );
+    return res.json(result);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao listar o catálogo.');
+  }
+});
+
+app.post('/api/companies/:companyId/catalog-items', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  try {
+    const result = await createCatalogItem(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.body
+    );
+    return res.status(201).json(result);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao cadastrar o item.');
+  }
+});
+
+app.patch('/api/companies/:companyId/catalog-items/:itemId', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  try {
+    const result = await updateCatalogItem(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.params.itemId,
+      req.body
+    );
+    return res.json(result);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao atualizar o item.');
+  }
+});
+
+app.get('/api/companies/:companyId/price-tables', sameOriginTestGuard, requireAuth, async (req, res) => {
+  try {
+    const result = await listPriceTables(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId
+    );
+    return res.json(result);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao listar as tabelas de preço.');
+  }
+});
+
+app.post('/api/companies/:companyId/price-tables', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  try {
+    const result = await createPriceTable(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.body
+    );
+    return res.status(201).json(result);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao cadastrar a tabela de preço.');
+  }
+});
+
+app.patch('/api/companies/:companyId/price-tables/:tableId', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  try {
+    const result = await updatePriceTable(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.params.tableId,
+      req.body
+    );
+    return res.json(result);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao atualizar a tabela de preço.');
+  }
+});
+
+app.get('/api/companies/:companyId/price-tables/:tableId/prices', sameOriginTestGuard, requireAuth, async (req, res) => {
+  try {
+    const result = await listPriceTablePrices(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.params.tableId
+    );
+    return res.json(result);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao consultar os preços da tabela.');
+  }
+});
+
+app.put('/api/companies/:companyId/price-tables/:tableId/prices/:itemId', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  try {
+    const result = await setPriceTablePrice(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.params.tableId,
+      req.params.itemId,
+      req.body
+    );
+    return res.json(result);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao salvar o preço da tabela.');
+  }
+});
+
+app.get('/api/companies/:companyId/customers/:customerId/price-table', sameOriginTestGuard, requireAuth, async (req, res) => {
+  try {
+    const result = await getCustomerPriceTable(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.params.customerId
+    );
+    return res.json(result);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao consultar a tabela de preço do cliente.');
+  }
+});
+
+app.put('/api/companies/:companyId/customers/:customerId/price-table', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  try {
+    const result = await setCustomerPriceTable(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.params.customerId,
+      req.body
+    );
+    return res.json(result);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao salvar a tabela de preço do cliente.');
   }
 });
 

@@ -212,7 +212,7 @@ async function main() {
     assert.ok(menu.includes("label: verticalData.rotulos.clientes, to: '/clientes'"));
     assert.ok(menu.includes("{ label: 'Financeiro', to: '/financeiro'"));
     assert.ok(menu.includes("{ label: 'Estoque', to: '/estoque'"));
-    assert.ok(menu.includes("match: ['/equipe', '/contas']"));
+    assert.ok(menu.includes("match: ['/equipe', '/contas', '/catalogo', '/tabelas']"));
     return 'Agenda e Vendas condicionais; Clientes, Financeiro, Estoque e Ajustes iguais';
   });
 

@@ -213,7 +213,7 @@ async function main() {
     assert.equal(pathToTab('/contas/'), 'contas');
     assert.ok(read('src/app/SessionProvider.tsx').includes("'contas'"));
     const layout = read('src/app/AppLayout.tsx');
-    assert.ok(/to: '\/ajustes',\s*\n\s*match: \['\/equipe', '\/contas'\]/.test(layout), 'menu único Ajustes cobre /contas');
+    assert.ok(/to: '\/ajustes',\s*\n\s*match: \['\/equipe', '\/contas', '\/catalogo', '\/tabelas'\]/.test(layout), 'menu único Ajustes cobre /contas');
     const shell = read('src/components/settings/SettingsShell.tsx');
     assert.ok(/canSeeAccounts \? \[\{ label: 'Contas', to: '\/contas' \}\]/.test(shell), 'aba Contas condicionada');
     assert.ok(/const canSeeAccounts = canSeeTeam;/.test(shell), 'mesma regra da Equipe: só administrador');

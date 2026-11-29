@@ -10,6 +10,7 @@ import type { Customer } from '../../types';
 import { CustomerAppointmentsTab, formatAppointmentWhen, useCustomerAppointments } from './CustomerAppointments';
 import { CustomerDebitsTab } from './CustomerDebits';
 import { CustomerForm } from './CustomerForm';
+import { CustomerPriceTable } from './CustomerPriceTable';
 import { HealthDataNotice } from './HealthDataNotice';
 import { fetchCustomer, updateCustomerRequest, type CustomerWritePayload } from './customersApi';
 
@@ -100,6 +101,11 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
       currentWorkspaceRole === 'superadmin_nech') &&
     vertical.abasFicha.includes('debitos') &&
     temModulo(vertical, 'financeiro');
+  // Tabela de preço do cliente: mesma regra do dinheiro (administrador e atendente), nunca o visualizador.
+  const canSeePriceTable =
+    currentWorkspaceRole === 'company_admin' ||
+    currentWorkspaceRole === 'company_agent' ||
+    currentWorkspaceRole === 'superadmin_nech';
   const tabs: Array<readonly ['dados' | 'agendamentos' | 'debitos', string]> = [
     ['dados', 'Dados'],
     ['agendamentos', vertical.rotulos.agenda],
@@ -210,6 +216,7 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
           </div>
 
           {tab === 'dados' && (
+            <>
             <div className="space-y-4 rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
               {saved && (
                 <div className="flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-xs font-medium text-green-700">
@@ -228,6 +235,8 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
                 onSubmit={save}
               />
             </div>
+            {canSeePriceTable && <CustomerPriceTable customerId={customer.id} disabled={readOnly} />}
+            </>
           )}
           {tab === 'agendamentos' && (
             <CustomerAppointmentsTab state={appointments.data} loading={appointments.loading} error={appointments.error} />

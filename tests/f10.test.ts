@@ -193,7 +193,7 @@ async function main() {
     assert.ok(read('src/app/tabRoutes.ts').includes("equipe: '/equipe'"));
     assert.ok(read('src/app/SessionProvider.tsx').includes("'equipe'"));
     const layout = read('src/app/AppLayout.tsx');
-    assert.ok(/to: '\/ajustes',\s*\n\s*match: \['\/equipe', '\/contas'\]/.test(layout), 'menu único Ajustes cobre /equipe e /contas');
+    assert.ok(/to: '\/ajustes',\s*\n\s*match: \['\/equipe', '\/contas', '\/catalogo', '\/tabelas'\]/.test(layout), 'menu único Ajustes cobre /equipe e /contas');
     const shell = read('src/components/settings/SettingsShell.tsx');
     assert.ok(/company_admin'[^\n]*superadmin_nech/.test(shell), 'aba só para administrador');
     assert.ok(/canSeeTeam \? \[\{ label: 'Equipe', to: '\/equipe' \}\]/.test(shell), 'aba Equipe condicionada');

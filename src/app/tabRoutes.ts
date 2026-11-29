@@ -19,6 +19,8 @@ export const TAB_TO_PATH: Record<AppTab, string> = {
   ajuda: '/ajuda',
   contas: '/contas',
   estoque: '/estoque',
+  catalogo: '/catalogo',
+  tabelas: '/tabelas',
 };
 
 export function pathToTab(pathname: string): AppTab | null {

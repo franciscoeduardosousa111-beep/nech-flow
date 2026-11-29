@@ -14,6 +14,7 @@ import { Route as SplatRouteImport } from './routes/$'
 import { Route as AgendaRouteImport } from './routes/agenda'
 import { Route as AjudaRouteImport } from './routes/ajuda'
 import { Route as AjustesRouteImport } from './routes/ajustes'
+import { Route as CatalogoRouteImport } from './routes/catalogo'
 import { Route as ContasRouteImport } from './routes/contas'
 import { Route as EquipeRouteImport } from './routes/equipe'
 import { Route as EstoqueRouteImport } from './routes/estoque'
@@ -26,6 +27,7 @@ import { Route as ObjecoesRouteImport } from './routes/objecoes'
 import { Route as PlataformaRouteImport } from './routes/plataforma'
 import { Route as PromptRouteImport } from './routes/prompt'
 import { Route as SimuladorRouteImport } from './routes/simulador'
+import { Route as TabelasRouteImport } from './routes/tabelas'
 import { Route as VendasRouteImport } from './routes/vendas'
 import { Route as ClientesIndexRouteImport } from './routes/clientes.index'
 import { Route as ClientesIdRouteImport } from './routes/clientes.$id'
@@ -53,6 +55,11 @@ const AjudaRoute = AjudaRouteImport.update({
 const AjustesRoute = AjustesRouteImport.update({
   id: '/ajustes',
   path: '/ajustes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CatalogoRoute = CatalogoRouteImport.update({
+  id: '/catalogo',
+  path: '/catalogo',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ContasRoute = ContasRouteImport.update({
@@ -115,6 +122,11 @@ const SimuladorRoute = SimuladorRouteImport.update({
   path: '/simulador',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TabelasRoute = TabelasRouteImport.update({
+  id: '/tabelas',
+  path: '/tabelas',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const VendasRoute = VendasRouteImport.update({
   id: '/vendas',
   path: '/vendas',
@@ -137,6 +149,7 @@ export interface FileRoutesByFullPath {
   '/agenda': typeof AgendaRoute
   '/ajuda': typeof AjudaRoute
   '/ajustes': typeof AjustesRoute
+  '/catalogo': typeof CatalogoRoute
   '/contas': typeof ContasRoute
   '/equipe': typeof EquipeRoute
   '/estoque': typeof EstoqueRoute
@@ -149,6 +162,7 @@ export interface FileRoutesByFullPath {
   '/plataforma': typeof PlataformaRoute
   '/prompt': typeof PromptRoute
   '/simulador': typeof SimuladorRoute
+  '/tabelas': typeof TabelasRoute
   '/vendas': typeof VendasRoute
   '/clientes/$id': typeof ClientesIdRoute
   '/clientes/': typeof ClientesIndexRoute
@@ -159,6 +173,7 @@ export interface FileRoutesByTo {
   '/agenda': typeof AgendaRoute
   '/ajuda': typeof AjudaRoute
   '/ajustes': typeof AjustesRoute
+  '/catalogo': typeof CatalogoRoute
   '/contas': typeof ContasRoute
   '/equipe': typeof EquipeRoute
   '/estoque': typeof EstoqueRoute
@@ -171,6 +186,7 @@ export interface FileRoutesByTo {
   '/plataforma': typeof PlataformaRoute
   '/prompt': typeof PromptRoute
   '/simulador': typeof SimuladorRoute
+  '/tabelas': typeof TabelasRoute
   '/vendas': typeof VendasRoute
   '/clientes/$id': typeof ClientesIdRoute
   '/clientes': typeof ClientesIndexRoute
@@ -182,6 +198,7 @@ export interface FileRoutesById {
   '/agenda': typeof AgendaRoute
   '/ajuda': typeof AjudaRoute
   '/ajustes': typeof AjustesRoute
+  '/catalogo': typeof CatalogoRoute
   '/contas': typeof ContasRoute
   '/equipe': typeof EquipeRoute
   '/estoque': typeof EstoqueRoute
@@ -194,6 +211,7 @@ export interface FileRoutesById {
   '/plataforma': typeof PlataformaRoute
   '/prompt': typeof PromptRoute
   '/simulador': typeof SimuladorRoute
+  '/tabelas': typeof TabelasRoute
   '/vendas': typeof VendasRoute
   '/clientes/$id': typeof ClientesIdRoute
   '/clientes/': typeof ClientesIndexRoute
@@ -206,6 +224,7 @@ export interface FileRouteTypes {
     | '/agenda'
     | '/ajuda'
     | '/ajustes'
+    | '/catalogo'
     | '/contas'
     | '/equipe'
     | '/estoque'
@@ -218,6 +237,7 @@ export interface FileRouteTypes {
     | '/plataforma'
     | '/prompt'
     | '/simulador'
+    | '/tabelas'
     | '/vendas'
     | '/clientes/$id'
     | '/clientes/'
@@ -228,6 +248,7 @@ export interface FileRouteTypes {
     | '/agenda'
     | '/ajuda'
     | '/ajustes'
+    | '/catalogo'
     | '/contas'
     | '/equipe'
     | '/estoque'
@@ -240,6 +261,7 @@ export interface FileRouteTypes {
     | '/plataforma'
     | '/prompt'
     | '/simulador'
+    | '/tabelas'
     | '/vendas'
     | '/clientes/$id'
     | '/clientes'
@@ -250,6 +272,7 @@ export interface FileRouteTypes {
     | '/agenda'
     | '/ajuda'
     | '/ajustes'
+    | '/catalogo'
     | '/contas'
     | '/equipe'
     | '/estoque'
@@ -262,6 +285,7 @@ export interface FileRouteTypes {
     | '/plataforma'
     | '/prompt'
     | '/simulador'
+    | '/tabelas'
     | '/vendas'
     | '/clientes/$id'
     | '/clientes/'
@@ -273,6 +297,7 @@ export interface RootRouteChildren {
   AgendaRoute: typeof AgendaRoute
   AjudaRoute: typeof AjudaRoute
   AjustesRoute: typeof AjustesRoute
+  CatalogoRoute: typeof CatalogoRoute
   ContasRoute: typeof ContasRoute
   EquipeRoute: typeof EquipeRoute
   EstoqueRoute: typeof EstoqueRoute
@@ -285,6 +310,7 @@ export interface RootRouteChildren {
   PlataformaRoute: typeof PlataformaRoute
   PromptRoute: typeof PromptRoute
   SimuladorRoute: typeof SimuladorRoute
+  TabelasRoute: typeof TabelasRoute
   VendasRoute: typeof VendasRoute
   ClientesIdRoute: typeof ClientesIdRoute
   ClientesIndexRoute: typeof ClientesIndexRoute
@@ -325,6 +351,13 @@ declare module '@tanstack/react-router' {
       path: '/ajustes'
       fullPath: '/ajustes'
       preLoaderRoute: typeof AjustesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/catalogo': {
+      id: '/catalogo'
+      path: '/catalogo'
+      fullPath: '/catalogo'
+      preLoaderRoute: typeof CatalogoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/contas': {
@@ -411,6 +444,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SimuladorRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tabelas': {
+      id: '/tabelas'
+      path: '/tabelas'
+      fullPath: '/tabelas'
+      preLoaderRoute: typeof TabelasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/vendas': {
       id: '/vendas'
       path: '/vendas'
@@ -441,6 +481,7 @@ const rootRouteChildren: RootRouteChildren = {
   AgendaRoute: AgendaRoute,
   AjudaRoute: AjudaRoute,
   AjustesRoute: AjustesRoute,
+  CatalogoRoute: CatalogoRoute,
   ContasRoute: ContasRoute,
   EquipeRoute: EquipeRoute,
   EstoqueRoute: EstoqueRoute,
@@ -453,6 +494,7 @@ const rootRouteChildren: RootRouteChildren = {
   PlataformaRoute: PlataformaRoute,
   PromptRoute: PromptRoute,
   SimuladorRoute: SimuladorRoute,
+  TabelasRoute: TabelasRoute,
   VendasRoute: VendasRoute,
   ClientesIdRoute: ClientesIdRoute,
   ClientesIndexRoute: ClientesIndexRoute,
