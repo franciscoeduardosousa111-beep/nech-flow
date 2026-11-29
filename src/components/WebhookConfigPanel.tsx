@@ -177,7 +177,7 @@ export function WebhookConfigPanel({
   const sampleLeadPayload = {
     event: 'lead.closed',
     timestamp: new Date().toISOString(),
-    source: 'Prompt Mestre - Robô de Vendas Universal',
+    source: 'Nech Flow',
     empresa: {
       id: businessConfig.id,
       nome: businessConfig.nomeEmpresa,
