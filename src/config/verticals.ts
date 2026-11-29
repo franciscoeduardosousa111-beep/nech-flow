@@ -2,69 +2,263 @@ import type { CompanyVertical } from '../types';
 
 export type VerticalKey = CompanyVertical;
 
+/** Partes do sistema que uma vertical pode mostrar ou esconder no menu. */
+export type ModuloVertical = 'clientes' | 'agenda' | 'vendas' | 'mensagens' | 'financeiro' | 'ia';
+
+/** Tipo de mapa visual de regiões (usado pela ficha, em etapa futura). */
+export type MapaRegioes = 'dental' | 'corpo' | 'animal' | 'veiculo' | 'nenhum';
+
+/** Abas possíveis da ficha do cliente (as telas novas vêm em etapas futuras). */
+export type AbaFicha =
+  | 'sobre'
+  | 'orcamentos'
+  | 'servicos'
+  | 'questionario'
+  | 'imagens'
+  | 'documentos'
+  | 'debitos';
+
+/** Gênero da palavra usada para o agendamento ("a consulta", "o pedido"). */
+export type GeneroPalavra = 'm' | 'f';
+
 export interface VerticalDefinition {
   id: VerticalKey;
   nome: string;
   rotulos: {
+    // Rótulos que já existiam (plural). Não mudam de nome nem de valor.
     clientes: string;
     agenda: string;
     financeiro: string;
+    // Acrescentados nesta etapa.
+    cliente: string;
+    agendamento: string;
+    profissional: string;
+    profissionais: string;
+    venda: string;
+  };
+  generoAgendamento: GeneroPalavra;
+  modulos: ModuloVertical[];
+  mapaRegioes: MapaRegioes;
+  abasFicha: AbaFicha[];
+  nomesAbas: Record<AbaFicha, string>;
+  /** false = agenda por data de retirada, sem hora marcada (Padaria). */
+  comHorario: boolean;
+}
+
+const TODOS_OS_MODULOS: ModuloVertical[] = ['clientes', 'agenda', 'vendas', 'mensagens', 'financeiro', 'ia'];
+
+const ABAS_COMPLETAS: AbaFicha[] = [
+  'sobre',
+  'orcamentos',
+  'servicos',
+  'questionario',
+  'imagens',
+  'documentos',
+  'debitos',
+];
+const ABAS_PEDIDOS: AbaFicha[] = ['sobre', 'orcamentos', 'debitos'];
+const ABAS_LOJA: AbaFicha[] = ['sobre', 'orcamentos', 'documentos', 'debitos'];
+
+const NOMES_BASE_DAS_ABAS: Record<AbaFicha, string> = {
+  sobre: 'Sobre',
+  orcamentos: 'Orçamentos',
+  servicos: 'Serviços',
+  questionario: 'Questionário',
+  imagens: 'Imagens',
+  documentos: 'Documentos',
+  debitos: 'Débitos',
+};
+
+type Rotulos = VerticalDefinition['rotulos'];
+
+type Opcoes = {
+  genero: GeneroPalavra;
+  mapa?: MapaRegioes;
+  modulos?: ModuloVertical[];
+  abas?: AbaFicha[];
+  nomesAbas?: Partial<Record<AbaFicha, string>>;
+  comHorario?: boolean;
+};
+
+function definir(id: VerticalKey, nome: string, rotulos: Rotulos, opcoes: Opcoes): VerticalDefinition {
+  return {
+    id,
+    nome,
+    rotulos,
+    generoAgendamento: opcoes.genero,
+    modulos: opcoes.modulos ?? TODOS_OS_MODULOS,
+    mapaRegioes: opcoes.mapa ?? 'nenhum',
+    abasFicha: opcoes.abas ?? ABAS_COMPLETAS,
+    nomesAbas: { ...NOMES_BASE_DAS_ABAS, ...opcoes.nomesAbas },
+    comHorario: opcoes.comHorario ?? true,
   };
 }
 
 // As 10 chaves abaixo precisam ser iguais ao CHECK da migração 011 e a
 // COMPANY_VERTICALS em server/companySettings.ts.
 export const verticals: Record<VerticalKey, VerticalDefinition> = {
-  odontologia: {
-    id: 'odontologia',
-    nome: 'Odontologia',
-    rotulos: { clientes: 'Pacientes', agenda: 'Consultas', financeiro: 'Faturamento' },
-  },
-  medicina: {
-    id: 'medicina',
-    nome: 'Medicina',
-    rotulos: { clientes: 'Pacientes', agenda: 'Consultas', financeiro: 'Faturamento' },
-  },
-  veterinaria: {
-    id: 'veterinaria',
-    nome: 'Veterinária',
-    rotulos: { clientes: 'Pets e tutores', agenda: 'Consultas', financeiro: 'Faturamento' },
-  },
-  fisioterapia: {
-    id: 'fisioterapia',
-    nome: 'Fisioterapia',
-    rotulos: { clientes: 'Pacientes', agenda: 'Sessões', financeiro: 'Faturamento' },
-  },
-  psicologia: {
-    id: 'psicologia',
-    nome: 'Psicologia',
-    rotulos: { clientes: 'Pacientes', agenda: 'Sessões', financeiro: 'Faturamento' },
-  },
-  estetica: {
-    id: 'estetica',
-    nome: 'Estética e Beleza',
-    rotulos: { clientes: 'Clientes', agenda: 'Agendamentos', financeiro: 'Receitas' },
-  },
-  restaurante: {
-    id: 'restaurante',
-    nome: 'Restaurante',
-    rotulos: { clientes: 'Clientes', agenda: 'Reservas', financeiro: 'Receitas' },
-  },
-  padaria: {
-    id: 'padaria',
-    nome: 'Padaria',
-    rotulos: { clientes: 'Clientes', agenda: 'Encomendas', financeiro: 'Receitas' },
-  },
-  loja: {
-    id: 'loja',
-    nome: 'Loja',
-    rotulos: { clientes: 'Clientes', agenda: 'Pedidos', financeiro: 'Receitas' },
-  },
-  servicos: {
-    id: 'servicos',
-    nome: 'Serviços Técnicos',
-    rotulos: { clientes: 'Clientes', agenda: 'Ordens de serviço', financeiro: 'Receitas' },
-  },
+  odontologia: definir(
+    'odontologia',
+    'Odontologia',
+    {
+      clientes: 'Pacientes',
+      agenda: 'Consultas',
+      financeiro: 'Faturamento',
+      cliente: 'Paciente',
+      agendamento: 'Consulta',
+      profissional: 'Dentista',
+      profissionais: 'Dentistas',
+      venda: 'Venda',
+    },
+    { genero: 'f', mapa: 'dental', nomesAbas: { servicos: 'Tratamentos', questionario: 'Anamnese' } }
+  ),
+  medicina: definir(
+    'medicina',
+    'Medicina',
+    {
+      clientes: 'Pacientes',
+      agenda: 'Consultas',
+      financeiro: 'Faturamento',
+      cliente: 'Paciente',
+      agendamento: 'Consulta',
+      profissional: 'Médico',
+      profissionais: 'Médicos',
+      venda: 'Venda',
+    },
+    { genero: 'f', mapa: 'corpo', nomesAbas: { servicos: 'Atendimentos', questionario: 'Anamnese' } }
+  ),
+  veterinaria: definir(
+    'veterinaria',
+    'Veterinária',
+    {
+      clientes: 'Pets e tutores',
+      agenda: 'Consultas',
+      financeiro: 'Faturamento',
+      cliente: 'Tutor',
+      agendamento: 'Consulta',
+      profissional: 'Veterinário',
+      profissionais: 'Veterinários',
+      venda: 'Venda',
+    },
+    { genero: 'f', mapa: 'animal', nomesAbas: { servicos: 'Procedimentos', questionario: 'Anamnese' } }
+  ),
+  fisioterapia: definir(
+    'fisioterapia',
+    'Fisioterapia',
+    {
+      clientes: 'Pacientes',
+      agenda: 'Sessões',
+      financeiro: 'Faturamento',
+      cliente: 'Paciente',
+      agendamento: 'Sessão',
+      profissional: 'Fisioterapeuta',
+      profissionais: 'Fisioterapeutas',
+      venda: 'Venda',
+    },
+    { genero: 'f', mapa: 'corpo', nomesAbas: { servicos: 'Sessões', questionario: 'Avaliação' } }
+  ),
+  psicologia: definir(
+    'psicologia',
+    'Psicologia',
+    {
+      clientes: 'Pacientes',
+      agenda: 'Sessões',
+      financeiro: 'Faturamento',
+      cliente: 'Paciente',
+      agendamento: 'Sessão',
+      profissional: 'Psicólogo',
+      profissionais: 'Psicólogos',
+      venda: 'Venda',
+    },
+    {
+      genero: 'f',
+      mapa: 'corpo',
+      // Sem o módulo Vendas no menu.
+      modulos: ['clientes', 'agenda', 'mensagens', 'financeiro', 'ia'],
+      nomesAbas: { servicos: 'Sessões', questionario: 'Anamnese' },
+    }
+  ),
+  estetica: definir(
+    'estetica',
+    'Estética e Beleza',
+    {
+      clientes: 'Clientes',
+      agenda: 'Agendamentos',
+      financeiro: 'Receitas',
+      cliente: 'Cliente',
+      agendamento: 'Agendamento',
+      profissional: 'Profissional',
+      profissionais: 'Profissionais',
+      venda: 'Venda',
+    },
+    { genero: 'm', mapa: 'corpo', nomesAbas: { servicos: 'Procedimentos', questionario: 'Ficha de avaliação' } }
+  ),
+  restaurante: definir(
+    'restaurante',
+    'Restaurante',
+    {
+      clientes: 'Clientes',
+      agenda: 'Reservas',
+      financeiro: 'Receitas',
+      cliente: 'Cliente',
+      agendamento: 'Reserva',
+      profissional: 'Recurso',
+      profissionais: 'Recursos',
+      venda: 'Pedido',
+    },
+    { genero: 'f', abas: ABAS_PEDIDOS, nomesAbas: { orcamentos: 'Pedidos' } }
+  ),
+  padaria: definir(
+    'padaria',
+    'Padaria',
+    {
+      clientes: 'Clientes',
+      agenda: 'Encomendas',
+      financeiro: 'Receitas',
+      cliente: 'Cliente',
+      agendamento: 'Encomenda',
+      profissional: 'Responsável',
+      profissionais: 'Responsáveis',
+      venda: 'Encomenda',
+    },
+    { genero: 'f', abas: ABAS_PEDIDOS, nomesAbas: { orcamentos: 'Pedidos' }, comHorario: false }
+  ),
+  loja: definir(
+    'loja',
+    'Loja',
+    {
+      clientes: 'Clientes',
+      agenda: 'Pedidos',
+      financeiro: 'Receitas',
+      cliente: 'Cliente',
+      agendamento: 'Pedido',
+      profissional: 'Vendedor',
+      profissionais: 'Vendedores',
+      venda: 'Venda',
+    },
+    {
+      genero: 'm',
+      // Sem o módulo Agenda no menu.
+      modulos: ['clientes', 'vendas', 'mensagens', 'financeiro', 'ia'],
+      abas: ABAS_LOJA,
+      nomesAbas: { orcamentos: 'Pedidos' },
+    }
+  ),
+  servicos: definir(
+    'servicos',
+    'Serviços Técnicos',
+    {
+      clientes: 'Clientes',
+      agenda: 'Ordens de serviço',
+      financeiro: 'Receitas',
+      cliente: 'Cliente',
+      agendamento: 'Ordem de serviço',
+      profissional: 'Técnico',
+      profissionais: 'Técnicos',
+      venda: 'Venda',
+    },
+    { genero: 'f', mapa: 'veiculo', nomesAbas: { questionario: 'Checklist' } }
+  ),
 };
 
 export const verticalList: VerticalDefinition[] = Object.values(verticals);
@@ -74,4 +268,9 @@ export const DEFAULT_VERTICAL: VerticalKey = 'odontologia';
 
 export function isVerticalKey(value: unknown): value is VerticalKey {
   return typeof value === 'string' && Object.prototype.hasOwnProperty.call(verticals, value);
+}
+
+/** A vertical mostra este módulo no menu? */
+export function temModulo(vertical: VerticalDefinition, modulo: ModuloVertical): boolean {
+  return vertical.modulos.includes(modulo);
 }

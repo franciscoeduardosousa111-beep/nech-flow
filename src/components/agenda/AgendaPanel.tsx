@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { CalendarDays, ChevronLeft, ChevronRight, Loader2, MessageCircle, Pencil, Plus } from 'lucide-react';
 import { useSession } from '../../app/SessionProvider';
 import { useVertical } from '../../hooks/useVertical';
+import { textosVertical } from '../../lib/verticalText';
 import { HealthDataNotice } from '../customers/HealthDataNotice';
 import { Avatar } from '../ui/Avatar';
 import {
@@ -53,6 +54,7 @@ export function AgendaPanel() {
     currentWorkspaceRole === 'company_agent' ||
     currentWorkspaceRole === 'superadmin_nech';
   const title = vertical.rotulos.agenda;
+  const txt = textosVertical(vertical);
 
   const [tz, setTz] = useState<string | null>(null);
   const [tzWarning, setTzWarning] = useState<string | null>(null);
@@ -205,7 +207,7 @@ export function AgendaPanel() {
       setItems((list) => list.map((a) => (a.id === id ? updated : a)));
       return true;
     } catch (err: any) {
-      setError(err?.message || 'Não foi possível atualizar o agendamento.');
+      setError(err?.message || `Não foi possível atualizar ${txt.artigo} ${txt.singular}.`);
       return false;
     } finally {
       setBusyId(null);
@@ -236,7 +238,7 @@ export function AgendaPanel() {
               }}
               className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
             >
-              <Plus className="h-4 w-4" /> Novo agendamento
+              <Plus className="h-4 w-4" /> {txt.novo}
             </button>
           ) : null
         }
@@ -343,7 +345,7 @@ export function AgendaPanel() {
 
       {creating && canWrite && tz && date && authAccessToken && activeCompanyId && (
         <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
-          <h3 className="mb-3 text-sm font-bold text-gray-900">Novo agendamento</h3>
+          <h3 className="mb-3 text-sm font-bold text-gray-900">{txt.novo}</h3>
           {formError && <ErrorBox message={formError} />}
           <React.Fragment key={prefill ? `pedido-${prefill.contact.id}-${prefill.service}` : 'novo'}>
           <AppointmentForm
@@ -383,7 +385,7 @@ export function AgendaPanel() {
       {error && <ErrorBox message={error} />}
       {truncated && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
-          Este período tem mais agendamentos do que a lista mostra. Use o modo Dia para ver tudo.
+          Este período tem mais {txt.plural} do que a lista mostra. Use o modo Dia para ver tudo.
         </div>
       )}
 
@@ -398,8 +400,8 @@ export function AgendaPanel() {
           <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
             <CalendarDays className="h-6 w-6" />
           </span>
-          <p className="text-sm font-semibold text-gray-800">Nenhum agendamento neste período.</p>
-          {canWrite && <p className="max-w-sm text-xs text-gray-500">Use "Novo agendamento" para começar.</p>}
+          <p className="text-sm font-semibold text-gray-800">{txt.nenhum} neste período.</p>
+          {canWrite && <p className="max-w-sm text-xs text-gray-500">Use "{txt.novo}" para começar.</p>}
         </div>
       )}
 
@@ -477,6 +479,8 @@ type RowProps = {
 
 function AppointmentRow(props: RowProps) {
   const { appointment: a, timeZone, canWrite, busy, editing } = props;
+  const { data: vertical } = useVertical();
+  const txt = textosVertical(vertical);
   const meta = APPOINTMENT_STATUS_META[a.status];
   const [showConfirm, setShowConfirm] = useState(false);
   const sendable = canSendConfirmation(a);
@@ -484,7 +488,7 @@ function AppointmentRow(props: RowProps) {
   if (editing && props.token && props.companyId) {
     return (
       <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
-        <h3 className="mb-3 text-sm font-bold text-gray-900">Editar agendamento</h3>
+        <h3 className="mb-3 text-sm font-bold text-gray-900">Editar {txt.singular}</h3>
         {props.formError && <ErrorBox message={props.formError} />}
         <AppointmentForm
           initial={a}
@@ -596,6 +600,8 @@ function ConfirmationBox({
   timeZone: string;
   onOpened: () => void;
 }) {
+  const { data: vertical } = useVertical();
+  const txt = textosVertical(vertical);
   const [message, setMessage] = useState(() =>
     fillConfirmationTemplate(DEFAULT_CONFIRMATION_TEMPLATE, confirmationVarsFor(appointment, timeZone))
   );
@@ -628,7 +634,7 @@ function ConfirmationBox({
         <p className="text-xs font-medium text-red-700">O telefone deste cadastro não é válido para o WhatsApp.</p>
       )}
       <p className="text-[11px] text-gray-500">
-        Quando o cliente responder, altere a situação do agendamento para Confirmado ou Cancelado.
+        Quando o {txt.clienteMin} responder, altere a situação {txt.deArtigo} {txt.singular} para Confirmado ou Cancelado.
       </p>
     </div>
   );

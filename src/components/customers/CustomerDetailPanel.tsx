@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { ArchiveRestore, ArchiveX, ArrowLeft, CalendarDays, Check, Loader2 } from 'lucide-react';
 import { useSession } from '../../app/SessionProvider';
 import { useVertical } from '../../hooks/useVertical';
+import { textosVertical } from '../../lib/verticalText';
 import { Avatar } from '../ui/Avatar';
 import type { Customer } from '../../types';
 import { CustomerAppointmentsTab, formatAppointmentWhen, useCustomerAppointments } from './CustomerAppointments';
@@ -13,6 +14,7 @@ import { fetchCustomer, updateCustomerRequest, type CustomerWritePayload } from 
 export function CustomerDetailPanel({ customerId }: { customerId: string }) {
   const { authAccessToken, activeCompanyId, isAuthenticatedWorkspace, currentWorkspaceRole } = useSession();
   const { key: verticalKey, data: vertical } = useVertical();
+  const txt = textosVertical(vertical);
 
   const canWrite =
     currentWorkspaceRole === 'company_admin' ||
@@ -150,7 +152,7 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
 
           <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-indigo-100 bg-indigo-50/60 px-4 py-3 text-sm">
             <CalendarDays className="h-4 w-4 text-indigo-600" />
-            <span className="text-gray-600">Próximo agendamento</span>
+            <span className="text-gray-600">{txt.proximo}</span>
             <strong className="text-gray-900">
               {appointments.loading
                 ? 'Carregando…'
@@ -177,7 +179,7 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
             {(
               [
                 ['dados', 'Dados'],
-                ['agendamentos', 'Agendamentos'],
+                ['agendamentos', vertical.rotulos.agenda],
               ] as const
             ).map(([key, label]) => (
               <button

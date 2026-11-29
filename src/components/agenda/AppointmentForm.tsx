@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Loader2, Save, Search } from 'lucide-react';
 import type { Appointment, AppointmentStatus, CustomerSummary } from '../../types';
+import { useVertical } from '../../hooks/useVertical';
+import { textosVertical } from '../../lib/verticalText';
 import { APPOINTMENT_STATUS_META, APPOINTMENT_STATUS_ORDER } from '../../lib/appointmentFormat';
 import { addDays, dateInZone, timeInZone, zonedToUtc } from '../../lib/zonedTime';
 import { fetchCustomers } from '../customers/customersApi';
@@ -85,6 +87,8 @@ export function AppointmentForm({
   onValidationError,
   onSubmit,
 }: Props) {
+  const { data: vertical } = useVertical();
+  const txt = textosVertical(vertical);
   const [form, setForm] = useState<FormState>(() => {
     const base = toForm(initial, timeZone, defaultDate);
     return !initial && prefill ? { ...base, service: prefill.service, notes: prefill.notes } : base;
@@ -102,7 +106,7 @@ export function AppointmentForm({
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!initial && !picked) {
-      onValidationError('Escolha o cliente do agendamento.');
+      onValidationError(`Escolha o ${txt.clienteMin} ${txt.deArtigo} ${txt.singular}.`);
       return;
     }
     if (form.start === form.end) {
@@ -133,7 +137,7 @@ export function AppointmentForm({
     <form onSubmit={submit} className="space-y-4">
       {initial ? (
         <p className="text-sm text-gray-700">
-          Cliente: <span className="font-semibold text-gray-900">{initial.customer?.name || 'Cadastro indisponível'}</span>
+          {txt.cliente}: <span className="font-semibold text-gray-900">{initial.customer?.name || 'Cadastro indisponível'}</span>
         </p>
       ) : (
         <CustomerPicker token={token} companyId={companyId} picked={picked} onPick={setPicked} disabled={saving} />
@@ -179,7 +183,7 @@ export function AppointmentForm({
 
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={labelClass}>
-          Profissional
+          {txt.profissional}
           <input
             className={inputClass}
             value={form.professional}
@@ -267,6 +271,8 @@ export function CustomerPicker({
   onPick: (value: { id: string; name: string } | null) => void;
   disabled: boolean;
 }) {
+  const { data: vertical } = useVertical();
+  const txt = textosVertical(vertical);
   const [term, setTerm] = useState('');
   const [results, setResults] = useState<CustomerSummary[]>([]);
   const [loading, setLoading] = useState(false);
@@ -302,7 +308,7 @@ export function CustomerPicker({
     return (
       <div className="flex items-center justify-between rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2.5 text-sm">
         <span>
-          Cliente: <span className="font-semibold text-gray-900">{picked.name}</span>
+          {txt.cliente}: <span className="font-semibold text-gray-900">{picked.name}</span>
         </span>
         <button
           type="button"
@@ -319,7 +325,7 @@ export function CustomerPicker({
   return (
     <div className="space-y-2">
       <label className={labelClass}>
-        Cliente
+        {txt.cliente}
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
           <input
@@ -335,7 +341,7 @@ export function CustomerPicker({
       {error && <p className="text-xs text-red-700">{error}</p>}
       {loading && <p className="text-xs text-gray-500">Buscando…</p>}
       {!loading && !error && results.length === 0 && (
-        <p className="text-xs text-gray-500">Nenhum cadastro ativo encontrado. Cadastre o cliente primeiro.</p>
+        <p className="text-xs text-gray-500">Nenhum cadastro ativo encontrado. Cadastre o {txt.clienteMin} primeiro.</p>
       )}
       {results.length > 0 && (
         <ul className="max-h-48 divide-y divide-gray-100 overflow-y-auto rounded-xl border border-gray-200 bg-white">

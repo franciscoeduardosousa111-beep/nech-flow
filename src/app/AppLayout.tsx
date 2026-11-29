@@ -22,6 +22,7 @@ import {
 import { NICHE_PRESETS } from '../data/presets';
 import { useSession } from './SessionProvider';
 import { useVertical } from '../hooks/useVertical';
+import { temModulo } from '../config/verticals';
 import { AppShell, type NavItem } from '../components/AppShell';
 
 const iconClass = 'h-4 w-4 shrink-0';
@@ -51,14 +52,21 @@ export function AppLayout() {
     { label: 'Indicadores', to: '/', group: 'Visão geral', icon: <LayoutDashboard className={iconClass} /> },
     { label: 'Mensagens', to: '/mensagens', group: 'Atendimento', icon: <Inbox className={iconClass} /> },
     { label: verticalData.rotulos.clientes, to: '/clientes', group: 'Atendimento', icon: <Users className={iconClass} /> },
-    { label: verticalData.rotulos.agenda, to: '/agenda', group: 'Atendimento', icon: <CalendarDays className={iconClass} /> },
-    {
-      label: 'Vendas',
-      to: '/vendas',
-      group: 'Atendimento',
-      icon: <KanbanSquare className={iconClass} />,
-      badge: activeLeads.length,
-    },
+    // Agenda e Vendas seguem os módulos da vertical (ex.: Loja sem Agenda, Psicologia sem Vendas).
+    ...(temModulo(verticalData, 'agenda')
+      ? [{ label: verticalData.rotulos.agenda, to: '/agenda', group: 'Atendimento', icon: <CalendarDays className={iconClass} /> }]
+      : []),
+    ...(temModulo(verticalData, 'vendas')
+      ? [
+          {
+            label: 'Vendas',
+            to: '/vendas',
+            group: 'Atendimento',
+            icon: <KanbanSquare className={iconClass} />,
+            badge: activeLeads.length,
+          },
+        ]
+      : []),
     // Financeiro: só em empresa real e só para quem pode ler (administrador e atendente).
     ...(isAuthenticatedWorkspace &&
     (currentWorkspaceRole === 'company_admin' ||

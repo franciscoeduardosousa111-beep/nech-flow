@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { CalendarDays, Loader2 } from 'lucide-react';
 import { useSession } from '../../app/SessionProvider';
+import { useVertical } from '../../hooks/useVertical';
+import { textosVertical } from '../../lib/verticalText';
 import { APPOINTMENT_STATUS_META } from '../../lib/appointmentFormat';
 import {
   DEFAULT_TIME_ZONE,
@@ -142,12 +144,14 @@ export function CustomerAppointmentsTab({
   loading: boolean;
   error: string | null;
 }) {
+  const { data: vertical } = useVertical();
+  const txt = textosVertical(vertical);
   const total = useMemo(() => (state ? state.upcoming.length + state.past.length : 0), [state]);
 
   if (loading) {
     return (
       <div className="flex items-center gap-2 text-xs text-gray-500">
-        <Loader2 className="h-4 w-4 animate-spin" /> Carregando agendamentos…
+        <Loader2 className="h-4 w-4 animate-spin" /> Carregando {txt.plural}…
       </div>
     );
   }
@@ -166,7 +170,7 @@ export function CustomerAppointmentsTab({
         <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
           <CalendarDays className="h-6 w-6" />
         </span>
-        <p className="text-sm font-semibold text-gray-800">Nenhum agendamento neste período</p>
+        <p className="text-sm font-semibold text-gray-800">{txt.nenhum} neste período</p>
         <p className="max-w-sm text-xs text-gray-500">
           Mostramos os próximos {WINDOW_DAYS} dias e os {WINDOW_DAYS} dias anteriores.
         </p>
@@ -176,11 +180,11 @@ export function CustomerAppointmentsTab({
 
   return (
     <div className="space-y-4">
-      <Group title="Próximos" items={state.upcoming} tz={state.tz} empty="Nenhum agendamento futuro." />
-      <Group title="Anteriores" items={state.past} tz={state.tz} empty="Nenhum agendamento anterior." />
+      <Group title="Próximos" items={state.upcoming} tz={state.tz} empty={`${txt.nenhum} ${txt.futuro}.`} />
+      <Group title="Anteriores" items={state.past} tz={state.tz} empty={`${txt.nenhum} anterior.`} />
       <p className="text-[11px] text-gray-500">
         Mostrando os próximos {WINDOW_DAYS} dias e os {WINDOW_DAYS} dias anteriores.
-        {state.truncated && ' Há mais agendamentos do que a lista comporta; veja o restante na agenda.'}
+        {state.truncated && ` Há mais ${txt.plural} do que a lista comporta; veja o restante na agenda.`}
       </p>
     </div>
   );
