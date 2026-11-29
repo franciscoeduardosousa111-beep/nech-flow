@@ -74,6 +74,9 @@ import {
   listAppointmentRequests,
   getAppointment,
   createAppointment,
+  createFinancialEntry,
+  listFinancialEntries,
+  updateFinancialEntry,
   updateAppointment,
   updatePaymentRecordAdmin,
   updateSupportRequestAdmin,
@@ -1891,6 +1894,49 @@ app.patch('/api/companies/:companyId/appointments/:appointmentId', sameOriginTes
     return res.json(appointment);
   } catch (err: any) {
     return handleTenantRouteError(res, err, 'Erro ao atualizar agendamento.');
+  }
+});
+
+app.get('/api/companies/:companyId/financial-entries', sameOriginTestGuard, requireAuth, async (req, res) => {
+  try {
+    const result = await listFinancialEntries(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.query as Record<string, unknown>
+    );
+    return res.json(result);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao listar o financeiro.');
+  }
+});
+
+app.post('/api/companies/:companyId/financial-entries', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  try {
+    const entry = await createFinancialEntry(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.body
+    );
+    return res.status(201).json(entry);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao criar lançamento.');
+  }
+});
+
+app.patch('/api/companies/:companyId/financial-entries/:entryId', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  try {
+    const entry = await updateFinancialEntry(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.params.entryId,
+      req.body
+    );
+    return res.json(entry);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao atualizar lançamento.');
   }
 });
 

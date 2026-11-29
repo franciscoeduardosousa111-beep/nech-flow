@@ -15,6 +15,7 @@ import {
   Settings,
   Users,
   CalendarDays,
+  Wallet,
 } from 'lucide-react';
 import { NICHE_PRESETS } from '../data/presets';
 import { useSession } from './SessionProvider';
@@ -56,6 +57,13 @@ export function AppLayout() {
       icon: <KanbanSquare className={iconClass} />,
       badge: activeLeads.length,
     },
+    // Financeiro: só em empresa real e só para quem pode ler (administrador e atendente).
+    ...(isAuthenticatedWorkspace &&
+    (currentWorkspaceRole === 'company_admin' ||
+      currentWorkspaceRole === 'company_agent' ||
+      currentWorkspaceRole === 'superadmin_nech')
+      ? [{ label: 'Financeiro', to: '/financeiro', group: 'Atendimento', icon: <Wallet className={iconClass} /> }]
+      : []),
     {
       label: 'Atendente IA',
       to: '/simulador',

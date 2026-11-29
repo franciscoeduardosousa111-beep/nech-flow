@@ -731,6 +731,49 @@ export interface AppointmentListResult {
   truncated: boolean;
 }
 
+// ---------------------------------------------------------------------------
+// F6: financeiro (lançamentos de receita e despesa)
+// ---------------------------------------------------------------------------
+
+export type FinancialKind = 'income' | 'expense';
+export type FinancialStatus = 'planned' | 'paid' | 'cancelled';
+export type PaymentMethod =
+  | 'cash'
+  | 'pix'
+  | 'credit_card'
+  | 'debit_card'
+  | 'bank_slip'
+  | 'transfer'
+  | 'check'
+  | 'other';
+
+export interface FinancialEntry {
+  id: string;
+  kind: FinancialKind;
+  description: string;
+  /** Valor em centavos (inteiro). R$ 10,50 = 1050. */
+  amount_cents: number;
+  /** Datas de calendário AAAA-MM-DD, sem fuso. */
+  due_date: string;
+  paid_at: string | null;
+  status: FinancialStatus;
+  payment_method: PaymentMethod | null;
+  category: string | null;
+  contact_id: string | null;
+  customer: AppointmentCustomer | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface FinancialListResult {
+  items: FinancialEntry[];
+  from: string;
+  to: string;
+  /** Verdadeiro quando o período tinha mais lançamentos do que o limite da lista (os totais ficam incompletos). */
+  truncated: boolean;
+}
+
 // F10: equipe da empresa.
 export interface TeamMember {
   id: string;

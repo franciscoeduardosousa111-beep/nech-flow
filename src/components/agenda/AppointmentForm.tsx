@@ -254,7 +254,7 @@ export function AppointmentForm({
   );
 }
 
-function CustomerPicker({
+export function CustomerPicker({
   token,
   companyId,
   picked,

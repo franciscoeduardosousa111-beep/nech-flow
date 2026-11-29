@@ -3,6 +3,8 @@ import {
   AgentConfigRecord,
   AgentMonitoringMetrics,
   Appointment,
+  FinancialEntry,
+  FinancialListResult,
   AppointmentCustomer,
   AppointmentListResult,
   AiUsageSummary,
@@ -69,6 +71,12 @@ import {
   validateAppointmentCreate,
   validateAppointmentPatch,
 } from './appointments';
+import {
+  FINANCIAL_LIMITS,
+  parseFinancialListQuery,
+  validateFinancialCreate,
+  validateFinancialPatch,
+} from './financialEntries';
 import {
   buildCustomerSearchFilter,
   parseCustomerListQuery,
@@ -3696,4 +3704,215 @@ export async function updateAppointment(
 
   const customers = await loadAppointmentCustomers(db, scope.companyId, [data.contact_id]);
   return toAppointment(data, customers.get(data.contact_id) ?? null);
+}
+
+
+// ---------------------------------------------------------------------------
+// F6: financeiro (lançamentos de receita e despesa)
+// Leitura: administrador e atendente. Escrita: só administrador.
+// O visualizador não enxerga dinheiro (nem aqui nem no RLS).
+// ---------------------------------------------------------------------------
+
+const FINANCIAL_COLUMNS =
+  'id, kind, description, amount_cents, due_date, paid_at, status, payment_method, category, contact_id, notes, created_at, updated_at';
+
+function toFinancialEntry(row: any, customer: AppointmentCustomer | null): FinancialEntry {
+  return {
+    id: row.id,
+    kind: row.kind,
+    description: row.description,
+    // bigint pode chegar como texto dependendo do driver; o limite do banco cabe em número seguro.
+    amount_cents: Number(row.amount_cents),
+    due_date: row.due_date,
+    paid_at: row.paid_at ?? null,
+    status: row.status,
+    payment_method: row.payment_method ?? null,
+    category: row.category ?? null,
+    contact_id: row.contact_id ?? null,
+    customer,
+    notes: row.notes ?? null,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  };
+}
+
+function throwFinancialWriteError(error: any): never {
+  if (error?.code === '23503') {
+    throw new TenantAccessError(404, 'CUSTOMER_NOT_FOUND', 'Cliente não encontrado nesta empresa.');
+  }
+  if (error?.code === '23514') {
+    throw new TenantAccessError(400, 'INVALID_FINANCIAL_ENTRY', 'Os dados do lançamento não passaram na validação do banco.');
+  }
+  throw error;
+}
+
+export async function listFinancialEntries(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  rawQuery?: Record<string, unknown>
+): Promise<FinancialListResult> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin', 'company_agent']);
+  const parsed = parseFinancialListQuery(rawQuery);
+  if (parsed.ok === false) {
+    throw new TenantAccessError(400, parsed.code, parsed.message);
+  }
+  const query = parsed.query;
+  const db = getSupabaseUserClient(accessToken);
+
+  // Lançamento pago entra pelo dia do pagamento; os demais, pelo vencimento.
+  // Os valores de data já foram validados (AAAA-MM-DD), então podem entrar no filtro.
+  const inRange = (col: string) => `${col}.gte.${query.from},${col}.lte.${query.to}`;
+  let request = db
+    .from('financial_entries')
+    .select(FINANCIAL_COLUMNS)
+    .eq('company_id', scope.companyId)
+    .or(`and(status.eq.paid,${inRange('paid_at')}),and(status.neq.paid,${inRange('due_date')})`);
+
+  if (query.kind !== 'all') request = request.eq('kind', query.kind);
+  if (query.status !== 'all') request = request.eq('status', query.status);
+
+  const { data, error } = await request
+    .order('due_date', { ascending: true })
+    .order('id', { ascending: true })
+    .limit(FINANCIAL_LIMITS.listMax + 1);
+  if (error) throw error;
+
+  const rows = data || [];
+  const truncated = rows.length > FINANCIAL_LIMITS.listMax;
+  const page = truncated ? rows.slice(0, FINANCIAL_LIMITS.listMax) : rows;
+  const customers = await loadAppointmentCustomers(
+    db,
+    scope.companyId,
+    page.map((r: any) => r.contact_id).filter((id: unknown): id is string => typeof id === 'string')
+  );
+
+  return {
+    items: page.map((r: any) => toFinancialEntry(r, r.contact_id ? customers.get(r.contact_id) ?? null : null)),
+    from: query.from,
+    to: query.to,
+    truncated,
+  };
+}
+
+export async function createFinancialEntry(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  body: unknown
+): Promise<FinancialEntry> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin']);
+
+  const checked = validateFinancialCreate(body);
+  if (checked.ok === false) {
+    throw new TenantAccessError(400, checked.code, checked.message);
+  }
+  const fields = checked.update;
+  const db = getSupabaseUserClient(accessToken);
+
+  // Cliente (opcional): precisa existir nesta empresa e não ter sido anonimizado.
+  if (fields.contact_id) {
+    const { data: contact, error: contactErr } = await db
+      .from('contacts')
+      .select('id, metadata')
+      .eq('company_id', scope.companyId)
+      .eq('id', fields.contact_id)
+      .maybeSingle();
+    if (contactErr) throw contactErr;
+    if (!contact) {
+      throw new TenantAccessError(404, 'CUSTOMER_NOT_FOUND', 'Cliente não encontrado nesta empresa.');
+    }
+    if (isAnonymizedMetadata(contact.metadata)) {
+      throw new TenantAccessError(409, 'CUSTOMER_ARCHIVED', 'Este cadastro foi anonimizado e não pode receber lançamentos.');
+    }
+  }
+
+  const { data, error } = await db
+    .from('financial_entries')
+    .insert({ ...fields, company_id: scope.companyId, created_by: actor.userId })
+    .select(FINANCIAL_COLUMNS)
+    .single();
+  if (error) throwFinancialWriteError(error);
+
+  void writeSystemLogIfConfigured({
+    company_id: scope.companyId,
+    level: 'info',
+    source: 'system',
+    reason_code: 'FINANCIAL_ENTRY_CREATED',
+    message: 'Lançamento financeiro criado.',
+    details: { entryId: data.id, kind: data.kind, status: data.status, actorRole: scope.role },
+  });
+
+  const customers = data.contact_id
+    ? await loadAppointmentCustomers(db, scope.companyId, [data.contact_id])
+    : new Map<string, AppointmentCustomer>();
+  return toFinancialEntry(data, data.contact_id ? customers.get(data.contact_id) ?? null : null);
+}
+
+export async function updateFinancialEntry(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  entryId: string,
+  body: unknown
+): Promise<FinancialEntry> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin']);
+  const validId = assertValidUuid(entryId, 'entry_id');
+
+  const checked = validateFinancialPatch(body);
+  if (checked.ok === false) {
+    throw new TenantAccessError(400, checked.code, checked.message);
+  }
+  const fields = checked.update;
+  const db = getSupabaseUserClient(accessToken);
+
+  const { data: current, error: currentErr } = await db
+    .from('financial_entries')
+    .select('id, contact_id, status, paid_at')
+    .eq('company_id', scope.companyId)
+    .eq('id', validId)
+    .maybeSingle();
+  if (currentErr) throw currentErr;
+  if (!current) {
+    throw new TenantAccessError(404, 'FINANCIAL_ENTRY_NOT_FOUND', 'Lançamento não encontrado ou acesso negado.');
+  }
+
+  // Data de pagamento enviada sem status: só vale se o lançamento já está pago.
+  if (fields.status === undefined && fields.paid_at !== undefined) {
+    if (current.status !== 'paid' && fields.paid_at !== null) {
+      throw new TenantAccessError(400, 'PAID_AT_NOT_ALLOWED', 'Só lançamentos pagos têm data de pagamento.');
+    }
+    if (current.status === 'paid' && fields.paid_at === null) {
+      throw new TenantAccessError(400, 'PAID_AT_REQUIRED', 'Um lançamento pago precisa da data do pagamento.');
+    }
+  }
+
+  const { data, error } = await db
+    .from('financial_entries')
+    .update(fields)
+    .eq('company_id', scope.companyId)
+    .eq('id', validId)
+    .select(FINANCIAL_COLUMNS)
+    .single();
+  if (error) throwFinancialWriteError(error);
+
+  const statusChanged = fields.status !== undefined && fields.status !== current.status;
+  void writeSystemLogIfConfigured({
+    company_id: scope.companyId,
+    level: 'info',
+    source: 'system',
+    reason_code: statusChanged ? 'FINANCIAL_ENTRY_STATUS_CHANGED' : 'FINANCIAL_ENTRY_UPDATED',
+    message: 'Lançamento financeiro atualizado.',
+    details: {
+      entryId: validId,
+      changedFields: Object.keys(fields).join(','),
+      ...(statusChanged ? { fromStatus: current.status, toStatus: fields.status } : {}),
+      actorRole: scope.role,
+    },
+  });
+
+  const customers = data.contact_id
+    ? await loadAppointmentCustomers(db, scope.companyId, [data.contact_id])
+    : new Map<string, AppointmentCustomer>();
+  return toFinancialEntry(data, data.contact_id ? customers.get(data.contact_id) ?? null : null);
 }
