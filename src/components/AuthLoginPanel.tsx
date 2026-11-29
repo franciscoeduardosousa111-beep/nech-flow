@@ -161,7 +161,7 @@ export function AuthLoginPanel({
                 className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-slate-800"
               >
                 <Crown className="h-4 w-4 text-highlight" />
-                <span>Abrir Painel Central Nech Flow</span>
+                <span>Abrir a Plataforma</span>
                 <ArrowRight className="h-4 w-4" />
               </button>
             )}
@@ -173,7 +173,7 @@ export function AuthLoginPanel({
               {sessionProfile.memberships.length === 0 ? (
                 <p className="rounded-xl border border-gray-200 p-3 text-xs text-gray-500">
                   {sessionProfile.globalRole === 'superadmin_nech'
-                    ? 'Use o Painel Central Nech Flow para gerenciar e abrir qualquer empresa cadastrada.'
+                    ? 'Use a Plataforma para gerenciar e abrir qualquer empresa cadastrada.'
                     : 'Sua conta ainda não está vinculada a nenhuma empresa ativa.'}
                 </p>
               ) : (
@@ -372,7 +372,7 @@ export function AuthLoginPanel({
             <p className="leading-relaxed">
               Cada sessão recebe um token verificado pelo servidor. Um membro autenticado da Empresa A jamais
               visualiza ou altera configurações, conversas, clientes ou leads da Empresa B, nem consegue acionar
-              rotas administrativas do Painel Central Nech Flow.
+              rotas administrativas da Plataforma.
             </p>
           </div>
         </div>

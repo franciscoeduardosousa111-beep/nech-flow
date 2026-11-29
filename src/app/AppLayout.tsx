@@ -170,7 +170,7 @@ export function AppLayout() {
                 onClick={() => setActiveTab('central')}
                 className="flex cursor-pointer items-center gap-1 font-semibold text-amber-700 hover:text-amber-900"
               >
-                <Crown className="h-3.5 w-3.5" /> Voltar ao Painel Central
+                <Crown className="h-3.5 w-3.5" /> Voltar à Plataforma
               </button>
             )}
           </div>

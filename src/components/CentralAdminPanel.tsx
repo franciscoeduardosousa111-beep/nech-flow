@@ -42,6 +42,15 @@ interface CentralAdminPanelProps {
   onGoToLogin: () => void;
 }
 
+const PLAN_LABELS: Record<string, string> = { starter: 'Starter', pro: 'Pro', enterprise: 'Enterprise' };
+const SUBSCRIPTION_LABELS: Record<string, string> = {
+  trial: 'Teste',
+  active: 'Ativo',
+  past_due: 'Pendência manual',
+  suspended: 'Suspenso',
+  cancelled: 'Cancelado',
+};
+
 type CentralSubTab = 'companies' | 'monitoring' | 'commercial' | 'health' | 'support';
 
 function buildDemoCentralOverview(): CentralDashboardOverview {
@@ -329,7 +338,7 @@ export function CentralAdminPanel({
         setSystemHealth(await healthRes.json());
       }
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Erro ao carregar Painel Central Nech Flow.');
+      setErrorMsg(err?.message || 'Erro ao carregar a Plataforma.');
     } finally {
       setIsLoading(false);
     }
@@ -606,7 +615,7 @@ export function CentralAdminPanel({
                   : 'border-indigo-600 bg-indigo-600 text-white hover:bg-indigo-700'
               }`}
             >
-              {useDemoMode ? 'Fechar Demonstração' : 'Ver Demonstração do Painel Central'}
+              {useDemoMode ? 'Fechar Demonstração' : 'Ver demonstração da Plataforma'}
             </button>
           )}
 
@@ -775,11 +784,9 @@ export function CentralAdminPanel({
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                   <div className="rounded-2xl border border-gray-200 bg-gray-50/70 p-4">
-                    <p className="text-gray-500 font-medium">APIs & Rotas Principais</p>
-                    <p className="font-bold text-emerald-700 mt-1">Operacionais</p>
-                    <p className="text-[11px] text-gray-500 mt-1">
-                      Chat: {systemHealth.apis.chatRoute} · Widget: {systemHealth.apis.widgetRoute}
-                    </p>
+                    <p className="text-gray-500 font-medium">Servidor e rotas principais</p>
+                    <p className="font-bold text-emerald-700 mt-1">Servidor respondendo</p>
+                    <p className="text-[11px] text-gray-500 mt-1">Rotas: chat, widget e acesso</p>
                   </div>
 
                   <div className="rounded-2xl border border-gray-200 bg-gray-50/70 p-4">
@@ -790,7 +797,7 @@ export function CentralAdminPanel({
                       }`}
                     >
                       {systemHealth.database.status === 'connected'
-                        ? 'Conectado e Isolado (RLS)'
+                        ? 'Conectado'
                         : 'Aguardando Configuração Externa'}
                     </p>
                     {systemHealth.database.missingEnvVars.length > 0 && (
@@ -897,7 +904,7 @@ export function CentralAdminPanel({
                       {(authStatus?.missingEnvVars || ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY']).join(', ')}
                     </code>
                     . Enquanto não estiverem configuradas, você pode consultar a aba <strong>Saúde do sistema</strong> acima ou clicar em{' '}
-                    <strong>Ver Demonstração do Painel Central</strong> para visualizar a interface com dados explicitamente marcados como demonstração.
+                    <strong>Ver demonstração da Plataforma</strong> para visualizar a interface com dados explicitamente marcados como demonstração.
                   </p>
                   <div className="flex flex-wrap gap-2 pt-1">
                     <button
@@ -905,7 +912,7 @@ export function CentralAdminPanel({
                       onClick={() => setUseDemoMode(true)}
                       className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 cursor-pointer"
                     >
-                      Ver Demonstração do Painel Central
+                      Ver demonstração da Plataforma
                     </button>
                     <button
                       type="button"
@@ -1137,7 +1144,7 @@ export function CentralAdminPanel({
                               )}
                             </div>
                             <p className="text-xs text-gray-600">
-                              {company.niche} · Plano {company.plan_tier.toUpperCase()} · Comercial: {company.subscription_status.toUpperCase()} ·{' '}
+                              {company.niche} · Plano {PLAN_LABELS[company.plan_tier] ?? company.plan_tier} · Comercial: {SUBSCRIPTION_LABELS[company.subscription_status] ?? company.subscription_status} ·{' '}
                               <span className={company.status === 'active' ? 'text-emerald-700 font-semibold' : 'text-red-600 font-semibold'}>
                                 {company.status === 'active' ? 'Empresa Ativa' : 'Empresa Suspensa'}
                               </span>
@@ -1246,7 +1253,7 @@ export function CentralAdminPanel({
                     <p>Membros ativos: {selectedDetail.membersCount}</p>
                     <p>Pagamentos manuais registrados: {selectedDetail.paymentRecords.length}</p>
                     <p>Chamados de suporte: {selectedDetail.supportRequests.length}</p>
-                    <p>Status comercial: {selectedDetail.company.subscription_status}</p>
+                    <p>Status comercial: {SUBSCRIPTION_LABELS[selectedDetail.company.subscription_status] ?? selectedDetail.company.subscription_status}</p>
                   </div>
                 </div>
               )}
