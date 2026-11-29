@@ -28,6 +28,7 @@ import {
   MessageRecord,
 } from '../types';
 
+import { Avatar } from './ui/Avatar';
 interface InboxPanelProps {
   businessConfig: BusinessConfig;
   leads: LeadItem[];
@@ -992,7 +993,12 @@ export function InboxPanel({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
+      <div>
+        <p className="text-xs font-medium text-gray-500">Relacionamento em cada conversa</p>
+        <h2 className="font-display text-3xl font-bold text-gray-900">Mensagens</h2>
+      </div>
+
       {!isAuthenticatedWorkspace && (
         <div className="rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-950 flex items-start gap-2.5">
           <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
@@ -1017,18 +1023,20 @@ export function InboxPanel({
       {/* 3-Column Inbox Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch min-h-[640px]">
         {/* LEFT COLUMN: Conversation List & Filters */}
-        <div className="lg:col-span-3 bg-white border border-gray-200 rounded-2xl shadow-sm flex flex-col overflow-hidden">
+        <div className="lg:col-span-3 bg-white border border-gray-200 rounded-3xl shadow-sm flex flex-col overflow-hidden">
           <div className="p-4 border-b border-gray-200 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-gray-900 flex items-center gap-2">
-                <MessageSquare className="w-4 h-4 text-indigo-600" />
+              <h3 className="font-display text-base font-bold text-gray-900 flex items-center gap-2">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
+                  <MessageSquare className="w-4 h-4" />
+                </span>
                 <span>Inbox ({conversations.length})</span>
-              </h2>
+              </h3>
               {!isReadOnlyRole && (
                 <button
                   type="button"
                   onClick={() => setShowNewConvModal((v) => !v)}
-                  className="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                  className="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" /> Nova
                 </button>
@@ -1036,27 +1044,27 @@ export function InboxPanel({
             </div>
 
             {showNewConvModal && (
-              <form onSubmit={handleCreateConversation} className="p-3 rounded-xl bg-gray-50 border border-gray-200 space-y-2">
+              <form onSubmit={handleCreateConversation} className="p-3 rounded-2xl bg-gray-50 border border-gray-200 space-y-2">
                 <input
                   type="text"
                   required
                   value={newContactName}
                   onChange={(e) => setNewContactName(e.target.value)}
                   placeholder="Nome do cliente"
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-gray-300 text-xs bg-white"
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs bg-white"
                 />
                 <input
                   type="text"
                   value={newContactPhone}
                   onChange={(e) => setNewContactPhone(e.target.value)}
                   placeholder="Telefone (opcional)"
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-gray-300 text-xs bg-white"
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs bg-white"
                 />
                 <div className="flex gap-1.5">
-                  <button type="submit" className="flex-1 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold cursor-pointer">
+                  <button type="submit" className="flex-1 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold cursor-pointer">
                     Criar
                   </button>
-                  <button type="button" onClick={() => setShowNewConvModal(false)} className="px-2.5 py-1.5 rounded-lg border border-gray-300 text-xs cursor-pointer">
+                  <button type="button" onClick={() => setShowNewConvModal(false)} className="px-3 py-2 rounded-xl border border-gray-200 text-xs cursor-pointer">
                     Cancelar
                   </button>
                 </div>
@@ -1070,7 +1078,7 @@ export function InboxPanel({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Buscar nome ou telefone..."
-                className="w-full pl-8 pr-3 py-2 rounded-xl border border-gray-200 bg-gray-50 text-xs focus:bg-white focus:outline-none focus:border-indigo-500"
+                className="w-full pl-8 pr-3 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-xs focus:bg-white focus:outline-none focus:border-indigo-500"
               />
             </div>
 
@@ -1078,7 +1086,7 @@ export function InboxPanel({
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as any)}
-                className="px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs bg-white text-gray-700"
+                className="px-2.5 py-2 rounded-xl border border-gray-200 text-xs bg-white text-gray-700"
               >
                 <option value="all">Todos status</option>
                 <option value="open">IA Ativa</option>
@@ -1089,7 +1097,7 @@ export function InboxPanel({
               <select
                 value={periodFilter}
                 onChange={(e) => setPeriodFilter(e.target.value as any)}
-                className="px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs bg-white text-gray-700"
+                className="px-2.5 py-2 rounded-xl border border-gray-200 text-xs bg-white text-gray-700"
               >
                 <option value="all">Todo período</option>
                 <option value="today">Hoje</option>
@@ -1101,8 +1109,12 @@ export function InboxPanel({
 
           <div className="flex-1 overflow-y-auto divide-y divide-gray-100">
             {conversations.length === 0 ? (
-              <div className="p-6 text-center text-xs text-gray-400">
-                Nenhuma conversa encontrada para os filtros selecionados.
+              <div className="flex flex-col items-center gap-2 p-8 text-center">
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
+                  <MessageSquare className="w-6 h-6" />
+                </span>
+                <p className="text-sm font-semibold text-gray-800">Nenhuma conversa encontrada</p>
+                <p className="text-xs text-gray-500">Nenhuma conversa corresponde aos filtros selecionados.</p>
               </div>
             ) : (
               conversations.map((conv) => {
@@ -1113,30 +1125,46 @@ export function InboxPanel({
                     key={conv.id}
                     type="button"
                     onClick={() => setSelectedConvId(conv.id)}
-                    className={`w-full text-left p-3.5 transition-colors cursor-pointer ${
-                      isSelected ? 'bg-indigo-50/70' : 'hover:bg-gray-50'
+                    aria-current={isSelected ? 'true' : undefined}
+                    className={`w-full text-left px-4 py-3.5 transition-colors cursor-pointer border-l-4 ${
+                      isSelected ? 'bg-indigo-50/70 border-l-indigo-600' : 'border-l-transparent hover:bg-gray-50'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-gray-900 truncate">
-                        {conv.contactName}
-                      </span>
-                      <span className="text-[11px] text-gray-400 shrink-0 tabular-nums">
-                        {new Date(conv.last_message_at).toLocaleTimeString('pt-BR', {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
-                      </span>
+                    <div className="flex items-start gap-3">
+                      <Avatar name={conv.contactName} />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-semibold text-gray-900 truncate">{conv.contactName}</span>
+                          <span className="text-[11px] text-gray-400 shrink-0 tabular-nums">
+                            {new Date(conv.last_message_at).toLocaleTimeString('pt-BR', {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </span>
+                        </div>
+                        <p className="text-xs text-gray-600 truncate mt-0.5">
+                          {conv.last_message_preview || 'Sem mensagens'}
+                        </p>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">
+                            {conv.channel_type === 'web_widget' ? '🌐 Widget Site' : '💬 Simulador'}
+                          </span>
+                          <span
+                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                              conv.status === 'resolved'
+                                ? 'bg-indigo-100 text-indigo-700'
+                                : conv.status === 'waiting_human'
+                                  ? 'bg-red-100 text-red-700'
+                                  : isHuman
+                                    ? 'bg-amber-100 text-amber-800'
+                                    : 'bg-emerald-100 text-emerald-700'
+                            }`}
+                          >
+                            {isHuman && statusText(conv.status) === 'IA Ativa' ? 'Humano' : statusText(conv.status)}
+                          </span>
+                        </div>
+                      </div>
                     </div>
-                    <p className="text-[11px] text-gray-500 truncate mt-0.5">
-                      {conv.channel_type === 'web_widget' ? '🌐 Widget Site' : '💬 Simulador'} · {isHuman ? 'Humano' : 'IA Ativa'}
-                    </p>
-                    <p className="text-xs text-gray-600 truncate mt-1">
-                      {conv.last_message_preview || 'Sem mensagens'}
-                    </p>
-                    <p className="text-[11px] text-gray-400 mt-1">
-                      {statusText(conv.status)}
-                    </p>
                   </button>
                 );
               })
@@ -1145,7 +1173,7 @@ export function InboxPanel({
         </div>
 
         {/* CENTER COLUMN: Chronological Conversation & AI/Human Control */}
-        <div className="lg:col-span-6 bg-white border border-gray-200 rounded-2xl shadow-sm flex flex-col overflow-hidden">
+        <div className="lg:col-span-6 bg-white border border-gray-200 rounded-3xl shadow-sm flex flex-col overflow-hidden">
           {!selectedDetail ? (
             <div className="flex-1 flex items-center justify-center p-8 text-center text-xs text-gray-400">
               Selecione uma conversa à esquerda para visualizar o histórico completo.
@@ -1369,7 +1397,7 @@ export function InboxPanel({
         </div>
 
         {/* RIGHT COLUMN: Contact Info, CRM Lead Integration & Notes/Audit History */}
-        <div className="lg:col-span-3 bg-white border border-gray-200 rounded-2xl shadow-sm p-4 flex flex-col gap-4 overflow-y-auto max-h-[680px]">
+        <div className="lg:col-span-3 bg-white border border-gray-200 rounded-3xl shadow-sm p-5 flex flex-col gap-4 overflow-y-auto max-h-[680px]">
           {!selectedDetail ? (
             <div className="text-xs text-gray-400 text-center py-8">
               Detalhes do contato e CRM aparecerão aqui.
