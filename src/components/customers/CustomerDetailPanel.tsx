@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { ArchiveRestore, ArchiveX, ArrowLeft, Check, Loader2 } from 'lucide-react';
+import { ArchiveRestore, ArchiveX, ArrowLeft, CalendarDays, Check, Loader2 } from 'lucide-react';
 import { useSession } from '../../app/SessionProvider';
 import { useVertical } from '../../hooks/useVertical';
+import { Avatar } from '../ui/Avatar';
 import type { Customer } from '../../types';
+import { CustomerAppointmentsTab, formatAppointmentWhen, useCustomerAppointments } from './CustomerAppointments';
 import { CustomerForm } from './CustomerForm';
 import { HealthDataNotice } from './HealthDataNotice';
 import { fetchCustomer, updateCustomerRequest, type CustomerWritePayload } from './customersApi';
@@ -22,6 +24,8 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [tab, setTab] = useState<'dados' | 'agendamentos'>('dados');
+  const appointments = useCustomerAppointments(customerId);
 
   useEffect(() => {
     if (!isAuthenticatedWorkspace || !authAccessToken || !activeCompanyId) {
@@ -74,7 +78,7 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
 
   if (!isAuthenticatedWorkspace) {
     return (
-      <section className="space-y-4">
+      <section className="space-y-5">
         {backLink}
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
           Você está no modo demonstração. Entre com uma conta e abra uma empresa para ver cadastros reais.
@@ -86,7 +90,7 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
   const readOnly = !canWrite || Boolean(customer?.anonymized);
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-5">
       {backLink}
       <HealthDataNotice vertical={verticalKey} />
 
@@ -103,32 +107,59 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
       )}
 
       {customer && (
-        <div className="space-y-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 className="font-display text-lg font-bold text-gray-900">{customer.name}</h2>
-              <p className="text-xs text-gray-500">
-                {customer.status === 'archived' ? (customer.anonymized ? 'Anonimizado' : 'Arquivado') : 'Ativo'}
-              </p>
+        <>
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <Avatar name={customer.name} size="lg" />
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-gray-500">Ficha de {customer.name}</p>
+                <h2 className="font-display text-3xl font-bold text-gray-900">{customer.name}</h2>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-[11px] font-semibold text-gray-600">
+                    {customer.status === 'archived' ? (customer.anonymized ? 'Anonimizado' : 'Arquivado') : 'Ativo'}
+                  </span>
+                  {customer.tags.map((t) => (
+                    <span key={t} className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-medium text-indigo-700">
+                      {t}
+                    </span>
+                  ))}
+                </div>
+              </div>
             </div>
-            {canWrite && !customer.anonymized && (
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => void save({ status: customer.status === 'active' ? 'archived' : 'active' })}
-                className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-              >
-                {customer.status === 'active' ? (
-                  <>
-                    <ArchiveX className="h-4 w-4" /> Arquivar
-                  </>
-                ) : (
-                  <>
-                    <ArchiveRestore className="h-4 w-4" /> Reativar
-                  </>
-                )}
-              </button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {canWrite && !customer.anonymized && (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void save({ status: customer.status === 'active' ? 'archived' : 'active' })}
+                  className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                >
+                  {customer.status === 'active' ? (
+                    <>
+                      <ArchiveX className="h-4 w-4" /> Arquivar
+                    </>
+                  ) : (
+                    <>
+                      <ArchiveRestore className="h-4 w-4" /> Reativar
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-indigo-100 bg-indigo-50/60 px-4 py-3 text-sm">
+            <CalendarDays className="h-4 w-4 text-indigo-600" />
+            <span className="text-gray-600">Próximo agendamento</span>
+            <strong className="text-gray-900">
+              {appointments.loading
+                ? 'Carregando…'
+                : appointments.data?.next
+                  ? formatAppointmentWhen(appointments.data.next.starts_at, appointments.data.tz)
+                  : appointments.error
+                    ? 'Não foi possível consultar'
+                    : 'Não agendado'}
+            </strong>
           </div>
 
           {customer.anonymized && (
@@ -141,24 +172,55 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
               Seu perfil só permite consultar. Peça a um administrador ou atendente para alterar.
             </div>
           )}
-          {saved && (
-            <div className="flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-xs font-medium text-green-700">
-              <Check className="h-4 w-4" /> Alterações salvas.
+
+          <div role="tablist" aria-label="Seções da ficha" className="flex gap-1 border-b border-gray-200">
+            {(
+              [
+                ['dados', 'Dados'],
+                ['agendamentos', 'Agendamentos'],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={tab === key}
+                onClick={() => setTab(key)}
+                className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold ${
+                  tab === key
+                    ? 'border-indigo-600 text-indigo-700'
+                    : 'border-transparent text-gray-500 hover:text-gray-800'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {tab === 'dados' && (
+            <div className="space-y-4 rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
+              {saved && (
+                <div className="flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-xs font-medium text-green-700">
+                  <Check className="h-4 w-4" /> Alterações salvas.
+                </div>
+              )}
+              <CustomerForm
+                initial={customer}
+                disabled={readOnly}
+                saving={saving}
+                submitLabel="Salvar alterações"
+                onValidationError={(message) => {
+                  setSaved(false);
+                  setError(message);
+                }}
+                onSubmit={save}
+              />
             </div>
           )}
-
-          <CustomerForm
-            initial={customer}
-            disabled={readOnly}
-            saving={saving}
-            submitLabel="Salvar alterações"
-            onValidationError={(message) => {
-              setSaved(false);
-              setError(message);
-            }}
-            onSubmit={save}
-          />
-        </div>
+          {tab === 'agendamentos' && (
+            <CustomerAppointmentsTab state={appointments.data} loading={appointments.loading} error={appointments.error} />
+          )}
+        </>
       )}
     </section>
   );

@@ -32,9 +32,10 @@ const base = (companyId: string) => `/api/companies/${encodeURIComponent(company
 export function fetchAppointments(
   token: string,
   companyId: string,
-  params: { from: string; to: string }
+  params: { from: string; to: string; contactId?: string }
 ): Promise<AppointmentListResult> {
   const qs = new URLSearchParams({ from: params.from, to: params.to });
+  if (params.contactId) qs.set('contact_id', params.contactId);
   return request<AppointmentListResult>('GET', `${base(companyId)}?${qs.toString()}`, token);
 }
 
