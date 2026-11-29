@@ -43,8 +43,8 @@ function toForm(s: CompanySettings): FormState {
 }
 
 const inputClass =
-  'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500';
-const labelClass = 'block text-xs font-semibold text-gray-700 space-y-1';
+  'w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500';
+const labelClass = 'block space-y-1.5 text-xs font-semibold text-gray-700';
 
 export function CompanySettingsPanel() {
   const {
@@ -196,13 +196,13 @@ export function CompanySettingsPanel() {
   // Modo demonstração: sem empresa real aberta.
   if (!isAuthenticatedWorkspace) {
     return (
-      <section className="space-y-4">
+      <section className="space-y-5">
         <Header />
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
           Você está no modo demonstração. Entre com uma conta e abra uma empresa para editar os dados reais. Aqui você
           só pode escolher o segmento de demonstração, que vale apenas neste navegador.
         </div>
-        <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+        <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
           <label className={labelClass}>
             Segmento (demonstração)
             {verticalSelect(verticalKey, setDemoVertical, false)}
@@ -218,17 +218,17 @@ export function CompanySettingsPanel() {
       : TIMEZONES;
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-5">
       <Header />
 
       {!canEdit && (
-        <div className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-xs text-gray-700">
+        <div className="rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 text-xs text-gray-700">
           Somente administradores da empresa podem alterar estes dados. Você pode apenas consultá-los.
         </div>
       )}
 
       {error && (
-        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+        <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
           {error}
         </div>
       )}
@@ -240,7 +240,7 @@ export function CompanySettingsPanel() {
       )}
 
       {form && (
-        <form onSubmit={handleSave} className="space-y-6 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+        <form onSubmit={handleSave} className="space-y-6 rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
           <div className="grid gap-6 lg:grid-cols-[1fr_220px]">
             <div className="space-y-6">
               <div className="grid gap-4 sm:grid-cols-2">
@@ -291,9 +291,10 @@ export function CompanySettingsPanel() {
               </div>
 
               <div>
-                <h3 className="mb-3 border-t border-gray-100 pt-4 text-sm font-bold text-gray-900">
-                  Horário de funcionamento
-                </h3>
+                <div className="mb-3 border-t border-gray-100 pt-5">
+                  <h3 className="font-display text-lg font-bold text-gray-900">Horário de funcionamento</h3>
+                  <p className="text-xs text-gray-500">Abertura, fechamento e fuso horário</p>
+                </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className={labelClass}>
                     Abertura
@@ -336,7 +337,7 @@ export function CompanySettingsPanel() {
 
             <aside className="space-y-2">
               <span className="block text-xs font-semibold text-gray-700">Logo da empresa</span>
-              <div className="flex h-32 items-center justify-center rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 text-gray-400">
+              <div className="flex h-32 items-center justify-center rounded-2xl border-2 border-dashed border-gray-300 bg-gray-50 text-gray-400">
                 <ImagePlus className="h-8 w-8" />
               </div>
               <p className="text-[11px] text-gray-500">Em breve. O envio de logo ainda não está disponível.</p>
@@ -354,7 +355,7 @@ export function CompanySettingsPanel() {
             <button
               type="submit"
               disabled={!canEdit || saving}
-              className="flex cursor-pointer items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
               Salvar alterações
@@ -368,12 +369,15 @@ export function CompanySettingsPanel() {
 
 function Header() {
   return (
-    <div className="flex items-center justify-between">
+    <div className="flex items-end justify-between gap-3">
       <div>
-        <h2 className="font-display text-lg font-bold text-gray-900">Dados da empresa</h2>
-        <p className="text-xs text-gray-500">Identificação, segmento e funcionamento</p>
+        <p className="text-xs font-medium text-gray-500">Seu negócio, do seu jeito</p>
+        <h2 className="font-display text-3xl font-bold text-gray-900">Dados da empresa</h2>
+        <p className="mt-1 text-xs text-gray-500">Identificação, segmento e funcionamento</p>
       </div>
-      <Building2 className="h-6 w-6 text-gray-400" />
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-700">
+        <Building2 className="h-5 w-5" />
+      </span>
     </div>
   );
 }
