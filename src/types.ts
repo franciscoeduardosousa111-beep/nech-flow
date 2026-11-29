@@ -768,6 +768,13 @@ export interface FinancialEntry {
   updated_at: string;
 }
 
+/** Débitos em aberto de um cliente: receitas previstas (ainda não pagas), de qualquer data. */
+export interface CustomerDebitsResult {
+  items: FinancialEntry[];
+  /** Verdadeiro quando há mais débitos do que o limite da lista (os totais ficam incompletos). */
+  truncated: boolean;
+}
+
 export interface FinancialListResult {
   items: FinancialEntry[];
   from: string;

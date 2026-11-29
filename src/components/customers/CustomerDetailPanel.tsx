@@ -3,10 +3,12 @@ import { Link } from '@tanstack/react-router';
 import { ArchiveRestore, ArchiveX, ArrowLeft, CalendarDays, Check, Loader2 } from 'lucide-react';
 import { useSession } from '../../app/SessionProvider';
 import { useVertical } from '../../hooks/useVertical';
+import { temModulo } from '../../config/verticals';
 import { textosVertical } from '../../lib/verticalText';
 import { Avatar } from '../ui/Avatar';
 import type { Customer } from '../../types';
 import { CustomerAppointmentsTab, formatAppointmentWhen, useCustomerAppointments } from './CustomerAppointments';
+import { CustomerDebitsTab } from './CustomerDebits';
 import { CustomerForm } from './CustomerForm';
 import { HealthDataNotice } from './HealthDataNotice';
 import { fetchCustomer, updateCustomerRequest, type CustomerWritePayload } from './customersApi';
@@ -26,7 +28,7 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  const [tab, setTab] = useState<'dados' | 'agendamentos'>('dados');
+  const [tab, setTab] = useState<'dados' | 'agendamentos' | 'debitos'>('dados');
   const appointments = useCustomerAppointments(customerId);
 
   useEffect(() => {
@@ -90,6 +92,19 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
   }
 
   const readOnly = !canWrite || Boolean(customer?.anonymized);
+
+  // Débitos: mesma regra do Financeiro (administrador e atendente), só em vertical que usa o módulo.
+  const canSeeDebits =
+    (currentWorkspaceRole === 'company_admin' ||
+      currentWorkspaceRole === 'company_agent' ||
+      currentWorkspaceRole === 'superadmin_nech') &&
+    vertical.abasFicha.includes('debitos') &&
+    temModulo(vertical, 'financeiro');
+  const tabs: Array<readonly ['dados' | 'agendamentos' | 'debitos', string]> = [
+    ['dados', 'Dados'],
+    ['agendamentos', vertical.rotulos.agenda],
+    ...(canSeeDebits ? [['debitos', vertical.nomesAbas.debitos] as const] : []),
+  ];
 
   return (
     <section className="space-y-5">
@@ -176,12 +191,7 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
           )}
 
           <div role="tablist" aria-label="Seções da ficha" className="flex gap-1 border-b border-gray-200">
-            {(
-              [
-                ['dados', 'Dados'],
-                ['agendamentos', vertical.rotulos.agenda],
-              ] as const
-            ).map(([key, label]) => (
+            {tabs.map(([key, label]) => (
               <button
                 key={key}
                 type="button"
@@ -222,6 +232,7 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
           {tab === 'agendamentos' && (
             <CustomerAppointmentsTab state={appointments.data} loading={appointments.loading} error={appointments.error} />
           )}
+          {tab === 'debitos' && canSeeDebits && <CustomerDebitsTab customerId={customer.id} />}
         </>
       )}
     </section>

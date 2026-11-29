@@ -1,4 +1,4 @@
-import type { FinancialEntry, FinancialKind, FinancialListResult, FinancialStatus, PaymentMethod } from '../../types';
+import type { CustomerDebitsResult, FinancialEntry, FinancialKind, FinancialListResult, FinancialStatus, PaymentMethod } from '../../types';
 
 export type FinancialWritePayload = Partial<{
   kind: FinancialKind;
@@ -39,6 +39,15 @@ export function fetchFinancialEntries(
 ): Promise<FinancialListResult> {
   const qs = new URLSearchParams({ from: params.from, to: params.to });
   return request<FinancialListResult>('GET', `${base(companyId)}?${qs.toString()}`, token);
+}
+
+/** Receitas em aberto de um cliente, de qualquer data. Só leitura. */
+export function fetchCustomerDebits(token: string, companyId: string, customerId: string): Promise<CustomerDebitsResult> {
+  return request<CustomerDebitsResult>(
+    'GET',
+    `/api/companies/${encodeURIComponent(companyId)}/customers/${encodeURIComponent(customerId)}/debits`,
+    token
+  );
 }
 
 export function createFinancialEntryRequest(

@@ -9,6 +9,7 @@ import {
   CashRegisterListResult,
   CashRegisterSummary,
   FinancialEntry,
+  CustomerDebitsResult,
   FinancialListResult,
   AppointmentCustomer,
   AppointmentListResult,
@@ -3831,6 +3832,38 @@ export async function listFinancialEntries(
     truncated,
     closed_register_ids: closedRegisterIds,
   };
+}
+
+/**
+ * Débitos em aberto de UM cliente: receitas ainda previstas (status planned), de qualquer data.
+ * Mesma regra de acesso do Financeiro (administrador e atendente). Só leitura.
+ */
+export async function listCustomerDebits(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  customerId: string
+): Promise<CustomerDebitsResult> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin', 'company_agent']);
+  const validCustomerId = assertValidUuid(customerId, 'customer_id');
+  const db = getSupabaseUserClient(accessToken);
+
+  const { data, error } = await db
+    .from('financial_entries')
+    .select(FINANCIAL_COLUMNS)
+    .eq('company_id', scope.companyId)
+    .eq('contact_id', validCustomerId)
+    .eq('kind', 'income')
+    .eq('status', 'planned')
+    .order('due_date', { ascending: true })
+    .order('id', { ascending: true })
+    .limit(FINANCIAL_LIMITS.listMax + 1);
+  if (error) throw error;
+
+  const rows = data || [];
+  const truncated = rows.length > FINANCIAL_LIMITS.listMax;
+  const page = truncated ? rows.slice(0, FINANCIAL_LIMITS.listMax) : rows;
+  return { items: page.map((r: any) => toFinancialEntry(r, null)), truncated };
 }
 
 /** O caixa precisa existir nesta empresa e estar aberto para receber um lançamento. */

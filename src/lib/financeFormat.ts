@@ -113,6 +113,28 @@ export function summarizeEntries(items: readonly FinancialEntry[]): FinanceTotal
   return t;
 }
 
+export type DebitTotals = { openCents: number; overdueCents: number; openCount: number; overdueCount: number };
+
+/** Débito vencido: ainda previsto e com vencimento ANTES de hoje (datas AAAA-MM-DD). Vence hoje = não vencido. */
+export function isDebtOverdue(entry: Pick<FinancialEntry, 'status' | 'due_date'>, today: string): boolean {
+  return entry.status === 'planned' && entry.due_date < today;
+}
+
+/** Totais em centavos dos débitos em aberto. Só conta receita prevista; pago e cancelado ficam de fora. */
+export function summarizeDebits(items: readonly FinancialEntry[], today: string): DebitTotals {
+  const t: DebitTotals = { openCents: 0, overdueCents: 0, openCount: 0, overdueCount: 0 };
+  for (const e of items) {
+    if (e.kind !== 'income' || e.status !== 'planned') continue;
+    t.openCents += e.amount_cents;
+    t.openCount += 1;
+    if (isDebtOverdue(e, today)) {
+      t.overdueCents += e.amount_cents;
+      t.overdueCount += 1;
+    }
+  }
+  return t;
+}
+
 export type MethodRow = { method: PaymentMethod | null; income: number; expense: number; balance: number };
 
 /** Conferência por meio de pagamento: só lançamentos pagos. "Sem meio informado" fica por último. */

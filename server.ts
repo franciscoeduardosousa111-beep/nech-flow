@@ -75,6 +75,7 @@ import {
   getAppointment,
   createAppointment,
   createFinancialEntry,
+  listCustomerDebits,
   listFinancialEntries,
   updateFinancialEntry,
   listCashRegisters,
@@ -1827,6 +1828,20 @@ app.get('/api/companies/:companyId/customers/:customerId', sameOriginTestGuard, 
     return res.json(customer);
   } catch (err: any) {
     return handleTenantRouteError(res, err, 'Erro ao consultar cliente.');
+  }
+});
+
+app.get('/api/companies/:companyId/customers/:customerId/debits', sameOriginTestGuard, requireAuth, async (req, res) => {
+  try {
+    const result = await listCustomerDebits(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.params.customerId
+    );
+    return res.json(result);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao consultar os débitos do cliente.');
   }
 });
 
