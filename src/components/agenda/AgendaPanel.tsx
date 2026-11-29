@@ -16,6 +16,7 @@ import {
   fillConfirmationTemplate,
 } from '../../lib/appointmentFormat';
 import { formatPhone } from '../../lib/customerFormat';
+import { MONTH_GRID_DAYS, monthGridStart, monthTitle, shiftMonthFirst } from '../../lib/agendaMonth';
 import {
   DEFAULT_TIME_ZONE,
   addDays,
@@ -30,6 +31,7 @@ import {
   todayInZone,
 } from '../../lib/zonedTime';
 import type { Appointment, AppointmentRequestItem, AppointmentStatus } from '../../types';
+import { AgendaMonthGrid } from './AgendaMonthGrid';
 import { AppointmentForm, type AppointmentPrefill } from './AppointmentForm';
 import {
   createAppointmentRequest,
@@ -43,7 +45,7 @@ import {
 const inputClass =
   'rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500';
 
-type View = 'day' | 'week';
+type View = 'day' | 'week' | 'month';
 
 export function AgendaPanel() {
   const { authAccessToken, activeCompanyId, isAuthenticatedWorkspace, currentWorkspaceRole } = useSession();
@@ -102,8 +104,15 @@ export function AgendaPanel() {
     };
   }, [isAuthenticatedWorkspace, authAccessToken, activeCompanyId]);
 
-  const rangeStart = date ? (view === 'week' ? startOfWeek(date) : date) : null;
-  const rangeDays = view === 'week' ? 7 : 1;
+  // Mês: grade de 6 semanas (42 dias), que cabe numa só consulta (o servidor aceita até 62 dias).
+  const rangeStart = date
+    ? view === 'month'
+      ? monthGridStart(date)
+      : view === 'week'
+        ? startOfWeek(date)
+        : date
+    : null;
+  const rangeDays = view === 'month' ? MONTH_GRID_DAYS : view === 'week' ? 7 : 1;
 
   // 2) Agendamentos do período, buscados com a janela calculada no fuso da empresa.
   useEffect(() => {
@@ -195,6 +204,10 @@ export function AgendaPanel() {
 
   const shift = (direction: 1 | -1) => {
     if (!date) return;
+    if (view === 'month') {
+      setDate(shiftMonthFirst(date, direction));
+      return;
+    }
     setDate(addDays(date, direction * (view === 'week' ? 7 : 1)));
   };
 
@@ -215,9 +228,11 @@ export function AgendaPanel() {
   };
 
   const heading =
-    view === 'day' && date
-      ? formatDayHeading(date)
-      : rangeStart
+    view === 'month' && date
+      ? monthTitle(date)
+      : view === 'day' && date
+        ? formatDayHeading(date)
+        : rangeStart
         ? `${formatDateBr(rangeStart)} a ${formatDateBr(addDays(rangeStart, 6))}`
         : '';
 
@@ -287,6 +302,7 @@ export function AgendaPanel() {
             [
               ['day', 'Dia'],
               ['week', 'Semana'],
+              ['month', 'Mês'],
             ] as const
           ).map(([key, label]) => (
             <button
@@ -395,7 +411,7 @@ export function AgendaPanel() {
         </div>
       )}
 
-      {tz && !loading && !error && items.length === 0 && (
+      {tz && !loading && !error && items.length === 0 && view !== 'month' && (
         <div className="flex flex-col items-center gap-3 rounded-3xl border border-gray-200 bg-white px-5 py-12 text-center shadow-sm">
           <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
             <CalendarDays className="h-6 w-6" />
@@ -405,7 +421,21 @@ export function AgendaPanel() {
         </div>
       )}
 
+      {tz && date && view === 'month' && !loading && !error && (
+        <AgendaMonthGrid
+          reference={date}
+          today={todayInZone(tz)}
+          tz={tz}
+          byDay={byDay}
+          onSelectDay={(day) => {
+            setDate(day);
+            setView('day');
+          }}
+        />
+      )}
+
       {tz &&
+        view !== 'month' &&
         days.map((day) => {
           const list = byDay.get(day) || [];
           if (view === 'week' && list.length === 0) return null;

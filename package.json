@@ -23,6 +23,7 @@
     "test:stock": "tsx tests/stock.test.ts",
     "test:verticals": "tsx tests/verticals.test.ts",
     "test:debits": "tsx tests/debits.test.ts",
+    "test:agenda-mes": "tsx tests/agendaMonth.test.ts",
     "test:f8": "tsx tests/f8.test.ts",
     "test:f10": "tsx tests/f10.test.ts"
   },
