@@ -364,36 +364,36 @@ export function AgendaPanel() {
           <h3 className="mb-3 text-sm font-bold text-gray-900">{txt.novo}</h3>
           {formError && <ErrorBox message={formError} />}
           <React.Fragment key={prefill ? `pedido-${prefill.contact.id}-${prefill.service}` : 'novo'}>
-          <AppointmentForm
-            initial={null}
-            prefill={prefill}
-            timeZone={tz}
-            defaultDate={date}
-            token={authAccessToken}
-            companyId={activeCompanyId}
-            saving={saving}
-            submitLabel="Agendar"
-            onCancel={() => {
-              setCreating(false);
-              setPrefill(null);
-            }}
-            onValidationError={setFormError}
-            onSubmit={async (payload) => {
-              setSaving(true);
-              setFormError(null);
-              try {
-                const created = await createAppointmentRequest(authAccessToken, activeCompanyId, payload);
+            <AppointmentForm
+              initial={null}
+              prefill={prefill}
+              timeZone={tz}
+              defaultDate={date}
+              token={authAccessToken}
+              companyId={activeCompanyId}
+              saving={saving}
+              submitLabel="Agendar"
+              onCancel={() => {
                 setCreating(false);
                 setPrefill(null);
-                setDate(dateInZone(created.starts_at, tz));
-                setReloadKey((k) => k + 1);
-              } catch (err: any) {
-                setFormError(err?.message || 'Não foi possível agendar.');
-              } finally {
-                setSaving(false);
-              }
-            }}
-          />
+              }}
+              onValidationError={setFormError}
+              onSubmit={async (payload) => {
+                setSaving(true);
+                setFormError(null);
+                try {
+                  const created = await createAppointmentRequest(authAccessToken, activeCompanyId, payload);
+                  setCreating(false);
+                  setPrefill(null);
+                  setDate(dateInZone(created.starts_at, tz));
+                  setReloadKey((k) => k + 1);
+                } catch (err: any) {
+                  setFormError(err?.message || 'Não foi possível agendar.');
+                } finally {
+                  setSaving(false);
+                }
+              }}
+            />
           </React.Fragment>
         </div>
       )}
@@ -439,12 +439,66 @@ export function AgendaPanel() {
         days.map((day) => {
           const list = byDay.get(day) || [];
           if (view === 'week' && list.length === 0) return null;
+
+          const allDayItems = list.filter((a) => a.all_day);
+          const timedItems = list.filter((a) => !a.all_day);
+
           return (
             <div key={day} className="space-y-2">
               {view === 'week' && (
-                <h3 className="text-xs font-bold uppercase tracking-wide text-indigo-700">{formatDayHeading(day)}</h3>
+                <h3 className="text-xs font-bold uppercase tracking-wide text-indigo-700">
+                  {formatDayHeading(day)}
+                </h3>
               )}
-              {list.map((a) => (
+
+              {allDayItems.length > 0 && (
+                <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3">
+                  <div className="mb-2 text-[11px] font-bold uppercase tracking-wide text-amber-800">
+                    Dia inteiro
+                  </div>
+                  <div className="space-y-2">
+                    {allDayItems.map((a) => (
+                      <AppointmentRow
+                        key={a.id}
+                        appointment={a}
+                        timeZone={tz}
+                        canWrite={canWrite}
+                        busy={busyId === a.id}
+                        editing={editingId === a.id}
+                        onEdit={() => {
+                          setEditingId(a.id);
+                          setCreating(false);
+                          setFormError(null);
+                        }}
+                        onCancelEdit={() => setEditingId(null)}
+                        formError={editingId === a.id ? formError : null}
+                        onValidationError={setFormError}
+                        token={authAccessToken}
+                        companyId={activeCompanyId}
+                        saving={saving}
+                        onChangeStatus={(status) => void applyUpdate(a.id, { status })}
+                        onMarkConfirmationSent={() => void applyUpdate(a.id, { confirmation_sent: true })}
+                        onSaveEdit={async (payload) => {
+                          setSaving(true);
+                          setFormError(null);
+                          try {
+                            if (!authAccessToken || !activeCompanyId) return;
+                            await updateAppointmentRequest(authAccessToken, activeCompanyId, a.id, payload);
+                            setEditingId(null);
+                            setReloadKey((k) => k + 1);
+                          } catch (err: any) {
+                            setFormError(err?.message || 'Não foi possível salvar.');
+                          } finally {
+                            setSaving(false);
+                          }
+                        }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {timedItems.map((a) => (
                 <AppointmentRow
                   key={a.id}
                   appointment={a}
@@ -537,37 +591,54 @@ function AppointmentRow(props: RowProps) {
   }
 
   return (
-    <div className={`rounded-2xl border border-l-4 border-gray-200 bg-white p-5 shadow-sm hover:border-indigo-200 ${meta.bar}`}>
+    <div
+      className={`rounded-2xl border border-l-4 border-gray-200 bg-white p-5 shadow-sm hover:border-indigo-200 ${meta.bar}`}
+    >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex gap-3">
           <Avatar name={a.customer && !a.customer.anonymized ? a.customer.name : null} />
           <div className="space-y-1">
-          <p className="text-sm font-bold text-gray-900">
-            {timeInZone(a.starts_at, timeZone)}–{timeInZone(a.ends_at, timeZone)}
-            <span className={`ml-2 rounded-full px-2 py-0.5 text-[10px] font-semibold ${meta.badge}`}>{meta.label}</span>
-          </p>
-          <p className="text-sm text-gray-900">
-            {a.customer && !a.customer.anonymized ? (
-              <Link to={`/clientes/${a.contact_id}` as never} className="font-medium hover:text-indigo-600 hover:underline">
-                {a.customer.name}
-              </Link>
-            ) : (
-              <span className="font-medium text-gray-500">Cadastro anonimizado ou indisponível</span>
-            )}
-            {a.customer?.phone && !a.customer.anonymized && (
-              <span className="ml-2 text-xs text-gray-500">{formatPhone(a.customer.phone)}</span>
-            )}
-          </p>
-          <p className="text-xs text-gray-600">
-            {[a.service, a.professional_name ? `com ${a.professional_name}` : null].filter(Boolean).join(' · ') || '—'}
-          </p>
-          {a.notes && <p className="whitespace-pre-line text-xs text-gray-500">{a.notes}</p>}
-          {a.confirmation_sent_at && (
-            <p className="text-[11px] text-gray-500">
-              Confirmação aberta no WhatsApp em {formatDateBr(dateInZone(a.confirmation_sent_at, timeZone))} às{' '}
-              {timeInZone(a.confirmation_sent_at, timeZone)}
+            <p className="text-sm font-bold text-gray-900">
+              {a.all_day ? (
+                <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                  Dia inteiro
+                </span>
+              ) : (
+                <>
+                  {timeInZone(a.starts_at, timeZone)}–{timeInZone(a.ends_at, timeZone)}
+                </>
+              )}
+              <span className={`ml-2 rounded-full px-2 py-0.5 text-[10px] font-semibold ${meta.badge}`}>
+                {meta.label}
+              </span>
             </p>
-          )}
+            <p className="text-sm text-gray-900">
+              {a.customer && !a.customer.anonymized ? (
+                <Link
+                  to={`/clientes/${a.contact_id}` as never}
+                  className="font-medium hover:text-indigo-600 hover:underline"
+                >
+                  {a.customer.name}
+                </Link>
+              ) : (
+                <span className="font-medium text-gray-500">Cadastro anonimizado ou indisponível</span>
+              )}
+              {a.customer?.phone && !a.customer.anonymized && (
+                <span className="ml-2 text-xs text-gray-500">{formatPhone(a.customer.phone)}</span>
+              )}
+            </p>
+            <p className="text-xs text-gray-600">
+              {[a.service, a.professional_name ? `com ${a.professional_name}` : null]
+                .filter(Boolean)
+                .join(' · ') || '—'}
+            </p>
+            {a.notes && <p className="whitespace-pre-line text-xs text-gray-500">{a.notes}</p>}
+            {a.confirmation_sent_at && (
+              <p className="text-[11px] text-gray-500">
+                Confirmação aberta no WhatsApp em {formatDateBr(dateInZone(a.confirmation_sent_at, timeZone))} às{' '}
+                {timeInZone(a.confirmation_sent_at, timeZone)}
+              </p>
+            )}
           </div>
         </div>
 
@@ -633,7 +704,7 @@ function ConfirmationBox({
   const { data: vertical } = useVertical();
   const txt = textosVertical(vertical);
   const [message, setMessage] = useState(() =>
-    fillConfirmationTemplate(DEFAULT_CONFIRMATION_TEMPLATE, confirmationVarsFor(appointment, timeZone))
+    fillConfirmationTemplate(DEFAULT_CONFIRMATION_TEMPLATE, confirmationVarsFor(appointment, timeZone)),
   );
   const link = buildWhatsAppLink(appointment.customer?.phone, message);
 
@@ -664,7 +735,8 @@ function ConfirmationBox({
         <p className="text-xs font-medium text-red-700">O telefone deste cadastro não é válido para o WhatsApp.</p>
       )}
       <p className="text-[11px] text-gray-500">
-        Quando o {txt.clienteMin} responder, altere a situação {txt.deArtigo} {txt.singular} para Confirmado ou Cancelado.
+        Quando o {txt.clienteMin} responder, altere a situação {txt.deArtigo} {txt.singular} para Confirmado ou
+        Cancelado.
       </p>
     </div>
   );
@@ -672,7 +744,10 @@ function ConfirmationBox({
 
 function ErrorBox({ message }: { message: string }) {
   return (
-    <div role="alert" className="mb-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+    <div
+      role="alert"
+      className="mb-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700"
+    >
       {message}
     </div>
   );

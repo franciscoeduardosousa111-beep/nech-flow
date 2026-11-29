@@ -106,6 +106,7 @@ function sampleAppointment(over: Partial<Appointment> = {}): Appointment {
     status: 'scheduled',
     notes: null,
     confirmation_sent_at: null,
+    all_day: false,
     created_at: '2026-11-28T00:00:00.000Z',
     updated_at: '2026-11-28T00:00:00.000Z',
     ...over,
@@ -206,7 +207,7 @@ async function main() {
     const both = validateAppointmentPatch({ starts_at: '2026-12-02T10:00:00Z', ends_at: '2026-12-02T09:00:00Z' });
     assert.equal(both.ok === false && both.code, 'INVALID_TIME_RANGE');
     for (const s of APPOINTMENT_STATUSES) assert.ok(validateAppointmentPatch({ status: s }).ok, s);
-    return 'status em cinco direções; início e fim juntos conferidos';
+    return 'status em todas as direções; início e fim juntos conferidos';
   });
 
   await runTest('6. Listagem: janela obrigatória, máximo 62 dias, filtros validados', () => {
@@ -346,7 +347,7 @@ async function main() {
     }
     const colors = new Set(APPOINTMENT_STATUSES.map((s) => APPOINTMENT_STATUS_META[s].bar));
     assert.equal(colors.size, APPOINTMENT_STATUSES.length, 'cada status com cor própria');
-    return 'cinco status, cinco cores diferentes';
+    return `${APPOINTMENT_STATUSES.length} status, ${APPOINTMENT_STATUSES.length} cores diferentes`;
   });
 
   await runTest('14. Escrita: viewer recebe 403', async () => {
@@ -453,8 +454,14 @@ async function main() {
       assert.equal(line.includes('configRateLimiter'), limited, prefix);
     }
     assert.equal(server.includes("app.delete('/api/companies/:companyId/appointments"), false);
-    assert.deepEqual([...APPOINTMENT_CREATE_FIELDS].sort(), ['contact_id', 'ends_at', 'notes', 'professional_name', 'service', 'starts_at', 'status']);
-    assert.deepEqual([...APPOINTMENT_PATCH_FIELDS].sort(), ['confirmation_sent', 'ends_at', 'notes', 'professional_name', 'service', 'starts_at', 'status']);
+    assert.deepEqual(
+      [...APPOINTMENT_CREATE_FIELDS].sort(),
+      ['all_day', 'contact_id', 'ends_at', 'notes', 'professional_name', 'service', 'starts_at', 'status'],
+    );
+    assert.deepEqual(
+      [...APPOINTMENT_PATCH_FIELDS].sort(),
+      ['all_day', 'confirmation_sent', 'ends_at', 'notes', 'professional_name', 'service', 'starts_at', 'status'],
+    );
     return '4 rotas com guarda e autenticação; limitador em POST e PATCH; sem DELETE';
   });
 

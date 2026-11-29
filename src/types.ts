@@ -685,7 +685,13 @@ export interface CustomerListResult {
 // F3: agenda (consultas, sessões, agendamentos)
 // ---------------------------------------------------------------------------
 
-export type AppointmentStatus = 'scheduled' | 'confirmed' | 'cancelled' | 'no_show' | 'completed';
+export type AppointmentStatus =
+  | 'scheduled'
+  | 'confirmed'
+  | 'cancelled'
+  | 'no_show'
+  | 'completed'
+  | 'rescheduled';
 
 /** Dados do cliente que a agenda precisa para exibir e para o botão de WhatsApp. */
 export interface AppointmentCustomer {
@@ -719,6 +725,8 @@ export interface Appointment {
   status: AppointmentStatus;
   notes: string | null;
   confirmation_sent_at: string | null;
+  /** Verdadeiro quando o agendamento ocupa o dia inteiro. */
+  all_day: boolean;
   created_at: string;
   updated_at: string;
 }

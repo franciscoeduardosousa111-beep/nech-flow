@@ -2,7 +2,15 @@
 // Sem acesso a banco e sem imports do servidor: pode ser testada sem rede.
 // Nunca registre nome, telefone ou observações em logs.
 
-export const APPOINTMENT_STATUSES = ['scheduled', 'confirmed', 'cancelled', 'no_show', 'completed'] as const;
+export const APPOINTMENT_STATUSES = [
+  'scheduled',
+  'confirmed',
+  'cancelled',
+  'no_show',
+  'completed',
+  'rescheduled',
+] as const;
+
 export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number];
 
 export const APPOINTMENT_CREATE_FIELDS = [
@@ -13,10 +21,9 @@ export const APPOINTMENT_CREATE_FIELDS = [
   'service',
   'status',
   'notes',
+  'all_day',
 ] as const;
 
-// No PATCH o cliente não muda (para trocar de cliente, cancele e crie outro),
-// e confirmation_sent marca ou desmarca o envio manual da confirmação.
 export const APPOINTMENT_PATCH_FIELDS = [
   'starts_at',
   'ends_at',
@@ -25,6 +32,7 @@ export const APPOINTMENT_PATCH_FIELDS = [
   'status',
   'notes',
   'confirmation_sent',
+  'all_day',
 ] as const;
 
 export const APPOINTMENT_LIMITS = {
@@ -48,6 +56,7 @@ export type AppointmentWrite = Partial<{
   status: AppointmentStatus;
   notes: string | null;
   confirmation_sent: boolean;
+  all_day: boolean;
 }>;
 
 export type AppointmentValidation =
@@ -60,7 +69,7 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-
 const HTML_CHARS_REGEX = /[<>]/;
 const CONTROL_CHARS_REGEX = /[\u0000-\u001F\u007F]/;
 const NOTES_CONTROL_CHARS_REGEX = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
-// Instante ISO 8601 com fuso explícito (Z ou ±hh:mm). Sem fuso a data seria ambígua.
+
 const ISO_INSTANT_REGEX =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/;
 
@@ -76,7 +85,6 @@ function isEmptyValue(raw: unknown): boolean {
   return raw === null || (typeof raw === 'string' && raw.trim() === '');
 }
 
-/** Converte um instante ISO com fuso em ISO UTC. Devolve null se não for válido. */
 export function parseInstant(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
   const value = raw.trim();
@@ -101,14 +109,30 @@ function cleanSingleLine(raw: unknown, field: string, max: number): FieldResult<
   return { ok: true, value };
 }
 
-/** Fim depois do início e duração entre 5 minutos e 12 horas. */
-export function checkTimeRange(startsAt: string, endsAt: string): { ok: true } | { ok: false; code: string; message: string } {
+/**
+ * Fim depois do início e duração entre 5 minutos e 12 horas.
+ * Quando allDay é true, só exige ends_at >= starts_at (dia inteiro).
+ */
+export function checkTimeRange(
+  startsAt: string,
+  endsAt: string,
+  allDay = false,
+): { ok: true } | { ok: false; code: string; message: string } {
   const diffMinutes = (Date.parse(endsAt) - Date.parse(startsAt)) / 60000;
+  if (allDay) {
+    if (!(diffMinutes >= 0)) {
+      return fail('INVALID_TIME_RANGE', 'O horário de término não pode ser antes do início.');
+    }
+    return { ok: true };
+  }
   if (!(diffMinutes > 0)) {
     return fail('INVALID_TIME_RANGE', 'O horário de término deve ser depois do início.');
   }
   if (diffMinutes < APPOINTMENT_LIMITS.minDurationMinutes) {
-    return fail('INVALID_TIME_RANGE', `A duração mínima é de ${APPOINTMENT_LIMITS.minDurationMinutes} minutos.`);
+    return fail(
+      'INVALID_TIME_RANGE',
+      `A duração mínima é de ${APPOINTMENT_LIMITS.minDurationMinutes} minutos.`,
+    );
   }
   if (diffMinutes > APPOINTMENT_LIMITS.maxDurationMinutes) {
     return fail('INVALID_TIME_RANGE', 'A duração máxima é de 12 horas.');
@@ -116,8 +140,16 @@ export function checkTimeRange(startsAt: string, endsAt: string): { ok: true } |
   return { ok: true };
 }
 
-function validateFields(body: Record<string, unknown>, mode: 'create' | 'patch'): AppointmentValidation {
-  const allowed = new Set<string>(mode === 'create' ? APPOINTMENT_CREATE_FIELDS : APPOINTMENT_PATCH_FIELDS);
+function validateFields(
+  body: Record<string, unknown>,
+  mode: 'create' | 'patch',
+): AppointmentValidation {
+  // ▼▼▼ CORRIGIDO: Set<string> em vez de Set<literal>
+  const allowed = new Set<string>(
+    mode === 'create' ? APPOINTMENT_CREATE_FIELDS : APPOINTMENT_PATCH_FIELDS,
+  );
+  // ▲▲▲ FIM CORREÇÃO
+
   for (const key of Object.keys(body)) {
     if (key === 'company_id' || key === 'companyId' || key === 'id') {
       return fail('UNKNOWN_FIELD', 'O identificador não pode ser enviado no corpo da requisição.');
@@ -129,6 +161,14 @@ function validateFields(body: Record<string, unknown>, mode: 'create' | 'patch')
 
   const update: AppointmentWrite = {};
 
+  // all_day primeiro: influencia a validação de tempo
+  if ('all_day' in body) {
+    if (typeof body.all_day !== 'boolean') {
+      return fail('INVALID_FIELD', 'O campo all_day deve ser verdadeiro ou falso.');
+    }
+    update.all_day = body.all_day;
+  }
+
   if (mode === 'create') {
     if (typeof body.contact_id !== 'string' || !UUID_REGEX.test(body.contact_id.trim())) {
       return fail('INVALID_FIELD', 'Escolha o cliente do agendamento.');
@@ -139,23 +179,29 @@ function validateFields(body: Record<string, unknown>, mode: 'create' | 'patch')
   if ('starts_at' in body || mode === 'create') {
     const starts = parseInstant(body.starts_at);
     if (!starts) {
-      return fail('INVALID_TIME', 'Horário de início inválido. Use data e hora com fuso, por exemplo 2026-12-01T14:00:00-03:00.');
+      return fail(
+        'INVALID_TIME',
+        'Horário de início inválido. Use data e hora com fuso, por exemplo 2026-12-01T14:00:00-03:00.',
+      );
     }
     update.starts_at = starts;
   }
-
   if ('ends_at' in body || mode === 'create') {
     const ends = parseInstant(body.ends_at);
     if (!ends) {
-      return fail('INVALID_TIME', 'Horário de término inválido. Use data e hora com fuso, por exemplo 2026-12-01T14:30:00-03:00.');
+      return fail(
+        'INVALID_TIME',
+        'Horário de término inválido. Use data e hora com fuso, por exemplo 2026-12-01T14:30:00-03:00.',
+      );
     }
     update.ends_at = ends;
   }
 
-  // Início e fim enviados juntos são conferidos aqui. Se só um vier no PATCH,
-  // o repositório confere contra o valor que já está gravado.
+  // all_day pode vir como true no create; no patch, pode vir só o all_day
+  const effectiveAllDay = update.all_day === true;
+
   if (update.starts_at && update.ends_at) {
-    const range = checkTimeRange(update.starts_at, update.ends_at);
+    const range = checkTimeRange(update.starts_at, update.ends_at, effectiveAllDay);
     if (range.ok === false) return fail(range.code, range.message);
   }
 
@@ -168,7 +214,6 @@ function validateFields(body: Record<string, unknown>, mode: 'create' | 'patch')
       update.professional_name = r.value;
     }
   }
-
   if ('service' in body) {
     if (isEmptyValue(body.service)) {
       update.service = null;
@@ -178,14 +223,12 @@ function validateFields(body: Record<string, unknown>, mode: 'create' | 'patch')
       update.service = r.value;
     }
   }
-
   if ('status' in body) {
     if (typeof body.status !== 'string' || !(APPOINTMENT_STATUSES as readonly string[]).includes(body.status)) {
       return fail('INVALID_STATUS', `Status inválido. Use: ${APPOINTMENT_STATUSES.join(', ')}.`);
     }
     update.status = body.status as AppointmentStatus;
   }
-
   if ('notes' in body) {
     if (isEmptyValue(body.notes)) {
       update.notes = null;
@@ -202,7 +245,6 @@ function validateFields(body: Record<string, unknown>, mode: 'create' | 'patch')
       update.notes = notes;
     }
   }
-
   if ('confirmation_sent' in body) {
     if (typeof body.confirmation_sent !== 'boolean') {
       return fail('INVALID_FIELD', 'O campo confirmation_sent deve ser verdadeiro ou falso.');
@@ -213,16 +255,20 @@ function validateFields(body: Record<string, unknown>, mode: 'create' | 'patch')
   return { ok: true, update };
 }
 
-/** Corpo do POST: cliente, início e fim são obrigatórios; status padrão é "scheduled". */
 export function validateAppointmentCreate(body: unknown): AppointmentValidation {
-  if (!isPlainObject(body)) return fail('INVALID_BODY', 'Envie um objeto JSON com os dados do agendamento.');
+  if (!isPlainObject(body)) {
+    return fail('INVALID_BODY', 'Envie um objeto JSON com os dados do agendamento.');
+  }
   return validateFields(body, 'create');
 }
 
-/** Corpo do PATCH: ao menos um campo, todos opcionais. */
 export function validateAppointmentPatch(body: unknown): AppointmentValidation {
-  if (!isPlainObject(body)) return fail('INVALID_BODY', 'Envie um objeto JSON com os campos a alterar.');
-  if (Object.keys(body).length === 0) return fail('EMPTY_PATCH', 'Nenhum campo para alterar foi enviado.');
+  if (!isPlainObject(body)) {
+    return fail('INVALID_BODY', 'Envie um objeto JSON com os campos a alterar.');
+  }
+  if (Object.keys(body).length === 0) {
+    return fail('EMPTY_PATCH', 'Nenhum campo para alterar foi enviado.');
+  }
   return validateFields(body, 'patch');
 }
 
@@ -237,11 +283,6 @@ export type AppointmentListQueryResult =
   | { ok: true; query: AppointmentListQuery }
   | { ok: false; code: string; message: string };
 
-/**
- * Parâmetros da listagem: janela de tempo obrigatória (from inclusivo, to exclusivo),
- * de no máximo 62 dias, mais filtros opcionais de status e cliente.
- * O aplicativo calcula a janela no fuso da empresa e envia instantes ISO.
- */
 export function parseAppointmentListQuery(raw: Record<string, unknown> | undefined): AppointmentListQueryResult {
   const input = raw || {};
   const first = (v: unknown) => (Array.isArray(v) ? v[0] : v);

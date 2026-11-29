@@ -3431,6 +3431,7 @@ function toAppointment(row: any, customer: AppointmentCustomer | null): Appointm
     status: row.status,
     notes: row.notes ?? null,
     confirmation_sent_at: row.confirmation_sent_at ?? null,
+    all_day: row.all_day === true,
     created_at: row.created_at,
     updated_at: row.updated_at,
   };

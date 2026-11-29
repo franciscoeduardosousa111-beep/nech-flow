@@ -11,15 +11,20 @@ export const APPOINTMENT_STATUS_ORDER: AppointmentStatus[] = [
   'completed',
   'no_show',
   'cancelled',
+  'rescheduled',
 ];
 
 // Classes escritas por extenso para o Tailwind encontrá-las no código.
-export const APPOINTMENT_STATUS_META: Record<AppointmentStatus, { label: string; badge: string; bar: string }> = {
+export const APPOINTMENT_STATUS_META: Record<
+  AppointmentStatus,
+  { label: string; badge: string; bar: string }
+> = {
   scheduled: { label: 'Agendado', badge: 'bg-blue-100 text-blue-800', bar: 'border-l-blue-500' },
   confirmed: { label: 'Confirmado', badge: 'bg-green-100 text-green-800', bar: 'border-l-green-500' },
   completed: { label: 'Concluído', badge: 'bg-gray-200 text-gray-700', bar: 'border-l-gray-400' },
   no_show: { label: 'Faltou', badge: 'bg-orange-100 text-orange-800', bar: 'border-l-orange-500' },
   cancelled: { label: 'Cancelado', badge: 'bg-red-100 text-red-800', bar: 'border-l-red-500' },
+  rescheduled: { label: 'Reagendado', badge: 'bg-amber-100 text-amber-800', bar: 'border-l-amber-500' },
 };
 
 export const DEFAULT_CONFIRMATION_TEMPLATE =
@@ -34,7 +39,12 @@ export function firstName(name: string | null | undefined): string {
   return name.trim().split(/\s+/)[0] || '';
 }
 
-export type ConfirmationVars = { nome: string; profissional: string; data: string; hora: string };
+export type ConfirmationVars = {
+  nome: string;
+  profissional: string;
+  data: string;
+  hora: string;
+};
 
 /** Troca {nome}, {profissional}, {data} e {hora} no modelo. Texto livre do usuário passa como está. */
 export function fillConfirmationTemplate(template: string, vars: ConfirmationVars): string {
@@ -63,10 +73,10 @@ export function buildWhatsAppLink(phone: string | null | undefined, message: str
   return `https://wa.me/${digits}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
 }
 
-/** A confirmação só faz sentido para agendamentos abertos, com telefone e cadastro não anonimizado. */
+/** Só pode enviar confirmação se o cliente tem telefone, o agendamento não foi cancelado e ainda não foi confirmado. */
 export function canSendConfirmation(appointment: Appointment): boolean {
-  if (appointment.status !== 'scheduled' && appointment.status !== 'confirmed') return false;
-  const customer = appointment.customer;
-  if (!customer || customer.anonymized || !customer.phone) return false;
-  return true;
+  if (appointment.status === 'cancelled') return false;
+  if (appointment.status === 'confirmed') return false;
+  if (appointment.confirmation_sent_at) return false;
+  return Boolean(appointment.customer?.phone);
 }

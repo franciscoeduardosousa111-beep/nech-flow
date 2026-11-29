@@ -16,6 +16,7 @@ type FormState = {
   service: string;
   status: AppointmentStatus;
   notes: string;
+  allDay: boolean;
 };
 
 const inputClass =
@@ -40,6 +41,7 @@ function toForm(a: Appointment | null, timeZone: string, defaultDate: string): F
       service: '',
       status: 'scheduled',
       notes: '',
+      allDay: false,
     };
   }
   return {
@@ -50,10 +52,10 @@ function toForm(a: Appointment | null, timeZone: string, defaultDate: string): F
     service: a.service ?? '',
     status: a.status,
     notes: a.notes ?? '',
+    allDay: a.all_day,
   };
 }
 
-/** Dados vindos de um pedido de horário do robô. A equipe revisa antes de salvar. */
 export type AppointmentPrefill = {
   contact: { id: string; name: string };
   service: string;
@@ -94,7 +96,7 @@ export function AppointmentForm({
     return !initial && prefill ? { ...base, service: prefill.service, notes: prefill.notes } : base;
   });
   const [picked, setPicked] = useState<{ id: string; name: string } | null>(() =>
-    !initial && prefill ? prefill.contact : null
+    !initial && prefill ? prefill.contact : null,
   );
 
   const change = <K extends keyof FormState>(key: K, value: FormState[K]) =>
@@ -109,18 +111,23 @@ export function AppointmentForm({
       onValidationError(`Escolha o ${txt.clienteMin} ${txt.deArtigo} ${txt.singular}.`);
       return;
     }
-    if (form.start === form.end) {
+
+    if (!form.allDay && form.start === form.end) {
       onValidationError('O horário de término deve ser diferente do início.');
       return;
     }
-    // Término antes do início no relógio = vira a meia-noite (a duração máxima de 12 h é conferida no servidor).
+
     const endDate = form.end > form.start ? form.date : addDays(form.date, 1);
     const starts = zonedToUtc(form.date, form.start, timeZone);
-    const ends = zonedToUtc(endDate, form.end, timeZone);
+    const ends = form.allDay
+      ? starts
+      : zonedToUtc(endDate, form.end, timeZone);
+
     if (!starts || !ends) {
       onValidationError('Data ou horário inválido.');
       return;
     }
+
     const payload: AppointmentWritePayload = {
       starts_at: starts.toISOString(),
       ends_at: ends.toISOString(),
@@ -128,6 +135,7 @@ export function AppointmentForm({
       service: form.service.trim() || null,
       notes: form.notes.trim() || null,
       status: form.status,
+      all_day: form.allDay,
     };
     if (!initial && picked) payload.contact_id = picked.id;
     void onSubmit(payload);
@@ -136,22 +144,20 @@ export function AppointmentForm({
   return (
     <form onSubmit={submit} className="space-y-4">
       {initial ? (
-        <p className="text-sm text-gray-700">
-          {txt.cliente}: <span className="font-semibold text-gray-900">{initial.customer?.name || 'Cadastro indisponível'}</span>
-        </p>
+        <div className="text-sm text-gray-700">
+          {txt.cliente}: {initial.customer?.name || 'Cadastro indisponível'}
+        </div>
       ) : (
         <CustomerPicker token={token} companyId={companyId} picked={picked} onPick={setPicked} disabled={saving} />
       )}
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 md:grid-cols-2">
         <label className={labelClass}>
           Data
           <input
             type="date"
             className={inputClass}
             value={form.date}
-            required
-            disabled={saving}
             onChange={(e) => change('date', e.target.value)}
           />
         </label>
@@ -161,9 +167,7 @@ export function AppointmentForm({
             type="time"
             className={inputClass}
             value={form.start}
-            required
-            step={300}
-            disabled={saving}
+            disabled={form.allDay}
             onChange={(e) => changeStart(e.target.value)}
           />
         </label>
@@ -173,23 +177,26 @@ export function AppointmentForm({
             type="time"
             className={inputClass}
             value={form.end}
-            required
-            step={300}
-            disabled={saving}
+            disabled={form.allDay}
             onChange={(e) => change('end', e.target.value)}
+          />
+        </label>
+        <label className={labelClass}>
+          Dia inteiro
+          <input
+            type="checkbox"
+            checked={form.allDay}
+            onChange={(e) => change('allDay', e.target.checked)}
           />
         </label>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 md:grid-cols-2">
         <label className={labelClass}>
           {txt.profissional}
           <input
             className={inputClass}
             value={form.professional}
-            maxLength={80}
-            placeholder="Nome de quem vai atender"
-            disabled={saving}
             onChange={(e) => change('professional', e.target.value)}
           />
         </label>
@@ -198,9 +205,6 @@ export function AppointmentForm({
           <input
             className={inputClass}
             value={form.service}
-            maxLength={120}
-            placeholder="Ex.: avaliação, retorno, limpeza"
-            disabled={saving}
             onChange={(e) => change('service', e.target.value)}
           />
         </label>
@@ -212,7 +216,6 @@ export function AppointmentForm({
           <select
             className={inputClass}
             value={form.status}
-            disabled={saving}
             onChange={(e) => change('status', e.target.value as AppointmentStatus)}
           >
             {APPOINTMENT_STATUS_ORDER.map((s) => (
@@ -229,14 +232,12 @@ export function AppointmentForm({
         <textarea
           className={inputClass}
           rows={3}
-          maxLength={1000}
           value={form.notes}
-          disabled={saving}
           onChange={(e) => change('notes', e.target.value)}
         />
       </label>
 
-      <div className="flex gap-2">
+      <div className="flex items-center gap-2">
         <button
           type="submit"
           disabled={saving}
@@ -248,8 +249,7 @@ export function AppointmentForm({
         <button
           type="button"
           onClick={onCancel}
-          disabled={saving}
-          className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+          className="rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-semibold"
         >
           Cancelar
         </button>
@@ -306,17 +306,10 @@ export function CustomerPicker({
 
   if (picked) {
     return (
-      <div className="flex items-center justify-between rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2.5 text-sm">
-        <span>
-          {txt.cliente}: <span className="font-semibold text-gray-900">{picked.name}</span>
-        </span>
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={() => onPick(null)}
-          className="text-xs font-semibold text-indigo-700 hover:underline"
-        >
-          Trocar
+      <div className="flex items-center gap-2 text-sm">
+        <span className="font-medium">{picked.name}</span>
+        <button type="button" className="text-xs text-indigo-600" onClick={() => onPick(null)}>
+          trocar
         </button>
       </div>
     );
@@ -327,31 +320,26 @@ export function CustomerPicker({
       <label className={labelClass}>
         {txt.cliente}
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
           <input
             className={`${inputClass} pl-9`}
-            placeholder="Buscar por nome, telefone ou e-mail"
+            placeholder={`Buscar ${txt.clienteMin}...`}
             value={term}
-            maxLength={80}
-            disabled={disabled}
             onChange={(e) => setTerm(e.target.value)}
+            disabled={disabled}
           />
         </div>
       </label>
-      {error && <p className="text-xs text-red-700">{error}</p>}
-      {loading && <p className="text-xs text-gray-500">Buscando…</p>}
-      {!loading && !error && results.length === 0 && (
-        <p className="text-xs text-gray-500">Nenhum cadastro ativo encontrado. Cadastre o {txt.clienteMin} primeiro.</p>
-      )}
-      {results.length > 0 && (
-        <ul className="max-h-48 divide-y divide-gray-100 overflow-y-auto rounded-xl border border-gray-200 bg-white">
+      {loading && <div className="text-xs text-gray-500">Carregando…</div>}
+      {error && <div className="text-xs text-red-600">{error}</div>}
+      {!loading && !error && results.length > 0 && (
+        <ul className="max-h-48 overflow-auto rounded-xl border border-gray-200">
           {results.map((c) => (
             <li key={c.id}>
               <button
                 type="button"
-                disabled={disabled}
-                onClick={() => onPick({ id: c.id, name: c.name })}
                 className="w-full px-3 py-2 text-left text-sm hover:bg-gray-50"
+                onClick={() => onPick({ id: c.id, name: c.name })}
               >
                 {c.name}
               </button>

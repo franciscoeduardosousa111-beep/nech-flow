@@ -9,6 +9,7 @@ export type AppointmentWritePayload = Partial<{
   status: AppointmentStatus;
   notes: string | null;
   confirmation_sent: boolean;
+  all_day: boolean;
 }>;
 
 async function request<T>(method: string, url: string, token: string, body?: unknown): Promise<T> {
