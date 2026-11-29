@@ -1175,16 +1175,22 @@ export function InboxPanel({
         {/* CENTER COLUMN: Chronological Conversation & AI/Human Control */}
         <div className="lg:col-span-6 bg-white border border-gray-200 rounded-3xl shadow-sm flex flex-col overflow-hidden">
           {!selectedDetail ? (
-            <div className="flex-1 flex items-center justify-center p-8 text-center text-xs text-gray-400">
-              Selecione uma conversa à esquerda para visualizar o histórico completo.
+            <div className="flex-1 flex flex-col items-center justify-center gap-2 p-8 text-center">
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
+                <MessageSquare className="w-6 h-6" />
+              </span>
+              <p className="text-sm font-semibold text-gray-800">Nenhuma conversa aberta</p>
+              <p className="text-xs text-gray-500">Selecione uma conversa à esquerda para visualizar o histórico completo.</p>
             </div>
           ) : (
             <>
               {/* Conversation Header with Clear AI / Human Identity */}
               <div className="px-5 py-4 border-b border-gray-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-semibold text-gray-900">
+                <div className="flex items-center gap-3">
+                  <Avatar name={selectedDetail.conversation.contactName} />
+                  <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="font-display text-base font-bold text-gray-900">
                       {selectedDetail.conversation.contactName}
                     </h3>
                     <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
@@ -1211,6 +1217,7 @@ export function InboxPanel({
                   <p className="text-xs text-gray-500 mt-0.5">
                     {selectedDetail.contact.phone || 'Contato Web'} · Canal: {selectedDetail.conversation.channel_type}
                   </p>
+                  </div>
                 </div>
 
                 {!isReadOnlyRole ? (
@@ -1280,22 +1287,20 @@ export function InboxPanel({
                       >
                         <div className="flex items-center gap-1.5 text-[11px] text-gray-500 mb-1 px-1">
                           {isContact ? (
-                            <>
+                            <span className="inline-flex items-center gap-1 rounded-full bg-gray-200 px-2 py-0.5 font-semibold text-gray-700">
                               <User className="w-3 h-3" />
                               <span>{selectedDetail.contact.name}</span>
-                            </>
+                            </span>
                           ) : isHumanAgent ? (
-                            <>
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-800">
                               <UserCheck className="w-3 h-3 text-amber-600" />
-                              <span className="font-medium text-amber-800">Atendente Humano</span>
-                            </>
+                              <span>Atendente Humano</span>
+                            </span>
                           ) : (
-                            <>
+                            <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-2 py-0.5 font-semibold text-indigo-700">
                               <Bot className="w-3 h-3 text-indigo-600" />
-                              <span className="font-medium text-indigo-700">
-                                Atendente IA {msg.used_fallback ? '(Contingência)' : ''}
-                              </span>
-                            </>
+                              <span>Atendente IA {msg.used_fallback ? '(Contingência)' : ''}</span>
+                            </span>
                           )}
                           <span>·</span>
                           <span className="tabular-nums">
@@ -1308,7 +1313,7 @@ export function InboxPanel({
                           </span>
                         </div>
                         <div
-                          className={`max-w-[82%] px-3.5 py-2.5 rounded-2xl text-xs leading-relaxed whitespace-pre-wrap border ${
+                          className={`max-w-[82%] px-4 py-3 rounded-2xl ${isContact ? 'rounded-tl-md' : 'rounded-tr-md'} text-xs leading-relaxed whitespace-pre-wrap border ${
                             isContact
                               ? 'bg-white border-gray-200 text-gray-900'
                               : isHumanAgent
@@ -1328,11 +1333,11 @@ export function InboxPanel({
               <form onSubmit={handleSendMessage} className="p-4 border-t border-gray-200 bg-white space-y-2.5">
                 {!isReadOnlyRole && (
                   <div className="flex items-center justify-between gap-2 text-xs">
-                    <div className="flex items-center gap-1 p-1 bg-gray-100 rounded-lg">
+                    <div className="flex items-center gap-1 p-1 bg-gray-100 rounded-xl">
                       <button
                         type="button"
                         onClick={() => setComposerMode('human_agent')}
-                        className={`px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer ${
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
                           composerMode === 'human_agent'
                             ? 'bg-white text-gray-900 shadow-sm'
                             : 'text-gray-600'
@@ -1343,7 +1348,7 @@ export function InboxPanel({
                       <button
                         type="button"
                         onClick={() => setComposerMode('contact')}
-                        className={`px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer ${
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
                           composerMode === 'contact'
                             ? 'bg-white text-gray-900 shadow-sm'
                             : 'text-gray-600'
@@ -1375,7 +1380,7 @@ export function InboxPanel({
                         ? 'Escreva a resposta do atendente humano...'
                         : 'Digite uma mensagem como cliente para testar resposta/pausa da IA...'
                     }
-                    className="flex-1 px-3.5 py-2.5 rounded-xl border border-gray-300 text-xs focus:outline-none focus:border-indigo-500 disabled:bg-gray-100"
+                    className="flex-1 px-4 py-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-indigo-500 disabled:bg-gray-100"
                   />
                   <button
                     type="submit"
@@ -1420,7 +1425,10 @@ export function InboxPanel({
                     </button>
                   )}
                 </div>
-                <p className="text-sm font-semibold text-gray-900">{selectedDetail.contact.name}</p>
+                <div className="flex items-center gap-3 py-1">
+                  <Avatar name={selectedDetail.contact.name} size="lg" />
+                  <p className="font-display text-lg font-bold text-gray-900">{selectedDetail.contact.name}</p>
+                </div>
                 <div className="space-y-1 text-xs text-gray-600">
                   <p className="flex items-center gap-1.5">
                     <Phone className="w-3.5 h-3.5 text-gray-400" />
@@ -1475,12 +1483,12 @@ export function InboxPanel({
                     value={noteInput}
                     onChange={(e) => setNoteInput(e.target.value)}
                     placeholder="Anote detalhes comerciais ou combinados com o cliente..."
-                    className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-indigo-500"
                   />
                   <button
                     type="submit"
                     disabled={!noteInput.trim()}
-                    className="w-full py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:bg-gray-300 text-white text-xs font-semibold cursor-pointer"
+                    className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-gray-300 text-white text-xs font-semibold cursor-pointer"
                   >
                     Salvar Observação
                   </button>
@@ -1498,7 +1506,7 @@ export function InboxPanel({
                 ) : (
                   <div className="space-y-2">
                     {selectedDetail.crmNotes.map((note) => (
-                      <div key={note.id} className="p-2.5 rounded-xl border border-gray-100 bg-gray-50 text-xs space-y-1">
+                      <div key={note.id} className="p-3 rounded-2xl border border-gray-100 bg-gray-50 text-xs space-y-1">
                         <div className="flex items-center justify-between text-[11px] text-gray-400">
                           <span>
                             {note.metadata?.kind === 'appointment_request'
