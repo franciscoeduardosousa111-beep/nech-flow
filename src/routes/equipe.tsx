@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { SettingsShell } from '../components/settings/SettingsShell';
 import { TeamPanel } from '../components/team/TeamPanel';
 
 export const Route = createFileRoute('/equipe')({
@@ -6,5 +7,9 @@ export const Route = createFileRoute('/equipe')({
 });
 
 function Page() {
-  return <TeamPanel />;
+  return (
+    <SettingsShell>
+      <TeamPanel />
+    </SettingsShell>
+  );
 }

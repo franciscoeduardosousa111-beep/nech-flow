@@ -193,13 +193,15 @@ async function main() {
     assert.ok(read('src/app/tabRoutes.ts').includes("equipe: '/equipe'"));
     assert.ok(read('src/app/SessionProvider.tsx').includes("'equipe'"));
     const layout = read('src/app/AppLayout.tsx');
-    assert.ok(layout.includes("to: '/equipe'"));
-    assert.ok(/company_admin'[^\n]*superadmin_nech[^\n]*\n[^\n]*to: '\/equipe'/.test(layout), 'item só para administrador');
+    assert.ok(/to: '\/ajustes',\s*\n\s*match: \['\/equipe'\]/.test(layout), 'menu único Ajustes cobre /equipe');
+    const shell = read('src/components/settings/SettingsShell.tsx');
+    assert.ok(/company_admin'[^\n]*superadmin_nech/.test(shell), 'aba só para administrador');
+    assert.ok(/canSeeTeam \? \[\{ label: 'Equipe', to: '\/equipe' \}\]/.test(shell), 'aba Equipe condicionada');
     assert.ok(fs.existsSync(path.join(process.cwd(), 'src/routes/equipe.tsx')));
     assert.ok(read('src/routeTree.gen.ts').includes('/equipe'));
     assert.ok(read('tests/phase10.test.ts').includes("'014_f8_lgpd_conversations.sql'"));
     assert.ok(read('package.json').includes('"test:f10"'));
-    return 'aba, rota /equipe, item de menu só para admin, phase10 com a 014 e script';
+    return 'aba, rota /equipe, aba Equipe só para admin em Ajustes, phase10 com a 014 e script';
   });
 
   if (failures > 0) {

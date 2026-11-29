@@ -369,13 +369,12 @@ export function CompanySettingsPanel() {
 
 function Header() {
   return (
-    <div className="flex items-end justify-between gap-3">
+    <div className="flex items-center justify-between gap-3">
       <div>
-        <p className="text-xs font-medium text-gray-500">Seu negócio, do seu jeito</p>
-        <h2 className="font-display text-3xl font-bold text-gray-900">Dados da empresa</h2>
-        <p className="mt-1 text-xs text-gray-500">Identificação, segmento e funcionamento</p>
+        <h2 className="font-display text-lg font-bold text-gray-900">Dados da empresa</h2>
+        <p className="text-xs text-gray-500">Identificação, segmento e funcionamento</p>
       </div>
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-700">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-700">
         <Building2 className="h-5 w-5" />
       </span>
     </div>

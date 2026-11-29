@@ -82,16 +82,13 @@ export function TeamPanel() {
         : '';
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
-      <header className="flex items-end justify-between gap-3">
+    <div className="space-y-5">
+      <header className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-medium text-gray-500">Quem pode fazer o quê na sua empresa</p>
-          <h1 className="font-display text-3xl font-bold text-gray-900">Equipe</h1>
-          <p className="mt-1 text-xs text-gray-500">
-            Defina o que cada pessoa pode fazer e quem está com acesso ativo.
-          </p>
+          <h2 className="font-display text-lg font-bold text-gray-900">Equipe</h2>
+          <p className="text-xs text-gray-500">Defina o que cada pessoa pode fazer e quem está com acesso ativo.</p>
         </div>
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-700">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-700">
           <UsersRound className="h-5 w-5" />
         </span>
       </header>
