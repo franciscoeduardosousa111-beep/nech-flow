@@ -97,6 +97,13 @@ import {
 } from './server/financialAccountsRepository';
 import { getSalesGoalProgress, setSalesGoal } from './server/salesGoalsRepository';
 import {
+  addStockMovement,
+  createStockItem,
+  listStockItems,
+  listStockMovements,
+  updateStockItem,
+} from './server/stockRepository';
+import {
   normalizeAllowedOrigins,
   sanitizeWidgetText,
   signWidgetVisitorToken,
@@ -2090,6 +2097,76 @@ app.put('/api/companies/:companyId/sales-goal', sameOriginTestGuard, configRateL
     return res.json(result);
   } catch (err: any) {
     return handleTenantRouteError(res, err, 'Erro ao salvar a meta de vendas.');
+  }
+});
+
+app.get('/api/companies/:companyId/stock-items', sameOriginTestGuard, requireAuth, async (req, res) => {
+  try {
+    const result = await listStockItems(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId
+    );
+    return res.json(result);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao listar o estoque.');
+  }
+});
+
+app.post('/api/companies/:companyId/stock-items', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  try {
+    const result = await createStockItem(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.body
+    );
+    return res.status(201).json(result);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao cadastrar o produto.');
+  }
+});
+
+app.patch('/api/companies/:companyId/stock-items/:itemId', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  try {
+    const result = await updateStockItem(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.params.itemId,
+      req.body
+    );
+    return res.json(result);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao atualizar o produto.');
+  }
+});
+
+app.get('/api/companies/:companyId/stock-movements', sameOriginTestGuard, requireAuth, async (req, res) => {
+  try {
+    const result = await listStockMovements(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.query as Record<string, unknown>
+    );
+    return res.json(result);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao listar os movimentos de estoque.');
+  }
+});
+
+app.post('/api/companies/:companyId/stock-movements', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  try {
+    const result = await addStockMovement(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.body
+    );
+    return res.status(201).json(result);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao registrar o movimento de estoque.');
   }
 });
 

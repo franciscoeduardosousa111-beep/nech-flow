@@ -16,6 +16,7 @@ import {
   Users,
   CalendarDays,
   Wallet,
+  Package,
   LifeBuoy,
 } from 'lucide-react';
 import { NICHE_PRESETS } from '../data/presets';
@@ -64,6 +65,13 @@ export function AppLayout() {
       currentWorkspaceRole === 'company_agent' ||
       currentWorkspaceRole === 'superadmin_nech')
       ? [{ label: 'Financeiro', to: '/financeiro', group: 'Atendimento', icon: <Wallet className={iconClass} /> }]
+      : []),
+    // Estoque: mesma regra do Financeiro (administrador e atendente; visualizador não vê).
+    ...(isAuthenticatedWorkspace &&
+    (currentWorkspaceRole === 'company_admin' ||
+      currentWorkspaceRole === 'company_agent' ||
+      currentWorkspaceRole === 'superadmin_nech')
+      ? [{ label: 'Estoque', to: '/estoque', group: 'Atendimento', icon: <Package className={iconClass} /> }]
       : []),
     {
       label: 'Atendente IA',

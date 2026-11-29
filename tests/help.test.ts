@@ -56,10 +56,10 @@ async function main() {
 
   await runTest('4. Ajuda não promete o que não existe', () => {
     const all = JSON.stringify([HELP_TOPICS, HELP_FAQS]).toLowerCase();
-    for (const banned of ['comiss', 'aniversari', 'estoque', 'whatsapp de suporte', '@']) {
+    for (const banned of ['comiss', 'aniversari', 'whatsapp de suporte', '@']) {
       assert.equal(all.includes(banned), false, `não deve citar "${banned}"`);
     }
-    return 'sem comissões, aniversariantes, estoque nem canal de contato inventado';
+    return 'sem comissões, aniversariantes nem canal de contato inventado';
   });
 
   await runTest('5. Rota, aba e menu', () => {

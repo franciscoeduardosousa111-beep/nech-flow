@@ -116,6 +116,21 @@ export const HELP_TOPICS: HelpTopic[] = [
     audience: 'finance',
   },
   {
+    id: 'estoque',
+    title: 'Estoque',
+    summary:
+      'Produtos, entradas, saídas e saldo. Administrador e atendente consultam e lançam movimentos; só o administrador cadastra e altera produtos.',
+    steps: [
+      'Cadastre cada produto com o nome e a unidade (un, cx, pct, par, g ou ml). A unidade não pode ser trocada depois. O nome pode ser corrigido em Renomear.',
+      'As quantidades são sempre números inteiros. Para o que se mede em quilo ou litro, use gramas (g) ou mililitros (ml).',
+      'Entrada soma ao saldo e Saída tira dele. O motivo é opcional. Uma saída não pode ser maior que o saldo.',
+      'O saldo de cada produto é calculado a partir do histórico de movimentos, que mostra os 100 mais recentes e pode ser filtrado por produto.',
+      'Movimento lançado não se altera nem se apaga. Se errar, registre o movimento contrário.',
+      'Produto não se exclui: desative para tirar da lista de lançamentos. Os movimentos antigos continuam no histórico.',
+    ],
+    audience: 'finance',
+  },
+  {
     id: 'ajustes',
     title: 'Ajustes e equipe',
     summary: 'Dados da empresa e, para administradores, a equipe, os perfis de acesso e as contas do caixa.',
@@ -141,6 +156,20 @@ export const HELP_FAQS: HelpFaq[] = [
     question: 'O que conta para a meta de vendas?',
     answer:
       'Só as receitas já pagas no mês, pelo dia do pagamento. Receitas ainda previstas aparecem em separado e não entram na barra. Lançamentos cancelados e despesas nunca contam. Se um lançamento for cancelado ou corrigido, a barra se ajusta sozinha.',
+    audience: 'finance',
+  },
+  {
+    id: 'faq-estoque-saldo',
+    question: 'Por que o sistema não deixa registrar a saída?',
+    answer:
+      'Uma saída não pode ser maior que o saldo do produto. Confira o saldo na lista de produtos e, se faltou registrar uma compra, lance primeiro a entrada. Produto desativado também não recebe movimentos: peça a um administrador para reativar.',
+    audience: 'finance',
+  },
+  {
+    id: 'faq-estoque-lancamento-errado',
+    question: 'Lancei uma quantidade errada no estoque. E agora?',
+    answer:
+      'Movimentos não são alterados nem excluídos. Registre o movimento contrário (uma saída para desfazer uma entrada, ou uma entrada para desfazer uma saída) e depois lance a quantidade correta. Use o motivo para explicar a correção.',
     audience: 'finance',
   },
   {

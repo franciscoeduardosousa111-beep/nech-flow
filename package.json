@@ -20,6 +20,7 @@
     "test:help": "tsx tests/help.test.ts",
     "test:accounts": "tsx tests/accounts.test.ts",
     "test:goals": "tsx tests/goals.test.ts",
+    "test:stock": "tsx tests/stock.test.ts",
     "test:f8": "tsx tests/f8.test.ts",
     "test:f10": "tsx tests/f10.test.ts"
   },

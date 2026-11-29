@@ -255,6 +255,7 @@ async function main() {
       '016_f6_cash_registers.sql',
       '017_f6_financial_accounts.sql',
       '018_f6_sales_goals.sql',
+      '019_stock.sql',
     ]);
 
     assert.deepEqual(verificationFiles, [
@@ -265,6 +266,7 @@ async function main() {
       '016_f6_cash_registers_verification.sql',
       '017_f6_financial_accounts_verification.sql',
       '018_f6_sales_goals_verification.sql',
+      '019_stock_verification.sql',
     ]);
 
     for (const file of migrationFiles) {
