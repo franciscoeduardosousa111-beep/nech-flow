@@ -452,7 +452,7 @@ export function ChatSimulator({
         )}
 
         {/* Messages Stream Container */}
-        <div className="h-[480px] sm:h-[520px] overflow-y-auto p-4 sm:p-6 space-y-5 bg-[#F9FAFB]">
+        <div className="h-[480px] sm:h-[520px] overflow-y-auto p-4 sm:p-6 space-y-5 bg-gray-50">
           {messages.map((msg, idx) => (
             <motion.div
               key={msg.id || idx}
@@ -782,7 +782,7 @@ export function ChatSimulator({
             </div>
 
             {/* Recommended Strategy (Executive Dark Slate Card) */}
-            <div className="bg-[#1E293B] p-4 rounded-xl text-white shadow-sm">
+            <div className="bg-slate-900 p-4 rounded-xl text-white shadow-sm">
               <div className="text-[10px] font-bold text-indigo-300 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
                 <span>Estratégia Recomendada</span>

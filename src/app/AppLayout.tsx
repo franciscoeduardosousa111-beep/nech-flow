@@ -72,18 +72,18 @@ export function AppLayout() {
   ];
 
   const selectClass =
-    'appearance-none bg-slate-800 hover:bg-slate-700/90 border border-slate-700 text-xs text-white font-semibold rounded-lg pl-3 pr-8 py-2 focus:outline-none focus:border-indigo-500 cursor-pointer shadow-sm';
+    'appearance-none max-w-[16rem] truncate bg-gray-50 hover:bg-gray-100 border border-gray-200 text-xs text-gray-900 font-semibold rounded-xl pl-3 pr-8 py-2 focus:outline-none focus:border-indigo-500 cursor-pointer';
 
   const topbar = (
     <>
       {isAuthenticatedWorkspace && activeWorkspace && (
-        <span className="hidden text-[11px] text-slate-400 lg:inline">
+        <span className="hidden text-[11px] text-gray-500 lg:inline">
           {activeWorkspace.company.name} · Perfil: {roleDisplayName(currentWorkspaceRole)}
         </span>
       )}
 
       {isAuthenticatedWorkspace && sessionProfile && sessionProfile.memberships.length > 0 ? (
-        <div className="relative">
+        <div className="relative min-w-0">
           <select
             value={activeCompanyId || ''}
             onChange={(e) => {
@@ -98,18 +98,18 @@ export function AppLayout() {
             aria-label="Empresa ativa"
           >
             {sessionProfile.memberships.map((m) => (
-              <option key={m.companyId} value={m.companyId} className="bg-slate-900 text-white">
+              <option key={m.companyId} value={m.companyId}>
                 {m.companyName} ({roleDisplayName(m.role)})
               </option>
             ))}
-            <option value="__sandbox__" className="bg-slate-900 text-slate-300">
+            <option value="__sandbox__">
               Voltar ao Sandbox Local
             </option>
           </select>
-          <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+          <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-500" />
         </div>
       ) : (
-        <div className="relative">
+        <div className="relative min-w-0">
           <select
             value={sandboxBusinessConfig.id}
             onChange={(e) => {
@@ -120,22 +120,22 @@ export function AppLayout() {
             aria-label="Negócio de demonstração"
           >
             {NICHE_PRESETS.map((preset) => (
-              <option key={preset.id} value={preset.id} className="bg-slate-900 text-white">
+              <option key={preset.id} value={preset.id}>
                 {preset.nomeEmpresa} ({preset.nicho.split('&')[0]})
               </option>
             ))}
           </select>
-          <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+          <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-500" />
         </div>
       )}
 
       <button
         type="button"
         onClick={() => setActiveTab('auth')}
-        className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
+        className={`flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
           sessionProfile
-            ? 'border-emerald-500/40 bg-emerald-600/20 text-emerald-200 hover:bg-emerald-600/30'
-            : 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
+            ? 'border-indigo-700 bg-indigo-700 text-white hover:bg-indigo-800'
+            : 'border-gray-200 bg-gray-50 text-gray-700 hover:bg-gray-100'
         }`}
       >
         <Lock className="h-3.5 w-3.5" />
@@ -148,21 +148,21 @@ export function AppLayout() {
     <AppShell nav={nav} topbar={topbar}>
       {/* Faixa de contexto quando há empresa real aberta */}
       {isAuthenticatedWorkspace && activeWorkspace && (
-        <div className="border-b border-indigo-900 bg-indigo-950 text-indigo-100">
+        <div className="border-b border-indigo-100 bg-indigo-50 text-indigo-800">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs sm:px-6 lg:px-8">
             <div className="flex items-center gap-2">
-              <Building2 className="h-3.5 w-3.5 text-indigo-300" />
+              <Building2 className="h-3.5 w-3.5 text-indigo-600" />
               <span className="font-semibold">{activeWorkspace.company.name}</span>
-              <span className="text-indigo-300">·</span>
+              <span className="text-indigo-400">·</span>
               <span>Nicho: {activeWorkspace.company.niche}</span>
-              <span className="text-indigo-300">·</span>
+              <span className="text-indigo-400">·</span>
               <span>Papel: {roleDisplayName(currentWorkspaceRole)}</span>
             </div>
             {isSuperadmin && (
               <button
                 type="button"
                 onClick={() => setActiveTab('central')}
-                className="flex cursor-pointer items-center gap-1 font-semibold text-amber-300 hover:text-amber-200"
+                className="flex cursor-pointer items-center gap-1 font-semibold text-amber-700 hover:text-amber-900"
               >
                 <Crown className="h-3.5 w-3.5" /> Voltar ao Painel Central
               </button>
@@ -183,7 +183,7 @@ export function AppLayout() {
         <Outlet />
       </main>
 
-      <footer className="border-t border-gray-200 bg-white py-4 text-center text-xs text-gray-500">
+      <footer className="border-t border-gray-200 bg-white md:rounded-b-[25px] py-4 text-center text-xs text-gray-500">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 sm:flex-row">
           <span>Nech Flow · Prompt Mestre & Atendimento Multiempresa</span>
           <span>Dúvida → Entendimento → Necessidade → Solução → Confiança → Conversão</span>

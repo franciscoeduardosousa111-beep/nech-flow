@@ -1,40 +1,79 @@
-/* Protótipo visual - Nech Flow Tokens Globais */
-:root {
-  --foreground: oklch(0.145 0 0);
-  --background: oklch(0.98 0 0);
-  --muted-foreground: oklch(0.556 0.01 285.7);
-  --muted-background: oklch(0.966 0 0);
-  --accent: oklch(0.514 0.254 256.894);
-  --card: oklch(1 0 0);
-  --border: oklch(0.836 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --input: oklch(0.98 0 0);
-  --ring: oklch(0.514 0.254 256.894);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 185.236);
-  --chart-3: oklch(0.398 0.321 55.161);
-  --chart-4: oklch(0.828 0.172 231.155);
-  --chart-5: oklch(0.769 0.188 70.087);
+/*
+ * Tema do Nech Flow (cores do protótipo visual).
+ * As telas usam as classes do Tailwind (gray, slate, indigo). Em vez de editar
+ * tela por tela, as três paletas são redefinidas aqui:
+ *   indigo -> verde-petróleo (cor principal)
+ *   gray   -> neutros levemente esverdeados
+ *   slate  -> neutros escuros esverdeados (menu e blocos escuros)
+ * "highlight" é o verde-limão do item ativo do menu.
+ */
+@theme {
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Outfit', 'Plus Jakarta Sans', sans-serif;
+
+  --color-indigo-50: oklch(0.969 0.014 181);
+  --color-indigo-100: oklch(0.935 0.028 181);
+  --color-indigo-200: oklch(0.875 0.048 181);
+  --color-indigo-300: oklch(0.79 0.067 181);
+  --color-indigo-400: oklch(0.66 0.083 181);
+  --color-indigo-500: oklch(0.52 0.088 181);
+  --color-indigo-600: oklch(0.43 0.078 181);
+  --color-indigo-700: oklch(0.36 0.068 182);
+  --color-indigo-800: oklch(0.32 0.058 182);
+  --color-indigo-900: oklch(0.28 0.048 183);
+  --color-indigo-950: oklch(0.22 0.038 183);
+
+  --color-gray-50: oklch(0.975 0.005 180);
+  --color-gray-100: oklch(0.958 0.009 180);
+  --color-gray-200: oklch(0.908 0.014 180);
+  --color-gray-300: oklch(0.86 0.018 180);
+  --color-gray-400: oklch(0.7 0.022 180);
+  --color-gray-500: oklch(0.54 0.023 180);
+  --color-gray-600: oklch(0.46 0.027 182);
+  --color-gray-700: oklch(0.39 0.031 183);
+  --color-gray-800: oklch(0.33 0.034 184);
+  --color-gray-900: oklch(0.28 0.035 185);
+  --color-gray-950: oklch(0.19 0.03 185);
+
+  --color-slate-50: oklch(0.975 0.006 180);
+  --color-slate-100: oklch(0.955 0.012 180);
+  --color-slate-200: oklch(0.91 0.016 178);
+  --color-slate-300: oklch(0.85 0.022 176);
+  --color-slate-400: oklch(0.75 0.026 175);
+  --color-slate-500: oklch(0.62 0.035 178);
+  --color-slate-600: oklch(0.47 0.043 181);
+  --color-slate-700: oklch(0.38 0.05 183);
+  --color-slate-800: oklch(0.32 0.052 183);
+  --color-slate-900: oklch(0.255 0.047 183);
+  --color-slate-950: oklch(0.19 0.035 183);
+
+  --color-highlight: oklch(0.89 0.175 120);
+  --color-highlight-foreground: oklch(0.29 0.06 150);
+
+  /* Cantos mais arredondados */
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.5rem;
 }
 
-/* Scrollbars */
+/* Barras de rolagem */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: var(--muted-background);
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--muted-foreground);
+  background: var(--color-gray-300);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--accent);
+  background: var(--color-indigo-500);
 }
 
-/* Focus outlines */
+/* Foco visível pelo teclado */
 *:focus-visible {
-  outline: 2px solid var(--ring);
+  outline: 2px solid var(--color-indigo-500);
   outline-offset: 2px;
 }

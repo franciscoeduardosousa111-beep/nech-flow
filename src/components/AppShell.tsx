@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link, useRouterState } from '@tanstack/react-router';
+import { Activity } from 'lucide-react';
 
 export type NavItem = {
   label: string;
@@ -39,9 +40,9 @@ function NavLink({ item, active }: { item: NavItem; active: boolean; key?: React
   return (
     <Link
       to={item.to as never}
-      className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap ${
+      className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap ${
         active
-          ? 'bg-indigo-600/20 text-indigo-200'
+          ? 'bg-highlight text-highlight-foreground font-semibold'
           : 'text-slate-300 hover:bg-slate-800 hover:text-white'
       }`}
       aria-current={active ? 'page' : undefined}
@@ -49,7 +50,11 @@ function NavLink({ item, active }: { item: NavItem; active: boolean; key?: React
       {item.icon}
       <span>{item.label}</span>
       {item.badge !== undefined && (
-        <span className="ml-auto rounded-full bg-slate-800 px-1.5 text-[10px] font-normal text-slate-300">
+        <span
+          className={`ml-auto rounded-full px-1.5 text-[10px] font-semibold ${
+            active ? 'bg-highlight-foreground/10' : 'bg-slate-800 text-slate-300'
+          }`}
+        >
           {item.badge}
         </span>
       )}
@@ -62,16 +67,16 @@ export function AppShell({ nav, topbar, children }: AppShellProps) {
   const groups = groupNav(nav);
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F3F4F6] text-gray-900 font-sans md:flex-row">
-      {/* Menu lateral (telas médias e grandes) */}
-      <aside className="hidden w-60 shrink-0 flex-col border-r border-slate-700/80 bg-[#1E293B] md:flex">
-        <div className="flex h-16 items-center gap-3 px-4">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-sm">
-            <span className="text-sm font-black tracking-wider">NF</span>
+    <div className="flex min-h-screen flex-col bg-gray-100 font-sans text-gray-900 md:flex-row md:gap-3 md:p-3">
+      {/* Menu lateral flutuante (telas médias e grandes) */}
+      <aside className="sticky top-3 hidden h-[calc(100vh-1.5rem)] w-60 shrink-0 flex-col rounded-[26px] bg-slate-900 pt-3 md:flex">
+        <div className="flex h-16 shrink-0 items-center gap-3 px-5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-highlight text-highlight-foreground">
+            <Activity className="h-5 w-5" strokeWidth={2.5} />
           </div>
-          <span className="font-display text-lg font-semibold tracking-tight text-white">Nech Flow</span>
+          <span className="font-display text-xl font-semibold text-white">Nech Flow</span>
         </div>
-        <nav className="flex-1 space-y-4 overflow-y-auto px-3 pb-6" aria-label="Menu principal">
+        <nav className="flex-1 space-y-4 overflow-y-auto px-3 pb-5 pt-2" aria-label="Menu principal">
           {groups.map(({ group, items }) => (
             <div key={group || '_'}>
               {group && (
@@ -87,15 +92,15 @@ export function AppShell({ nav, topbar, children }: AppShellProps) {
         </nav>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col bg-gray-50 md:rounded-[26px] md:border md:border-gray-200">
         {/* Barra superior; no celular traz a marca e o menu em linha rolável */}
-        <header className="sticky top-0 z-40 border-b border-slate-700/80 bg-[#1E293B] shadow-md">
-          <div className="flex min-h-16 items-center justify-between gap-3 px-4 sm:px-6">
-            <span className="font-display text-base font-semibold text-white md:hidden">Nech Flow</span>
-            <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{topbar}</div>
+        <header className="sticky top-0 z-40 border-b border-gray-200 bg-white md:rounded-t-[25px]">
+          <div className="flex min-h-16 flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2 sm:px-6">
+            <span className="font-display text-lg font-semibold text-gray-900 md:hidden">Nech Flow</span>
+            <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">{topbar}</div>
           </div>
           <nav
-            className="no-scrollbar flex gap-1 overflow-x-auto border-t border-slate-700/60 px-3 py-1 md:hidden"
+            className="no-scrollbar flex gap-1 overflow-x-auto bg-slate-900 px-3 py-1.5 md:hidden"
             aria-label="Menu principal (celular)"
           >
             {nav.map((item) => (

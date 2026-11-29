@@ -1236,7 +1236,7 @@ export function InboxPanel({
               </div>
 
               {/* Messages Feed */}
-              <div className="flex-1 p-5 overflow-y-auto space-y-3 bg-[#F8FAFC] max-h-[430px]">
+              <div className="flex-1 p-5 overflow-y-auto space-y-3 bg-gray-50 max-h-[430px]">
                 {selectedDetail.messages.length === 0 ? (
                   <p className="text-center text-xs text-gray-400 py-10">
                     Nenhuma mensagem trocada ainda nesta conversa.
