@@ -6,13 +6,11 @@ import {
   Building2,
   Check,
   CreditCard,
-  Crown,
   Edit3,
   Eye,
   ExternalLink,
   HelpCircle,
   MessageSquare,
-  PhoneCall,
   Plus,
   Power,
   RefreshCw,
@@ -34,6 +32,7 @@ import {
   SystemHealthSnapshot,
 } from '../types';
 import { NICHE_PRESETS } from '../data/presets';
+import { StatCard } from './ui/StatCard';
 
 interface CentralAdminPanelProps {
   authStatus: AuthStatusInfo | null;
@@ -566,202 +565,199 @@ export function CentralAdminPanel({
   const totals = overview?.totals;
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center">
-              <Crown className="w-5 h-5 text-amber-400" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-lg font-semibold text-gray-900">Painel Central Nech Flow</h2>
-                {overview?.isDemonstrationData && (
-                  <span className="px-2 py-0.5 rounded-md bg-amber-100 border border-amber-300 text-amber-900 text-[11px] font-bold">
-                    DADOS DE DEMONSTRAÇÃO (NÃO PERSISTIDOS)
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-gray-500">
-                {isConfigured && isSuperAdmin
-                  ? `Administração multiempresa · SuperAdmin: ${sessionProfile?.email}`
-                  : 'Monitoramento operacional, consumo de IA, planos comerciais, saúde técnica e suporte'}
-              </p>
-            </div>
+    <div className="space-y-5">
+      {/* Cabeçalho da página */}
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <p className="text-xs font-medium text-gray-500">Gestão da plataforma</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-display text-3xl font-bold text-gray-900">Plataforma</h2>
+            {overview?.isDemonstrationData && (
+              <span className="rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
+                DADOS DE DEMONSTRAÇÃO (NÃO PERSISTIDOS)
+              </span>
+            )}
           </div>
+          <p className="mt-1 text-xs text-gray-500">
+            {isConfigured && isSuperAdmin
+              ? `Administração multiempresa · SuperAdmin: ${sessionProfile?.email}`
+              : 'Monitoramento operacional, consumo de IA, planos comerciais, saúde técnica e suporte'}
+          </p>
+        </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={loadOverview}
+            disabled={isLoading}
+            className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+          >
+            <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
+            <span>Atualizar</span>
+          </button>
+
+          {!isConfigured && (
             <button
               type="button"
-              onClick={loadOverview}
-              disabled={isLoading}
-              className="px-3.5 py-2 rounded-xl border border-gray-200 hover:bg-gray-50 text-xs font-semibold text-gray-700 flex items-center gap-1.5 cursor-pointer"
+              onClick={() => setUseDemoMode((v) => !v)}
+              className={`cursor-pointer rounded-xl border px-4 py-2.5 text-sm font-semibold ${
+                useDemoMode
+                  ? 'border-amber-300 bg-amber-100 text-amber-950'
+                  : 'border-indigo-600 bg-indigo-600 text-white hover:bg-indigo-700'
+              }`}
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-              <span>Atualizar</span>
+              {useDemoMode ? 'Fechar Demonstração' : 'Ver Demonstração do Painel Central'}
             </button>
+          )}
 
-            {!isConfigured && (
-              <button
-                type="button"
-                onClick={() => setUseDemoMode((v) => !v)}
-                className={`px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer ${
-                  useDemoMode
-                    ? 'bg-amber-100 border-amber-300 text-amber-950'
-                    : 'bg-slate-900 border-slate-900 text-white hover:bg-slate-800'
-                }`}
-              >
-                {useDemoMode ? 'Fechar Demonstração' : 'Ver Demonstração do Painel Central'}
-              </button>
-            )}
-
-            {isConfigured && isSuperAdmin && (
-              <button
-                type="button"
-                onClick={() => setShowCreateForm((v) => !v)}
-                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Nova Empresa</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Sub-navigation */}
-        <div className="flex gap-1.5 border-t border-gray-100 pt-3 overflow-x-auto">
-          {[
-            { id: 'companies' as const, label: 'Empresas & Gestão', icon: Building2 },
-            { id: 'monitoring' as const, label: 'Monitoramento & Consumo IA', icon: Activity },
-            { id: 'commercial' as const, label: 'Planos & Pagamentos Manuais', icon: CreditCard },
-            { id: 'health' as const, label: 'Saúde do Sistema', icon: Server },
-            { id: 'support' as const, label: 'Chamados de Suporte', icon: HelpCircle },
-          ].map((item) => {
-            const Icon = item.icon;
-            const active = subTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setSubTab(item.id)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
-                  active
-                    ? 'bg-slate-900 text-white'
-                    : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {errorMsg && (
-          <div className="p-3 rounded-xl border border-red-200 bg-red-50 text-xs text-red-700 font-medium">
-            {errorMsg}
-          </div>
-        )}
-        {statusNotice && (
-          <div className="p-3 rounded-xl border border-indigo-200 bg-indigo-50 text-xs text-indigo-800 font-medium flex items-center justify-between gap-2">
-            <span>{statusNotice}</span>
-            <button type="button" onClick={() => setStatusNotice(null)} className="text-indigo-600 hover:underline cursor-pointer">
-              Fechar
+          {isConfigured && isSuperAdmin && (
+            <button
+              type="button"
+              onClick={() => setShowCreateForm((v) => !v)}
+              className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Nova Empresa</span>
             </button>
-          </div>
-        )}
-
-        {/* Create Company Form */}
-        {showCreateForm && isConfigured && isSuperAdmin && (
-          <form
-            onSubmit={handleCreateCompany}
-            className="pt-4 border-t border-gray-200 grid grid-cols-1 md:grid-cols-5 gap-3 items-end"
-          >
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">Nome da empresa</label>
-              <input
-                type="text"
-                required
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                placeholder="Ex: Clínica Sorriso Real"
-                className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">Slug (opcional)</label>
-              <input
-                type="text"
-                value={newSlug}
-                onChange={(e) => setNewSlug(e.target.value)}
-                placeholder="clinica-sorriso-real"
-                className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs font-mono"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">Nicho / Segmento</label>
-              <input
-                type="text"
-                required
-                value={newNiche}
-                onChange={(e) => setNewNiche(e.target.value)}
-                placeholder="Ex: Odontologia"
-                className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">Modelo Base + Plano</label>
-              <div className="flex gap-1.5">
-                <select
-                  value={newPresetId}
-                  onChange={(e) => setNewPresetId(e.target.value)}
-                  className="w-full px-2.5 py-2 rounded-xl border border-gray-300 text-xs bg-white"
-                >
-                  {NICHE_PRESETS.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.nicho.split('&')[0].trim()}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={newPlan}
-                  onChange={(e) => setNewPlan(e.target.value as any)}
-                  className="px-2.5 py-2 rounded-xl border border-gray-300 text-xs bg-white"
-                >
-                  <option value="starter">Starter</option>
-                  <option value="pro">Pro</option>
-                  <option value="enterprise">Enterprise</option>
-                </select>
-              </div>
-            </div>
-            <div className="flex gap-2">
-              <button
-                type="submit"
-                disabled={isSaving}
-                className="flex-1 py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
-              >
-                {isSaving ? 'Criando...' : 'Cadastrar'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowCreateForm(false)}
-                className="py-2 px-3 rounded-xl border border-gray-300 text-xs font-semibold text-gray-600 cursor-pointer"
-              >
-                Cancelar
-              </button>
-            </div>
-          </form>
-        )}
+          )}
+        </div>
       </div>
+
+      {/* Abas */}
+      <nav aria-label="Seções da Plataforma" className="flex gap-1 overflow-x-auto border-b border-gray-200">
+        {[
+          { id: 'companies' as const, label: 'Empresas', icon: Building2 },
+          { id: 'monitoring' as const, label: 'Monitoramento', icon: Activity },
+          { id: 'commercial' as const, label: 'Planos e pagamentos', icon: CreditCard },
+          { id: 'health' as const, label: 'Saúde do sistema', icon: Server },
+          { id: 'support' as const, label: 'Suporte', icon: HelpCircle },
+        ].map((item) => {
+          const Icon = item.icon;
+          const active = subTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setSubTab(item.id)}
+              aria-current={active ? 'page' : undefined}
+              className={`-mb-px flex cursor-pointer items-center gap-1.5 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-semibold ${
+                active ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-gray-500 hover:text-gray-800'
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {errorMsg && (
+        <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+          {errorMsg}
+        </div>
+      )}
+      {statusNotice && (
+        <div className="flex items-center justify-between gap-2 rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-xs font-medium text-indigo-800">
+          <span>{statusNotice}</span>
+          <button type="button" onClick={() => setStatusNotice(null)} className="cursor-pointer text-indigo-600 hover:underline">
+            Fechar
+          </button>
+        </div>
+      )}
+
+    {/* Create Company Form */}
+    {showCreateForm && isConfigured && isSuperAdmin && (
+        <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
+          <h3 className="font-display text-lg font-bold text-gray-900">Nova empresa</h3>
+          <p className="mb-4 text-xs text-gray-500">Cadastre uma empresa cliente com o modelo base e o plano.</p>
+        <form
+          onSubmit={handleCreateCompany}
+          className="grid grid-cols-1 md:grid-cols-5 gap-3 items-end"
+        >
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-gray-700">Nome da empresa</label>
+            <input
+              type="text"
+              required
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="Ex: Clínica Sorriso Real"
+              className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm focus:border-indigo-500 focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-gray-700">Slug (opcional)</label>
+            <input
+              type="text"
+              value={newSlug}
+              onChange={(e) => setNewSlug(e.target.value)}
+              placeholder="clinica-sorriso-real"
+              className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm focus:border-indigo-500 focus:outline-none font-mono"
+            />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-gray-700">Nicho / Segmento</label>
+            <input
+              type="text"
+              required
+              value={newNiche}
+              onChange={(e) => setNewNiche(e.target.value)}
+              placeholder="Ex: Odontologia"
+              className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm focus:border-indigo-500 focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-gray-700">Modelo Base + Plano</label>
+            <div className="flex gap-1.5">
+              <select
+                value={newPresetId}
+                onChange={(e) => setNewPresetId(e.target.value)}
+                className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm focus:border-indigo-500 focus:outline-none"
+              >
+                {NICHE_PRESETS.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nicho.split('&')[0].trim()}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={newPlan}
+                onChange={(e) => setNewPlan(e.target.value as any)}
+                className="rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm focus:border-indigo-500 focus:outline-none"
+              >
+                <option value="starter">Starter</option>
+                <option value="pro">Pro</option>
+                <option value="enterprise">Enterprise</option>
+              </select>
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              disabled={isSaving}
+              className="flex-1 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60 cursor-pointer"
+            >
+              {isSaving ? 'Criando...' : 'Cadastrar'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowCreateForm(false)}
+              className="py-2 px-3 rounded-xl border border-gray-200 px-3 py-2.5 text-sm focus:border-indigo-500 focus:outline-none font-semibold text-gray-600 cursor-pointer"
+            >
+              Cancelar
+            </button>
+          </div>
+        </form>
+        </div>
+      )}
 
       {/* SUBTAB: HEALTH (Always accessible in local dev or SuperAdmin without exposing secrets) */}
       {subTab === 'health' && (
         <div className="space-y-4">
-          <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm space-y-4">
+          <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm space-y-4">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div>
-                <h3 className="text-sm font-semibold text-gray-900">
+                <h3 className="font-display text-lg font-bold text-gray-900">
                   Saúde Técnica do Servidor e Serviços
                 </h3>
                 <p className="text-xs text-gray-500">
@@ -778,7 +774,7 @@ export function CentralAdminPanel({
             {systemHealth ? (
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-                  <div className="rounded-xl border border-gray-200 p-4 bg-gray-50/70">
+                  <div className="rounded-2xl border border-gray-200 bg-gray-50/70 p-4">
                     <p className="text-gray-500 font-medium">APIs & Rotas Principais</p>
                     <p className="font-bold text-emerald-700 mt-1">Operacionais</p>
                     <p className="text-[11px] text-gray-500 mt-1">
@@ -786,7 +782,7 @@ export function CentralAdminPanel({
                     </p>
                   </div>
 
-                  <div className="rounded-xl border border-gray-200 p-4 bg-gray-50/70">
+                  <div className="rounded-2xl border border-gray-200 bg-gray-50/70 p-4">
                     <p className="text-gray-500 font-medium">Banco de Dados ({systemHealth.database.provider})</p>
                     <p
                       className={`font-bold mt-1 ${
@@ -804,7 +800,7 @@ export function CentralAdminPanel({
                     )}
                   </div>
 
-                  <div className="rounded-xl border border-gray-200 p-4 bg-gray-50/70">
+                  <div className="rounded-2xl border border-gray-200 bg-gray-50/70 p-4">
                     <p className="text-gray-500 font-medium">Motor Central de IA (Gemini)</p>
                     <p
                       className={`font-bold mt-1 ${
@@ -818,7 +814,7 @@ export function CentralAdminPanel({
                     </p>
                   </div>
 
-                  <div className="rounded-xl border border-gray-200 p-4 bg-gray-50/70">
+                  <div className="rounded-2xl border border-gray-200 bg-gray-50/70 p-4">
                     <p className="text-gray-500 font-medium">Webhooks & Eventos</p>
                     <p className="font-bold text-gray-900 mt-1">
                       {systemHealth.webhooks.recentErrorsCount} falha(s) de entrega
@@ -831,7 +827,7 @@ export function CentralAdminPanel({
 
                 {/* Recent sanitized events & errors */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2">
-                  <div className="border border-gray-200 rounded-xl p-4 space-y-2">
+                  <div className="rounded-2xl border border-gray-200 p-4 space-y-2">
                     <h4 className="text-xs font-semibold text-gray-800">
                       Falhas Recentes de IA e Webhooks
                     </h4>
@@ -854,7 +850,7 @@ export function CentralAdminPanel({
                     )}
                   </div>
 
-                  <div className="border border-gray-200 rounded-xl p-4 space-y-2">
+                  <div className="rounded-2xl border border-gray-200 p-4 space-y-2">
                     <h4 className="text-xs font-semibold text-gray-800">
                       Eventos Recentes do Servidor (Sanitizados)
                     </h4>
@@ -886,9 +882,9 @@ export function CentralAdminPanel({
 
       {/* Gate for other sub-tabs when not SuperAdmin & not Demo Mode */}
       {subTab !== 'health' && !canRenderFullCentral && (
-        <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm space-y-4">
+        <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm space-y-4">
           {!isConfigured ? (
-            <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-5 space-y-2">
+            <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-5 space-y-2">
               <div className="flex items-start gap-3">
                 <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
                 <div className="space-y-2 text-xs text-amber-950">
@@ -900,21 +896,21 @@ export function CentralAdminPanel({
                     <code className="font-mono">
                       {(authStatus?.missingEnvVars || ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY']).join(', ')}
                     </code>
-                    . Enquanto não estiverem configuradas, você pode consultar a aba <strong>Saúde do Sistema</strong> acima ou clicar em{' '}
+                    . Enquanto não estiverem configuradas, você pode consultar a aba <strong>Saúde do sistema</strong> acima ou clicar em{' '}
                     <strong>Ver Demonstração do Painel Central</strong> para visualizar a interface com dados explicitamente marcados como demonstração.
                   </p>
                   <div className="flex flex-wrap gap-2 pt-1">
                     <button
                       type="button"
                       onClick={() => setUseDemoMode(true)}
-                      className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
+                      className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 cursor-pointer"
                     >
                       Ver Demonstração do Painel Central
                     </button>
                     <button
                       type="button"
                       onClick={onGoToLogin}
-                      className="px-4 py-2 rounded-lg border border-amber-300 bg-white hover:bg-amber-100 text-amber-950 text-xs font-semibold cursor-pointer"
+                      className="rounded-xl border border-amber-300 bg-white px-4 py-2.5 text-sm font-semibold text-amber-950 hover:bg-amber-100 cursor-pointer"
                     >
                       Ver Configuração de Acesso
                     </button>
@@ -923,20 +919,20 @@ export function CentralAdminPanel({
               </div>
             </div>
           ) : !sessionProfile ? (
-            <div className="rounded-xl border border-gray-200 bg-gray-50 p-6 text-center space-y-3">
+            <div className="rounded-2xl border border-gray-200 bg-gray-50 p-6 text-center space-y-3">
               <p className="text-sm font-semibold text-gray-900">
                 Faça login como SuperAdmin Nech Flow para acessar a gestão central
               </p>
               <button
                 type="button"
                 onClick={onGoToLogin}
-                className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer"
+                className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 cursor-pointer"
               >
                 Ir para Tela de Login
               </button>
             </div>
           ) : (
-            <div className="rounded-xl border border-red-200 bg-red-50/80 p-5 flex items-start gap-3">
+            <div className="rounded-2xl border border-red-200 bg-red-50/80 p-5 flex items-start gap-3">
               <ShieldAlert className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
               <div className="text-xs text-red-900 space-y-1">
                 <p className="font-semibold text-sm">Acesso restrito ao SuperAdmin Nech Flow</p>
@@ -954,7 +950,7 @@ export function CentralAdminPanel({
               </h4>
               <div className="space-y-2">
                 {sandboxSupport.map((s) => (
-                  <div key={s.id} className="p-3 rounded-xl border border-gray-200 text-xs bg-gray-50">
+                  <div key={s.id} className="rounded-2xl border border-gray-200 bg-gray-50 p-3 text-xs">
                     <div className="font-semibold text-gray-900">{s.subject} ({s.category})</div>
                     <p className="text-gray-600 mt-0.5">{s.message}</p>
                   </div>
@@ -969,54 +965,41 @@ export function CentralAdminPanel({
       {subTab === 'companies' && canRenderFullCentral && (
         <>
           {totals && (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm">
-                <p className="text-xs text-gray-500 flex items-center gap-1.5">
-                  <Building2 className="w-3.5 h-3.5 text-indigo-600" />
-                  Empresas Cadastradas
-                </p>
-                <p className="text-2xl font-bold text-gray-900 mt-1 tabular-nums">{totals.companiesTotal}</p>
-                <p className="text-xs text-gray-500 mt-1">
-                  {totals.companiesActive} ativas · {totals.companiesSuspended} suspensas
-                </p>
-              </div>
-
-              <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm">
-                <p className="text-xs text-gray-500 flex items-center gap-1.5">
-                  <Bot className="w-3.5 h-3.5 text-emerald-600" />
-                  Atendentes Configurados
-                </p>
-                <p className="text-2xl font-bold text-gray-900 mt-1 tabular-nums">{totals.agentsActive}</p>
-                <p className="text-xs text-gray-500 mt-1">
-                  {totals.aiRequestsTotal} reqs de IA no mês
-                </p>
-              </div>
-
-              <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm">
-                <p className="text-xs text-gray-500 flex items-center gap-1.5">
-                  <Users className="w-3.5 h-3.5 text-amber-600" />
-                  Leads & Qualificação
-                </p>
-                <p className="text-2xl font-bold text-gray-900 mt-1 tabular-nums">{totals.totalLeads}</p>
-                <p className="text-xs text-gray-500 mt-1">{totals.qualifiedLeads} qualificados</p>
-              </div>
-
-              <div className="bg-white border border-gray-200 rounded-2xl p-4 shadow-sm">
-                <p className="text-xs text-gray-500 flex items-center gap-1.5">
-                  <MessageSquare className="w-3.5 h-3.5 text-sky-600" />
-                  Conversas & Transbordos
-                </p>
-                <p className="text-2xl font-bold text-gray-900 mt-1 tabular-nums">{totals.totalConversations}</p>
-                <p className="text-xs text-gray-500 mt-1 flex items-center gap-1">
-                  <PhoneCall className="w-3 h-3" /> {totals.pendingHandovers} aguardando humano
-                </p>
-              </div>
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              <StatCard
+                label="Empresas cadastradas"
+                value={totals.companiesTotal}
+                note={`${totals.companiesActive} ativas · ${totals.companiesSuspended} suspensas`}
+                icon={<Building2 className="h-4 w-4" />}
+                tone="brand"
+              />
+              <StatCard
+                label="Atendentes configurados"
+                value={totals.agentsActive}
+                note={`${totals.aiRequestsTotal} reqs de IA no mês`}
+                icon={<Bot className="h-4 w-4" />}
+                tone="success"
+              />
+              <StatCard
+                label="Leads e qualificação"
+                value={totals.totalLeads}
+                note={`${totals.qualifiedLeads} qualificados`}
+                icon={<Users className="h-4 w-4" />}
+                tone="warning"
+              />
+              <StatCard
+                label="Conversas e transbordos"
+                value={totals.totalConversations}
+                note={`${totals.pendingHandovers} aguardando humano`}
+                icon={<MessageSquare className="h-4 w-4" />}
+                tone="info"
+              />
             </div>
           )}
 
-          <div className="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden">
-            <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-gray-900">
+          <div className="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
+            <div className="flex items-center justify-between border-b border-gray-100 px-6 py-5">
+              <h3 className="font-display text-lg font-bold text-gray-900">
                 Empresas Clientes, Limites e Status
               </h3>
               <span className="text-xs text-gray-500">
@@ -1043,7 +1026,7 @@ export function CentralAdminPanel({
                               required
                               value={editName}
                               onChange={(e) => setEditName(e.target.value)}
-                              className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs"
+                              className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                             />
                           </div>
                           <div>
@@ -1053,7 +1036,7 @@ export function CentralAdminPanel({
                               required
                               value={editNiche}
                               onChange={(e) => setEditNiche(e.target.value)}
-                              className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs"
+                              className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                             />
                           </div>
                           <div>
@@ -1061,7 +1044,7 @@ export function CentralAdminPanel({
                             <select
                               value={editPlan}
                               onChange={(e) => setEditPlan(e.target.value as any)}
-                              className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs bg-white"
+                              className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                             >
                               <option value="starter">Starter</option>
                               <option value="pro">Pro</option>
@@ -1073,7 +1056,7 @@ export function CentralAdminPanel({
                             <select
                               value={editOnboarding}
                               onChange={(e) => setEditOnboarding(e.target.value as OnboardingStatus)}
-                              className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs bg-white"
+                              className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                             >
                               <option value="setup_pending">Setup Pendente</option>
                               <option value="configuring">Em Configuração</option>
@@ -1086,7 +1069,7 @@ export function CentralAdminPanel({
                             <select
                               value={editSubscription}
                               onChange={(e) => setEditSubscription(e.target.value as SubscriptionStatus)}
-                              className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs bg-white"
+                              className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                             >
                               <option value="trial">Trial (Teste)</option>
                               <option value="active">Ativo</option>
@@ -1102,7 +1085,7 @@ export function CentralAdminPanel({
                               min={50}
                               value={editReqLimit}
                               onChange={(e) => setEditReqLimit(Number(e.target.value))}
-                              className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs"
+                              className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                             />
                           </div>
                           <div>
@@ -1113,21 +1096,21 @@ export function CentralAdminPanel({
                               step={10000}
                               value={editTokLimit}
                               onChange={(e) => setEditTokLimit(Number(e.target.value))}
-                              className="w-full px-3 py-1.5 rounded-lg border border-gray-300 text-xs"
+                              className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                             />
                           </div>
                           <div className="flex items-center gap-2">
                             <button
                               type="submit"
                               disabled={isSaving}
-                              className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
                             >
                               <Check className="w-3.5 h-3.5" /> Salvar
                             </button>
                             <button
                               type="button"
                               onClick={() => setEditingCompany(null)}
-                              className="px-3 py-1.5 rounded-lg border border-gray-300 text-xs font-semibold text-gray-600 flex items-center gap-1 cursor-pointer"
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"
                             >
                               <X className="w-3.5 h-3.5" /> Cancelar
                             </button>
@@ -1141,7 +1124,7 @@ export function CentralAdminPanel({
                               <span className="text-xs text-gray-500 font-mono">/{company.slug}</span>
                               {company.usage.alertLevel !== 'ok' && (
                                 <span
-                                  className={`text-[11px] font-semibold px-2 py-0.5 rounded ${
+                                  className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
                                     company.usage.alertLevel === 'limit_reached'
                                       ? 'bg-red-100 text-red-800'
                                       : 'bg-amber-100 text-amber-900'
@@ -1170,7 +1153,7 @@ export function CentralAdminPanel({
                             <button
                               type="button"
                               onClick={() => handleInspectCompany(company)}
-                              className="px-3 py-1.5 rounded-lg border border-gray-200 hover:bg-gray-50 text-gray-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
                             >
                               <Eye className="w-3.5 h-3.5" />
                               <span>Detalhes</span>
@@ -1179,7 +1162,7 @@ export function CentralAdminPanel({
                               <button
                                 type="button"
                                 onClick={() => onOpenCompanyWorkspace(company.id)}
-                                className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
                               >
                                 <ExternalLink className="w-3.5 h-3.5" />
                                 <span>Abrir Espaço</span>
@@ -1188,7 +1171,7 @@ export function CentralAdminPanel({
                             <button
                               type="button"
                               onClick={() => startEdit(company)}
-                              className="px-3 py-1.5 rounded-lg border border-gray-200 hover:bg-gray-50 text-gray-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
                             >
                               <Edit3 className="w-3.5 h-3.5" />
                               <span>Editar</span>
@@ -1196,7 +1179,7 @@ export function CentralAdminPanel({
                             <button
                               type="button"
                               onClick={() => handleToggleStatus(company)}
-                              className={`px-3 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 cursor-pointer ${
+                              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold ${
                                 company.status === 'active'
                                   ? 'border-red-200 text-red-700 hover:bg-red-50'
                                   : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'
@@ -1217,9 +1200,9 @@ export function CentralAdminPanel({
 
           {/* Individual Company Deep Inspection */}
           {(loadingDetail || selectedDetail) && (
-            <div className="bg-white border border-indigo-200 rounded-2xl p-6 shadow-sm space-y-4">
+            <div className="rounded-3xl border border-indigo-200 bg-white p-6 shadow-sm space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-gray-900">
+                <h3 className="font-display text-lg font-bold text-gray-900">
                   {loadingDetail
                     ? 'Carregando monitoramento individual...'
                     : `Inspeção Individual: ${selectedDetail?.company.name}`}
@@ -1234,7 +1217,7 @@ export function CentralAdminPanel({
               </div>
               {selectedDetail && (
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-                  <div className="rounded-xl border border-gray-200 p-4 space-y-1">
+                  <div className="rounded-2xl border border-gray-200 p-4 space-y-1">
                     <p className="font-semibold text-gray-800">Métricas de Atendimento</p>
                     <p>Mensagens recebidas: {selectedDetail.company.metrics.messagesReceived}</p>
                     <p>Respostas da IA: {selectedDetail.company.metrics.aiReplies}</p>
@@ -1244,7 +1227,7 @@ export function CentralAdminPanel({
                     <p>Transbordos humanos: {selectedDetail.company.metrics.humanHandovers}</p>
                     <p>Falhas: {selectedDetail.company.metrics.attendanceErrors}</p>
                   </div>
-                  <div className="rounded-xl border border-gray-200 p-4 space-y-1">
+                  <div className="rounded-2xl border border-gray-200 p-4 space-y-1">
                     <p className="font-semibold text-gray-800">Consumo & Limites IA</p>
                     <p>
                       Requisições: {selectedDetail.company.usage.requestsTotal} /{' '}
@@ -1258,7 +1241,7 @@ export function CentralAdminPanel({
                     <p>Estimados: {selectedDetail.company.usage.estimatedTokens.toLocaleString('pt-BR')}</p>
                     <p>Custo estimado ref.: US$ {selectedDetail.company.usage.estimatedCostUsd.toFixed(4)}</p>
                   </div>
-                  <div className="rounded-xl border border-gray-200 p-4 space-y-1">
+                  <div className="rounded-2xl border border-gray-200 p-4 space-y-1">
                     <p className="font-semibold text-gray-800">Equipe, Pagamentos & Chamados</p>
                     <p>Membros ativos: {selectedDetail.membersCount}</p>
                     <p>Pagamentos manuais registrados: {selectedDetail.paymentRecords.length}</p>
