@@ -686,6 +686,17 @@ export interface AppointmentCustomer {
   anonymized: boolean;
 }
 
+/** F8: pedido de horário feito pelo robô do site, ainda sem agendamento. */
+export interface AppointmentRequestItem {
+  id: string;
+  conversation_id: string;
+  contact_id: string;
+  customer: AppointmentCustomer;
+  service: string;
+  preference: string;
+  requested_at: string;
+}
+
 export interface Appointment {
   id: string;
   contact_id: string;

@@ -1,4 +1,4 @@
-import type { Appointment, AppointmentListResult, AppointmentStatus, CompanySettings } from '../../types';
+import type { Appointment, AppointmentListResult, AppointmentRequestItem, AppointmentStatus, CompanySettings } from '../../types';
 
 export type AppointmentWritePayload = Partial<{
   contact_id: string;
@@ -36,6 +36,17 @@ export function fetchAppointments(
 ): Promise<AppointmentListResult> {
   const qs = new URLSearchParams({ from: params.from, to: params.to });
   return request<AppointmentListResult>('GET', `${base(companyId)}?${qs.toString()}`, token);
+}
+
+export function fetchAppointmentRequests(
+  token: string,
+  companyId: string
+): Promise<{ items: AppointmentRequestItem[] }> {
+  return request<{ items: AppointmentRequestItem[] }>(
+    'GET',
+    `/api/companies/${encodeURIComponent(companyId)}/appointment-requests`,
+    token
+  );
 }
 
 export function createAppointmentRequest(

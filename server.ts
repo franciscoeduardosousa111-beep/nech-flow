@@ -69,6 +69,7 @@ import {
   createCustomer,
   updateCustomer,
   listAppointments,
+  listAppointmentRequests,
   getAppointment,
   createAppointment,
   updateAppointment,
@@ -1779,6 +1780,19 @@ app.patch('/api/companies/:companyId/customers/:customerId', sameOriginTestGuard
     return res.json(customer);
   } catch (err: any) {
     return handleTenantRouteError(res, err, 'Erro ao atualizar cliente.');
+  }
+});
+
+app.get('/api/companies/:companyId/appointment-requests', sameOriginTestGuard, requireAuth, async (req, res) => {
+  try {
+    const result = await listAppointmentRequests(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId
+    );
+    return res.json(result);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao listar pedidos de horário.');
   }
 });
 

@@ -49,6 +49,8 @@ import {
   POSSIBLE_DUPLICATE_NOTE,
   appointmentRequestKey,
   appointmentRequestNote,
+  buildPendingAppointmentRequests,
+  type PendingAppointmentRequest,
   parseAppointmentRequest,
 } from './widgetRequests';
 import { NICHE_PRESETS } from '../src/data/presets';
@@ -2338,7 +2340,8 @@ export async function recordWidgetMessageAndLead(
       noteType: 'status_change' | 'lead_update',
       kind: string,
       key: string,
-      content: string
+      content: string,
+      extraMetadata: Record<string, unknown> = {}
     ): Promise<void> => {
       const { data: notes, error: notesErr } = await adminDb
         .from('conversation_crm_notes')
@@ -2354,7 +2357,7 @@ export async function recordWidgetMessageAndLead(
         conversation_id: validConvId,
         note_type: noteType,
         content,
-        metadata: { kind, key, source: 'web_widget' },
+        metadata: { ...extraMetadata, kind, key, source: 'web_widget' },
       });
       if (insertErr) throw insertErr;
     };
@@ -2430,7 +2433,8 @@ export async function recordWidgetMessageAndLead(
         'lead_update',
         NOTE_KIND_APPOINTMENT_REQUEST,
         appointmentRequestKey(request),
-        appointmentRequestNote(request)
+        appointmentRequestNote(request),
+        { service: request.service, preference: request.preference }
       );
     }
 
@@ -3361,6 +3365,51 @@ export async function getAppointment(
   }
   const customers = await loadAppointmentCustomers(db, scope.companyId, [data.contact_id]);
   return toAppointment(data, customers.get(data.contact_id) ?? null);
+}
+
+export async function listAppointmentRequests(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string
+): Promise<{ items: PendingAppointmentRequest[] }> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin', 'company_agent', 'company_viewer']);
+  const db = getSupabaseUserClient(accessToken);
+
+  const { data: noteRows, error: notesErr } = await db
+    .from('conversation_crm_notes')
+    .select('id, conversation_id, content, metadata, created_at')
+    .eq('company_id', scope.companyId)
+    .eq('note_type', 'lead_update')
+    .eq('metadata->>kind', NOTE_KIND_APPOINTMENT_REQUEST)
+    .order('created_at', { ascending: false })
+    .limit(200);
+  if (notesErr) throw notesErr;
+  const notes = noteRows || [];
+  if (notes.length === 0) return { items: [] };
+
+  const conversationIds = [...new Set(notes.map((n: any) => n.conversation_id))];
+  const { data: convRows, error: convErr } = await db
+    .from('conversations')
+    .select('id, contact_id')
+    .eq('company_id', scope.companyId)
+    .in('id', conversationIds);
+  if (convErr) throw convErr;
+  const conversations = convRows || [];
+
+  const contactIds = [...new Set(conversations.map((c: any) => c.contact_id))];
+  const customers = await loadAppointmentCustomers(db, scope.companyId, contactIds);
+
+  const oldest = notes[notes.length - 1].created_at;
+  const { data: apptRows, error: apptErr } = await db
+    .from('appointments')
+    .select('contact_id, status, created_at')
+    .eq('company_id', scope.companyId)
+    .in('contact_id', contactIds)
+    .gte('created_at', oldest);
+  if (apptErr) throw apptErr;
+
+  const items = buildPendingAppointmentRequests(notes as any, conversations as any, customers, (apptRows || []) as any);
+  return { items: items.slice(0, 50) };
 }
 
 export async function createAppointment(

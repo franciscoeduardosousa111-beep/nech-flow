@@ -51,8 +51,16 @@ function toForm(a: Appointment | null, timeZone: string, defaultDate: string): F
   };
 }
 
+/** Dados vindos de um pedido de horário do robô. A equipe revisa antes de salvar. */
+export type AppointmentPrefill = {
+  contact: { id: string; name: string };
+  service: string;
+  notes: string;
+};
+
 type Props = {
   initial: Appointment | null;
+  prefill?: AppointmentPrefill | null;
   timeZone: string;
   defaultDate: string;
   token: string;
@@ -66,6 +74,7 @@ type Props = {
 
 export function AppointmentForm({
   initial,
+  prefill = null,
   timeZone,
   defaultDate,
   token,
@@ -76,8 +85,13 @@ export function AppointmentForm({
   onValidationError,
   onSubmit,
 }: Props) {
-  const [form, setForm] = useState<FormState>(() => toForm(initial, timeZone, defaultDate));
-  const [picked, setPicked] = useState<{ id: string; name: string } | null>(null);
+  const [form, setForm] = useState<FormState>(() => {
+    const base = toForm(initial, timeZone, defaultDate);
+    return !initial && prefill ? { ...base, service: prefill.service, notes: prefill.notes } : base;
+  });
+  const [picked, setPicked] = useState<{ id: string; name: string } | null>(() =>
+    !initial && prefill ? prefill.contact : null
+  );
 
   const change = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((f) => ({ ...f, [key]: value }));

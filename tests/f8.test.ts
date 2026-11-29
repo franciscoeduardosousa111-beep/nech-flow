@@ -5,7 +5,9 @@ import {
   WIDGET_REQUEST_LIMITS,
   appointmentRequestKey,
   appointmentRequestNote,
+  buildPendingAppointmentRequests,
   parseAppointmentRequest,
+  readAppointmentRequestNote,
 } from '../server/widgetRequests';
 import { recordWidgetMessageAndLead } from '../server/tenantRepository';
 import { buildSystemPrompt } from '../src/utils/promptGenerator';
@@ -227,8 +229,88 @@ async function main() {
     assert.ok(!repo.includes('reconcileSameCompanyPhoneContact'));
   });
 
+  // ---- F8 (parte 2) ----
+  const customerOf = (id: string, anonymized = false) =>
+    new Map([[id, { id, name: 'Cliente de Teste', phone: '5588999990000', anonymized }]]);
+  const noteRow = (id: string, conversation: string, createdAt: string, service = 'Limpeza', preference = 'sexta de manhã') => ({
+    id,
+    conversation_id: conversation,
+    content: appointmentRequestNote({ service, preference }),
+    metadata: {},
+    created_at: createdAt,
+  });
+  const convs = [{ id: CONVERSATION, contact_id: CUSTOMER }];
+
+  await test('Pedido novo guarda serviço e preferência nos metadados da nota', async () => {
+    const db = createDb();
+    await send(db, { appointmentRequest: fullRequest });
+    const note = db.tables.conversation_crm_notes.find((n) => n.metadata.kind === 'appointment_request');
+    assert.ok(note);
+    assert.equal(typeof note!.metadata.service, 'string');
+    assert.equal(typeof note!.metadata.preference, 'string');
+    assert.ok(note!.metadata.service.length > 0 && note!.metadata.preference.length > 0);
+  });
+
+  await test('Notas antigas (só texto) ainda são lidas; texto qualquer é recusado', () => {
+    const old = readAppointmentRequestNote(appointmentRequestNote({ service: 'Avaliação. Inicial', preference: 'terça à tarde' }));
+    assert.deepEqual(old, { service: 'Avaliação. Inicial', preference: 'terça à tarde' });
+    assert.equal(readAppointmentRequestNote('Nota qualquer da equipe'), null);
+    assert.equal(readAppointmentRequestNote(null), null);
+  });
+
+  await test('Lista de pedidos: só o mais recente da conversa, e só enquanto pendente', () => {
+    const notes = [
+      noteRow('n1', CONVERSATION, '2026-11-01T10:00:00Z', 'Limpeza', 'segunda'),
+      noteRow('n2', CONVERSATION, '2026-11-02T10:00:00Z', 'Limpeza', 'sexta'),
+    ];
+    const list = buildPendingAppointmentRequests(notes, convs, customerOf(CUSTOMER), []);
+    assert.equal(list.length, 1);
+    assert.equal(list[0].id, 'n2');
+    assert.equal(list[0].preference, 'sexta');
+  });
+
+  await test('Pedido sai da lista com agendamento posterior; cancelado ou anterior não conta', () => {
+    const notes = [noteRow('n1', CONVERSATION, '2026-11-02T10:00:00Z')];
+    const run = (appts: Array<{ contact_id: string; status: string; created_at: string }>) =>
+      buildPendingAppointmentRequests(notes, convs, customerOf(CUSTOMER), appts).length;
+    assert.equal(run([{ contact_id: CUSTOMER, status: 'scheduled', created_at: '2026-11-02T11:00:00Z' }]), 0);
+    assert.equal(run([{ contact_id: CUSTOMER, status: 'cancelled', created_at: '2026-11-02T11:00:00Z' }]), 1);
+    assert.equal(run([{ contact_id: CUSTOMER, status: 'scheduled', created_at: '2026-11-01T09:00:00Z' }]), 1);
+    assert.equal(run([{ contact_id: VISITOR, status: 'scheduled', created_at: '2026-11-02T11:00:00Z' }]), 1);
+  });
+
+  await test('Cliente anonimizado ou ausente não aparece na lista de pedidos', () => {
+    const notes = [noteRow('n1', CONVERSATION, '2026-11-02T10:00:00Z')];
+    assert.equal(buildPendingAppointmentRequests(notes, convs, customerOf(CUSTOMER, true), []).length, 0);
+    assert.equal(buildPendingAppointmentRequests(notes, convs, new Map(), []).length, 0);
+    assert.equal(buildPendingAppointmentRequests(notes, [], customerOf(CUSTOMER), []).length, 0);
+  });
+
+  await test('Rota, filtro por empresa e botão que abre o agendamento preenchido existem', () => {
+    const read = (f: string) => fs.readFileSync(path.join(process.cwd(), f), 'utf8');
+    assert.ok(read('server.ts').includes("'/api/companies/:companyId/appointment-requests'"));
+    const repo = read('server/tenantRepository.ts');
+    const start = repo.indexOf('export async function listAppointmentRequests');
+    const body = repo.slice(start, repo.indexOf('export async function createAppointment', start));
+    assert.ok(body.includes("assertCompanyScope(actor, companyId, ['company_admin', 'company_agent', 'company_viewer'])"));
+    // notas, conversas e agendamentos aqui; os contatos são filtrados dentro de loadAppointmentCustomers.
+    assert.equal((body.match(/\.eq\('company_id', scope\.companyId\)/g) || []).length, 3);
+    const panel = read('src/components/agenda/AgendaPanel.tsx');
+    assert.ok(panel.includes('startFromRequest') && panel.includes('prefill={prefill}'));
+  });
+
+  await test('Migração 014 apaga mensagens e notas só da empresa e do contato informados', () => {
+    const sql = fs.readFileSync(path.join(process.cwd(), 'supabase/migrations/014_f8_lgpd_conversations.sql'), 'utf8');
+    assert.ok(sql.includes('DELETE FROM public.messages'));
+    assert.ok(sql.includes('DELETE FROM public.conversation_crm_notes'));
+    assert.ok(sql.includes("has_company_role(p_company_id, ARRAY['company_admin'])"));
+    assert.ok(sql.indexOf('has_company_role') < sql.indexOf('DELETE FROM public.messages'));
+    // mensagens, notas e pedidos de atendente (handovers) passam pela conversa da empresa informada.
+    assert.equal((sql.match(/c\.company_id = p_company_id/g) || []).length, 3);
+  });
+
   const passed = results.filter(Boolean).length;
-  console.log(`\nResumo F8 (parte 1): ${passed}/${results.length} testes aprovados.`);
+  console.log(`\nResumo F8 (partes 1 e 2): ${passed}/${results.length} testes aprovados.`);
   if (passed !== results.length) process.exit(1);
 }
 

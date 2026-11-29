@@ -27,10 +27,11 @@ import {
   timeInZone,
   todayInZone,
 } from '../../lib/zonedTime';
-import type { Appointment, AppointmentStatus } from '../../types';
-import { AppointmentForm } from './AppointmentForm';
+import type { Appointment, AppointmentRequestItem, AppointmentStatus } from '../../types';
+import { AppointmentForm, type AppointmentPrefill } from './AppointmentForm';
 import {
   createAppointmentRequest,
+  fetchAppointmentRequests,
   fetchAppointments,
   fetchCompanyTimeZone,
   updateAppointmentRequest,
@@ -63,6 +64,9 @@ export function AgendaPanel() {
   const [reloadKey, setReloadKey] = useState(0);
 
   const [creating, setCreating] = useState(false);
+  const [prefill, setPrefill] = useState<AppointmentPrefill | null>(null);
+  const [requests, setRequests] = useState<AppointmentRequestItem[]>([]);
+  const [requestsError, setRequestsError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -125,6 +129,37 @@ export function AgendaPanel() {
       cancelled = true;
     };
   }, [authAccessToken, activeCompanyId, tz, rangeStart, rangeDays, reloadKey]);
+
+  // 3) Pedidos de horário do robô que ainda esperam a equipe. Uma falha aqui não derruba a agenda.
+  useEffect(() => {
+    if (!authAccessToken || !activeCompanyId) return;
+    let cancelled = false;
+    fetchAppointmentRequests(authAccessToken, activeCompanyId)
+      .then((data) => {
+        if (cancelled) return;
+        setRequests(data.items);
+        setRequestsError(null);
+      })
+      .catch((err: any) => {
+        if (cancelled) return;
+        setRequests([]);
+        setRequestsError(err?.message || 'Não foi possível carregar os pedidos de horário.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authAccessToken, activeCompanyId, reloadKey]);
+
+  const startFromRequest = (r: AppointmentRequestItem) => {
+    setPrefill({
+      contact: { id: r.contact_id, name: r.customer.name },
+      service: r.service,
+      notes: `Pedido pelo site. Preferência do cliente: ${r.preference}.`,
+    });
+    setCreating(true);
+    setEditingId(null);
+    setFormError(null);
+  };
 
   const days = useMemo(() => {
     if (!rangeStart) return [];
@@ -235,6 +270,7 @@ export function AgendaPanel() {
             disabled={!tz || !date}
             onClick={() => {
               setCreating((v) => !v);
+              setPrefill(null);
               setEditingId(null);
               setFormError(null);
             }}
@@ -247,19 +283,60 @@ export function AgendaPanel() {
 
       <p className="text-sm font-semibold capitalize text-gray-800">{heading}</p>
 
+      {requestsError && <ErrorBox message={requestsError} />}
+      {requests.length > 0 && (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
+          <h3 className="text-sm font-bold text-amber-900">Pedidos de horário ({requests.length})</h3>
+          <p className="mb-3 text-xs text-amber-800">
+            Pedidos feitos pelo robô do site. Nada foi marcado: confira a disponibilidade antes de agendar.
+          </p>
+          <ul className="space-y-2">
+            {requests.map((r) => (
+              <li
+                key={r.id}
+                className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-white px-3 py-2"
+              >
+                <div className="min-w-0 flex-1 text-xs text-gray-700">
+                  <p className="font-semibold text-gray-900">{r.customer.name}</p>
+                  <p>
+                    {r.service} · preferência: {r.preference}
+                  </p>
+                  {r.customer.phone && <p className="text-gray-500">{r.customer.phone}</p>}
+                </div>
+                {canWrite && (
+                  <button
+                    type="button"
+                    disabled={!tz || !date}
+                    onClick={() => startFromRequest(r)}
+                    className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                  >
+                    Agendar
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {creating && canWrite && tz && date && authAccessToken && activeCompanyId && (
         <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
           <h3 className="mb-3 text-sm font-bold text-gray-900">Novo agendamento</h3>
           {formError && <ErrorBox message={formError} />}
+          <React.Fragment key={prefill ? `pedido-${prefill.contact.id}-${prefill.service}` : 'novo'}>
           <AppointmentForm
             initial={null}
+            prefill={prefill}
             timeZone={tz}
             defaultDate={date}
             token={authAccessToken}
             companyId={activeCompanyId}
             saving={saving}
             submitLabel="Agendar"
-            onCancel={() => setCreating(false)}
+            onCancel={() => {
+              setCreating(false);
+              setPrefill(null);
+            }}
             onValidationError={setFormError}
             onSubmit={async (payload) => {
               setSaving(true);
@@ -267,6 +344,7 @@ export function AgendaPanel() {
               try {
                 const created = await createAppointmentRequest(authAccessToken, activeCompanyId, payload);
                 setCreating(false);
+                setPrefill(null);
                 setDate(dateInZone(created.starts_at, tz));
                 setReloadKey((k) => k + 1);
               } catch (err: any) {
@@ -276,6 +354,7 @@ export function AgendaPanel() {
               }
             }}
           />
+          </React.Fragment>
         </div>
       )}
 
