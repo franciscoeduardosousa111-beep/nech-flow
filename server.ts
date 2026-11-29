@@ -96,6 +96,7 @@ import {
   listFinancialAccounts,
   setFinancialAccountActive,
 } from './server/financialAccountsRepository';
+import { getBusinessIndicators } from './server/businessIndicatorsRepository';
 import { getSalesGoalProgress, setSalesGoal } from './server/salesGoalsRepository';
 import {
   addStockMovement,
@@ -1544,6 +1545,20 @@ app.patch('/api/companies/:companyId/team/:memberId', sameOriginTestGuard, confi
     return res.json(member);
   } catch (err: any) {
     return handleTenantRouteError(res, err, 'Erro ao atualizar membro da equipe.');
+  }
+});
+
+app.get('/api/companies/:companyId/indicators/business', sameOriginTestGuard, requireAuth, async (req, res) => {
+  try {
+    const result = await getBusinessIndicators(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.query as Record<string, unknown>
+    );
+    return res.json(result);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao consultar os indicadores do negócio.');
   }
 });
 

@@ -23,6 +23,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { StatCard } from './ui/StatCard';
+import { BusinessIndicators } from './dashboard/BusinessIndicators';
 import {
   BusinessConfig,
   CompanyIndicatorsPayload,
@@ -709,6 +710,11 @@ export function CompanyDashboardPanel({
           )}
         </div>
       </div>
+
+      {/* Indicadores REAIS de financeiro, agenda e clientes: empresa logada, administrador e atendente */}
+      {isAuthenticatedCompany && !isReadOnlyRole && authAccessToken && activeCompanyId && (
+        <BusinessIndicators token={authAccessToken} companyId={activeCompanyId} />
+      )}
 
       {/* Prévia de módulos ainda não disponíveis: somente no Sandbox, sempre marcada como exemplo */}
       {!isAuthenticatedCompany && (
