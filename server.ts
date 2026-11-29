@@ -49,6 +49,8 @@ import {
   listCommercialPlansAdmin,
   listCompanyInboxConversations,
   listCompanyMembersForAdmin,
+  listCompanyTeam,
+  updateCompanyMember,
   listLeadsForCompany,
   listSupportRequestsAdmin,
   recordAiUsageEventIfConfigured,
@@ -1481,6 +1483,34 @@ app.get('/api/companies/:companyId/members', sameOriginTestGuard, requireAuth, a
     return res.json({ members });
   } catch (err: any) {
     return handleTenantRouteError(res, err, 'Erro ao consultar equipe da empresa.');
+  }
+});
+
+app.get('/api/companies/:companyId/team', sameOriginTestGuard, requireAuth, async (req, res) => {
+  try {
+    const team = await listCompanyTeam(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId
+    );
+    return res.json(team);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao consultar a equipe da empresa.');
+  }
+});
+
+app.patch('/api/companies/:companyId/team/:memberId', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  try {
+    const member = await updateCompanyMember(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.params.memberId,
+      req.body
+    );
+    return res.json(member);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao atualizar membro da equipe.');
   }
 });
 

@@ -720,3 +720,24 @@ export interface AppointmentListResult {
   /** Verdadeiro quando o período tinha mais agendamentos do que o limite da lista. */
   truncated: boolean;
 }
+
+// F10: equipe da empresa.
+export interface TeamMember {
+  id: string;
+  user_id: string;
+  role: CompanyRole;
+  is_active: boolean;
+  created_at: string;
+  /** Nome e e-mail vêm do cadastro da plataforma; podem faltar. */
+  full_name: string | null;
+  email: string | null;
+  /** Verdadeiro quando este membro é a própria pessoa logada. */
+  is_self: boolean;
+}
+
+export interface TeamListResult {
+  members: TeamMember[];
+  activeCount: number;
+  /** Limite de membros ativos do plano; null quando desconhecido. */
+  maxTeamMembers: number | null;
+}

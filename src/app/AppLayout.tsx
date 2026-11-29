@@ -18,6 +18,7 @@ import {
   Settings,
   Users,
   CalendarDays,
+  UsersRound,
 } from 'lucide-react';
 import { NICHE_PRESETS } from '../data/presets';
 import { useSession } from './SessionProvider';
@@ -68,6 +69,9 @@ export function AppLayout() {
       ? [{ label: 'Plataforma', to: '/plataforma', group: 'Plataforma', icon: <Landmark className={iconClass} /> }]
       : []),
     { label: 'Dados da empresa', to: '/ajustes', group: 'Conta', icon: <Settings className={iconClass} /> },
+    ...(isAuthenticatedWorkspace && (currentWorkspaceRole === 'company_admin' || currentWorkspaceRole === 'superadmin_nech')
+      ? [{ label: 'Equipe', to: '/equipe', group: 'Conta', icon: <UsersRound className={iconClass} /> }]
+      : []),
     { label: 'Acesso e perfis', to: '/login', group: 'Conta', icon: <UserCog className={iconClass} /> },
   ];
 

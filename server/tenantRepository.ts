@@ -33,6 +33,8 @@ import {
   SubscriptionStatus,
   SupportRequestRecord,
   SystemLogRecord,
+  TeamListResult,
+  TeamMember,
   TenantActor,
   WebWidgetChannelView,
   WebhookConfig,
@@ -41,6 +43,12 @@ import {
   WidgetVisibleMessage,
 } from '../src/types';
 import { normalizePhone } from './customers';
+import {
+  TeamRuleError,
+  assertTeamChangeAllowed,
+  isTeamRole,
+  validateTeamPatch,
+} from './team';
 import {
   HUMAN_REQUESTED_NOTE,
   NOTE_KIND_APPOINTMENT_REQUEST,
@@ -1011,6 +1019,153 @@ export async function listCompanyMembersForAdmin(
 
   if (error) throw error;
   return (data || []) as any;
+}
+
+// ============================================================================
+// F10: EQUIPE DA EMPRESA (papel e ativação; sem exclusão)
+// ============================================================================
+
+async function readPlanMaxTeamMembers(db: any, companyId: string): Promise<number | null> {
+  const { data: company, error } = await db
+    .from('companies')
+    .select('plan_tier')
+    .eq('id', companyId)
+    .maybeSingle();
+  if (error || !company) return null;
+  const { data: plan } = await db
+    .from('commercial_plans')
+    .select('max_team_members')
+    .eq('id', (company as any).plan_tier)
+    .maybeSingle();
+  const fromDb = Number((plan as any)?.max_team_members);
+  if (Number.isFinite(fromDb) && fromDb >= 1) return Math.round(fromDb);
+  const fallback = DEFAULT_COMMERCIAL_PLANS.find((p) => p.id === (company as any).plan_tier);
+  return fallback ? fallback.max_team_members : null;
+}
+
+export async function listCompanyTeam(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string
+): Promise<TeamListResult> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin']);
+  const db = getSupabaseUserClient(accessToken);
+
+  const { data, error } = await db
+    .from('company_members')
+    .select('id, user_id, role, is_active, created_at')
+    .eq('company_id', scope.companyId)
+    .order('created_at', { ascending: true });
+  if (error) throw error;
+
+  const rows = (data || []) as Array<{ id: string; user_id: string; role: CompanyRole; is_active: boolean; created_at: string }>;
+
+  // Nome e e-mail: lidos só dos usuários que já são membros DESTA empresa.
+  const profileById = new Map<string, { full_name: string | null; email: string | null }>();
+  if (rows.length > 0) {
+    const adminDb = getSupabaseAdminClient();
+    const { data: profiles, error: profileError } = await adminDb
+      .from('platform_profiles')
+      .select('id, full_name, email')
+      .in('id', rows.map((r) => r.user_id));
+    if (profileError) throw profileError;
+    for (const p of (profiles || []) as any[]) {
+      profileById.set(p.id, { full_name: p.full_name || null, email: p.email || null });
+    }
+  }
+
+  const members: TeamMember[] = rows.map((r) => ({
+    id: r.id,
+    user_id: r.user_id,
+    role: r.role,
+    is_active: r.is_active,
+    created_at: r.created_at,
+    full_name: profileById.get(r.user_id)?.full_name ?? null,
+    email: profileById.get(r.user_id)?.email ?? null,
+    is_self: r.user_id === actor.userId,
+  }));
+
+  return {
+    members,
+    activeCount: members.filter((m) => m.is_active).length,
+    maxTeamMembers: await readPlanMaxTeamMembers(db, scope.companyId),
+  };
+}
+
+export async function updateCompanyMember(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  memberId: string,
+  body: unknown
+): Promise<TeamMember> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin']);
+  const validMemberId = assertValidUuid(memberId, 'member_id');
+  const db = getSupabaseUserClient(accessToken);
+
+  try {
+    const patch = validateTeamPatch(body);
+
+    const { data: all, error: listError } = await db
+      .from('company_members')
+      .select('id, user_id, role, is_active')
+      .eq('company_id', scope.companyId);
+    if (listError) throw listError;
+
+    const rows = (all || []) as Array<{ id: string; user_id: string; role: string; is_active: boolean }>;
+    const target = rows.find((r) => r.id === validMemberId);
+    if (!target || !isTeamRole(target.role)) {
+      throw new TenantAccessError(404, 'MEMBER_NOT_FOUND', 'Membro não encontrado nesta empresa.');
+    }
+
+    assertTeamChangeAllowed({
+      actorUserId: actor.userId,
+      actorIsSuperadmin: actor.globalRole === 'superadmin_nech',
+      target: { id: target.id, user_id: target.user_id, role: target.role, is_active: target.is_active },
+      patch,
+      activeAdminCount: rows.filter((r) => r.is_active && r.role === 'company_admin').length,
+      activeMemberCount: rows.filter((r) => r.is_active).length,
+      maxTeamMembers: await readPlanMaxTeamMembers(db, scope.companyId),
+    });
+
+    const fields: Record<string, unknown> = {};
+    if (patch.role !== undefined) fields.role = patch.role;
+    if (patch.is_active !== undefined) fields.is_active = patch.is_active;
+
+    const { data: updated, error: updateError } = await db
+      .from('company_members')
+      .update(fields)
+      .eq('id', validMemberId)
+      .eq('company_id', scope.companyId)
+      .select('id, user_id, role, is_active, created_at')
+      .maybeSingle();
+    if (updateError) throw updateError;
+    if (!updated) {
+      throw new TenantAccessError(404, 'MEMBER_NOT_FOUND', 'Membro não encontrado nesta empresa.');
+    }
+
+    // Log só com ids e nomes de campos (sem nome nem e-mail).
+    console.log(
+      `[team] membro ${validMemberId} da empresa ${scope.companyId} alterado por ${actor.userId}: ${Object.keys(fields).join(', ')}`
+    );
+
+    const u = updated as any;
+    return {
+      id: u.id,
+      user_id: u.user_id,
+      role: u.role,
+      is_active: u.is_active,
+      created_at: u.created_at,
+      full_name: null,
+      email: null,
+      is_self: u.user_id === actor.userId,
+    };
+  } catch (err) {
+    if (err instanceof TeamRuleError) {
+      throw new TenantAccessError(err.statusCode, err.code, err.message);
+    }
+    throw err;
+  }
 }
 
 export async function deleteCompanyLead(
