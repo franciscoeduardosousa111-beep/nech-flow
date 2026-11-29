@@ -109,6 +109,39 @@ import {
   updateCatalogItem,
   updatePriceTable,
 } from './server/catalogRepository';
+// ▼▼▼ ORÇAMENTOS — IMPORTS NOVOS ▼▼▼
+import {
+  addQuoteItem,
+  createQuote,
+  listQuoteItems,
+  listQuotesForCustomer,
+  removeQuoteItem,
+  updateQuoteStatus,
+} from './server/quotesRepository';
+import {
+  createDocument,
+  listDocumentsForCustomer,
+  updateDocument,
+} from './server/documentsRepository';
+import { validateDocumentCreate, validateDocumentUpdate } from './server/documents';
+import {
+  createQuestionnaire,
+  createTemplate,
+  deleteTemplate,
+  finalizeQuestionnaire,
+  listQuestionnairesForCustomer,
+  listTemplates,
+  updateAnswers,
+  updateTemplate,
+} from './server/questionnairesRepository';
+import {
+  validateAnswers,
+  validateQuestionnaireCreate,
+  validateStatus as validateQuestionnaireStatus,
+  validateTemplateInput,
+} from './server/questionnaires';
+import { validateQuoteInput, validateQuoteItem, validateStatus } from './server/quotes';
+// ▲▲▲ FIM ORÇAMENTOS — IMPORTS ▲▲▲
 import { getSalesGoalProgress, setSalesGoal } from './server/salesGoalsRepository';
 import {
   addStockMovement,
@@ -2256,6 +2289,236 @@ app.put('/api/companies/:companyId/customers/:customerId/price-table', sameOrigi
     return handleTenantRouteError(res, err, 'Erro ao salvar a tabela de preço do cliente.');
   }
 });
+
+// ▼▼▼ ORÇAMENTOS — 6 ROTAS NOVAS ▼▼▼
+app.get('/api/companies/:companyId/customers/:customerId/quotes', sameOriginTestGuard, requireAuth, async (req, res) => {
+  try {
+    const quotes = await listQuotesForCustomer(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.params.customerId,
+    );
+    return res.json({ quotes });
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao listar orçamentos.');
+  }
+});
+
+app.post('/api/companies/:companyId/customers/:customerId/quotes', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  const v = validateQuoteInput(req.body);
+  if ('error' in v) {
+    return res.status(400).json({ code: 'INVALID_QUOTE', error: v.error });
+  }
+  try {
+    const quote = await createQuote(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.params.customerId,
+      v.value,
+    );
+    return res.status(201).json({ quote });
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao criar orçamento.');
+  }
+});
+
+app.patch('/api/companies/:companyId/quotes/:quoteId', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  const status = validateStatus((req.body ?? {}).status);
+  if (!status) return res.status(400).json({ code: 'INVALID_STATUS', error: 'status invalido' });
+  try {
+    const quote = await updateQuoteStatus(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.params.quoteId,
+      status,
+    );
+    return res.json({ quote });
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao atualizar orçamento.');
+  }
+});
+
+app.get('/api/companies/:companyId/quotes/:quoteId/items', sameOriginTestGuard, requireAuth, async (req, res) => {
+  try {
+    const items = await listQuoteItems(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.params.quoteId,
+    );
+    return res.json({ items });
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao listar itens do orçamento.');
+  }
+});
+
+app.post('/api/companies/:companyId/quotes/:quoteId/items', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  const v = validateQuoteItem(req.body);
+  if ('error' in v) {
+    return res.status(400).json({ code: 'INVALID_QUOTE_ITEM', error: v.error });
+  }
+  try {
+    const item = await addQuoteItem(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.params.quoteId,
+      v.value,
+    );
+    return res.status(201).json({ item });
+  } catch (err: any) {
+    const msg = String(err?.message ?? '');
+    if (msg.includes('nao esta em aberto')) {
+      return res.status(409).json({ code: 'QUOTE_NOT_OPEN', error: 'Orçamento não está em aberto.' });
+    }
+    return handleTenantRouteError(res, err, 'Erro ao adicionar item.');
+  }
+});
+
+app.delete('/api/companies/:companyId/quotes/:quoteId/items/:itemId', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  try {
+    await removeQuoteItem(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.params.quoteId,
+      req.params.itemId,
+    );
+    return res.status(204).end();
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao remover item.');
+  }
+});
+// ▲▲▲ FIM ORÇAMENTOS — 6 ROTAS ▲▲▲
+
+// ▼▼▼ QUESTIONÁRIOS — MODELOS (Ajustes) ▼▼▼
+app.get('/api/companies/:companyId/questionnaire-templates', sameOriginTestGuard, requireAuth, async (req, res) => {
+  try {
+    const templates = await listTemplates(req.authContext!.actor, req.authContext!.accessToken, req.params.companyId);
+    return res.json({ templates });
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao listar modelos de questionário.');
+  }
+});
+
+app.post('/api/companies/:companyId/questionnaire-templates', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  const v = validateTemplateInput(req.body);
+  if ('error' in v) return res.status(400).json({ code: 'INVALID_TEMPLATE', error: v.error });
+  try {
+    const template = await createTemplate(req.authContext!.actor, req.authContext!.accessToken, req.params.companyId, v.value);
+    return res.status(201).json({ template });
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao criar modelo de questionário.');
+  }
+});
+
+app.patch('/api/companies/:companyId/questionnaire-templates/:templateId', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  const v = validateTemplateInput(req.body);
+  if ('error' in v) return res.status(400).json({ code: 'INVALID_TEMPLATE', error: v.error });
+  try {
+    const template = await updateTemplate(req.authContext!.actor, req.authContext!.accessToken, req.params.companyId, req.params.templateId, v.value);
+    return res.json({ template });
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao atualizar modelo de questionário.');
+  }
+});
+
+app.delete('/api/companies/:companyId/questionnaire-templates/:templateId', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  try {
+    await deleteTemplate(req.authContext!.actor, req.authContext!.accessToken, req.params.companyId, req.params.templateId);
+    return res.status(204).end();
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao remover modelo de questionário.');
+  }
+});
+// ▲▲▲ FIM QUESTIONÁRIOS — MODELOS ▲▲▲
+
+// ▼▼▼ QUESTIONÁRIOS — PREENCHIMENTOS (ficha) ▼▼▼
+app.get('/api/companies/:companyId/customers/:customerId/questionnaires', sameOriginTestGuard, requireAuth, async (req, res) => {
+  try {
+    const questionnaires = await listQuestionnairesForCustomer(req.authContext!.actor, req.authContext!.accessToken, req.params.companyId, req.params.customerId);
+    return res.json({ questionnaires });
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao listar questionários.');
+  }
+});
+
+app.post('/api/companies/:companyId/customers/:customerId/questionnaires', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  const v = validateQuestionnaireCreate(req.body);
+  if ('error' in v) return res.status(400).json({ code: 'INVALID_QUESTIONNAIRE', error: v.error });
+  try {
+    const questionnaire = await createQuestionnaire(
+      req.authContext!.actor, req.authContext!.accessToken,
+      req.params.companyId, req.params.customerId,
+      v.value.template_id, v.value.filled_by, v.value.filled_at,
+    );
+    return res.status(201).json({ questionnaire });
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao criar questionário.');
+  }
+});
+
+app.patch('/api/companies/:companyId/questionnaires/:questionnaireId', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  const statusRaw = (req.body ?? {}).status;
+  if (statusRaw !== undefined) {
+    const status = validateQuestionnaireStatus(statusRaw);
+    if (!status) return res.status(400).json({ code: 'INVALID_STATUS', error: 'status invalido' });
+    if (status === 'finalized') {
+      try {
+        const q = await finalizeQuestionnaire(req.authContext!.actor, req.authContext!.accessToken, req.params.companyId, req.params.questionnaireId);
+        return res.json({ questionnaire: q });
+      } catch (err: any) {
+        return handleTenantRouteError(res, err, 'Erro ao finalizar questionário.');
+      }
+    }
+    return res.status(400).json({ code: 'INVALID_STATUS', error: 'reenvio para rascunho nao permitido' });
+  }
+  const v = validateAnswers(req.body);
+  if ('error' in v) return res.status(400).json({ code: 'INVALID_ANSWERS', error: v.error });
+  try {
+    const q = await updateAnswers(req.authContext!.actor, req.authContext!.accessToken, req.params.companyId, req.params.questionnaireId, v.value);
+    return res.json({ questionnaire: q });
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao salvar respostas.');
+  }
+});
+// ▲▲▲ FIM QUESTIONÁRIOS — PREENCHIMENTOS ▲▲▲
+
+// ▼▼▼ DOCUMENTOS ▼▼▼
+app.get('/api/companies/:companyId/customers/:customerId/documents', sameOriginTestGuard, requireAuth, async (req, res) => {
+  try {
+    const documents = await listDocumentsForCustomer(req.authContext!.actor, req.authContext!.accessToken, req.params.companyId, req.params.customerId);
+    return res.json({ documents });
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao listar documentos.');
+  }
+});
+
+app.post('/api/companies/:companyId/customers/:customerId/documents', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  const v = validateDocumentCreate(req.body);
+  if ('error' in v) return res.status(400).json({ code: 'INVALID_DOCUMENT', error: v.error });
+  try {
+    const document = await createDocument(req.authContext!.actor, req.authContext!.accessToken, req.params.companyId, req.params.customerId, v.value);
+    return res.status(201).json({ document });
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao criar documento.');
+  }
+});
+
+app.patch('/api/companies/:companyId/documents/:documentId', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  const v = validateDocumentUpdate(req.body);
+  if ('error' in v) return res.status(400).json({ code: 'INVALID_DOCUMENT', error: v.error });
+  try {
+    const document = await updateDocument(req.authContext!.actor, req.authContext!.accessToken, req.params.companyId, req.params.documentId, v.value);
+    return res.json({ document });
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao atualizar documento.');
+  }
+});
+// ▲▲▲ FIM DOCUMENTOS ▲▲▲
 
 app.get('/api/companies/:companyId/sales-goal', sameOriginTestGuard, requireAuth, async (req, res) => {
   try {

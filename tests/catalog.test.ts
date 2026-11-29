@@ -48,7 +48,8 @@ function must<T>(r: { ok: true; value: T } | { ok: false; code: string; message:
 }
 function failCode(r: { ok: true; value: unknown } | { ok: false; code: string; message: string }): string {
   if (r.ok) throw new Error('esperava falha, veio sucesso');
-  return r.code;
+  if ('code' in r) return r.code;
+return 'UNKNOWN';
 }
 
 async function main() {

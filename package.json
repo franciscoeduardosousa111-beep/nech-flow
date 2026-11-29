@@ -25,9 +25,12 @@
     "test:debits": "tsx tests/debits.test.ts",
     "test:agenda-mes": "tsx tests/agendaMonth.test.ts",
     "test:indicators": "tsx tests/businessIndicators.test.ts",
+    "test:quotes": "vitest run tests/quotes.test.ts",
     "test:catalog": "tsx tests/catalog.test.ts",
     "test:f8": "tsx tests/f8.test.ts",
-    "test:f10": "tsx tests/f10.test.ts"
+    "test:f10": "tsx tests/f10.test.ts",
+    "test:questionnaires": "vitest run tests/questionnaires.test.ts",
+    "test:documents": "vitest run tests/documents.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
@@ -52,6 +55,7 @@
     "tailwindcss": "^4.1.14",
     "tsx": "^4.21.0",
     "typescript": "~5.8.2",
-    "vite": "^6.2.3"
+    "vite": "^6.2.3",
+    "vitest": "^5.1.2"
   }
 }

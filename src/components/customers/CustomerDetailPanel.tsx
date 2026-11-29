@@ -13,6 +13,17 @@ import { CustomerForm } from './CustomerForm';
 import { CustomerPriceTable } from './CustomerPriceTable';
 import { HealthDataNotice } from './HealthDataNotice';
 import { fetchCustomer, updateCustomerRequest, type CustomerWritePayload } from './customersApi';
+import { CustomerQuotes } from './CustomerQuotes';
+import { CustomerQuestionnaires } from './CustomerQuestionnaires';
+import { CustomerDocuments } from './CustomerDocuments';
+
+type TabKey =
+  | 'dados'
+  | 'agendamentos'
+  | 'debitos'
+  | 'orcamentos'
+  | 'questionarios'
+  | 'documentos';
 
 export function CustomerDetailPanel({ customerId }: { customerId: string }) {
   const { authAccessToken, activeCompanyId, isAuthenticatedWorkspace, currentWorkspaceRole } = useSession();
@@ -29,7 +40,7 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  const [tab, setTab] = useState<'dados' | 'agendamentos' | 'debitos'>('dados');
+  const [tab, setTab] = useState<TabKey>('dados');
   const appointments = useCustomerAppointments(customerId);
 
   useEffect(() => {
@@ -94,22 +105,35 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
 
   const readOnly = !canWrite || Boolean(customer?.anonymized);
 
-  // Débitos: mesma regra do Financeiro (administrador e atendente), só em vertical que usa o módulo.
   const canSeeDebits =
     (currentWorkspaceRole === 'company_admin' ||
       currentWorkspaceRole === 'company_agent' ||
       currentWorkspaceRole === 'superadmin_nech') &&
     vertical.abasFicha.includes('debitos') &&
     temModulo(vertical, 'financeiro');
-  // Tabela de preço do cliente: mesma regra do dinheiro (administrador e atendente), nunca o visualizador.
+
   const canSeePriceTable =
     currentWorkspaceRole === 'company_admin' ||
     currentWorkspaceRole === 'company_agent' ||
     currentWorkspaceRole === 'superadmin_nech';
-  const tabs: Array<readonly ['dados' | 'agendamentos' | 'debitos', string]> = [
+
+  const canSeeQuotes =
+    currentWorkspaceRole === 'company_admin' ||
+    currentWorkspaceRole === 'company_agent' ||
+    currentWorkspaceRole === 'superadmin_nech';
+
+  const nomeAbaOrcamentos =
+    ((vertical.nomesAbas as any).pedidos as string | undefined) ??
+    ((vertical.nomesAbas as any).orcamentos as string | undefined) ??
+    'Orçamentos';
+
+  const tabs: Array<readonly [TabKey, string]> = [
     ['dados', 'Dados'],
     ['agendamentos', vertical.rotulos.agenda],
     ...(canSeeDebits ? [['debitos', vertical.nomesAbas.debitos] as const] : []),
+    ...(canSeeQuotes ? [['orcamentos', nomeAbaOrcamentos] as const] : []),
+    ['questionarios', 'Questionário'],
+    ['documentos', 'Documentos'],
   ];
 
   return (
@@ -242,6 +266,30 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
             <CustomerAppointmentsTab state={appointments.data} loading={appointments.loading} error={appointments.error} />
           )}
           {tab === 'debitos' && canSeeDebits && <CustomerDebitsTab customerId={customer.id} />}
+          {tab === 'orcamentos' && canSeeQuotes && activeCompanyId && authAccessToken && (
+            <CustomerQuotes
+              authToken={authAccessToken}
+              companyId={activeCompanyId}
+              customerId={customer.id}
+              readOnly={readOnly}
+            />
+          )}
+          {tab === 'questionarios' && activeCompanyId && authAccessToken && (
+            <CustomerQuestionnaires
+              authToken={authAccessToken}
+              companyId={activeCompanyId}
+              customerId={customer.id}
+              readOnly={readOnly}
+            />
+          )}
+          {tab === 'documentos' && activeCompanyId && authAccessToken && (
+            <CustomerDocuments
+              authToken={authAccessToken}
+              companyId={activeCompanyId}
+              customerId={customer.id}
+              readOnly={readOnly}
+            />
+          )}
         </>
       )}
     </section>

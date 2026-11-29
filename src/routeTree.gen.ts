@@ -26,6 +26,7 @@ import { Route as NegocioRouteImport } from './routes/negocio'
 import { Route as ObjecoesRouteImport } from './routes/objecoes'
 import { Route as PlataformaRouteImport } from './routes/plataforma'
 import { Route as PromptRouteImport } from './routes/prompt'
+import { Route as QuestionariosRouteImport } from './routes/questionarios'
 import { Route as SimuladorRouteImport } from './routes/simulador'
 import { Route as TabelasRouteImport } from './routes/tabelas'
 import { Route as VendasRouteImport } from './routes/vendas'
@@ -117,6 +118,11 @@ const PromptRoute = PromptRouteImport.update({
   path: '/prompt',
   getParentRoute: () => rootRouteImport,
 } as any)
+const QuestionariosRoute = QuestionariosRouteImport.update({
+  id: '/questionarios',
+  path: '/questionarios',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SimuladorRoute = SimuladorRouteImport.update({
   id: '/simulador',
   path: '/simulador',
@@ -161,6 +167,7 @@ export interface FileRoutesByFullPath {
   '/objecoes': typeof ObjecoesRoute
   '/plataforma': typeof PlataformaRoute
   '/prompt': typeof PromptRoute
+  '/questionarios': typeof QuestionariosRoute
   '/simulador': typeof SimuladorRoute
   '/tabelas': typeof TabelasRoute
   '/vendas': typeof VendasRoute
@@ -185,6 +192,7 @@ export interface FileRoutesByTo {
   '/objecoes': typeof ObjecoesRoute
   '/plataforma': typeof PlataformaRoute
   '/prompt': typeof PromptRoute
+  '/questionarios': typeof QuestionariosRoute
   '/simulador': typeof SimuladorRoute
   '/tabelas': typeof TabelasRoute
   '/vendas': typeof VendasRoute
@@ -210,6 +218,7 @@ export interface FileRoutesById {
   '/objecoes': typeof ObjecoesRoute
   '/plataforma': typeof PlataformaRoute
   '/prompt': typeof PromptRoute
+  '/questionarios': typeof QuestionariosRoute
   '/simulador': typeof SimuladorRoute
   '/tabelas': typeof TabelasRoute
   '/vendas': typeof VendasRoute
@@ -236,6 +245,7 @@ export interface FileRouteTypes {
     | '/objecoes'
     | '/plataforma'
     | '/prompt'
+    | '/questionarios'
     | '/simulador'
     | '/tabelas'
     | '/vendas'
@@ -260,6 +270,7 @@ export interface FileRouteTypes {
     | '/objecoes'
     | '/plataforma'
     | '/prompt'
+    | '/questionarios'
     | '/simulador'
     | '/tabelas'
     | '/vendas'
@@ -284,6 +295,7 @@ export interface FileRouteTypes {
     | '/objecoes'
     | '/plataforma'
     | '/prompt'
+    | '/questionarios'
     | '/simulador'
     | '/tabelas'
     | '/vendas'
@@ -309,6 +321,7 @@ export interface RootRouteChildren {
   ObjecoesRoute: typeof ObjecoesRoute
   PlataformaRoute: typeof PlataformaRoute
   PromptRoute: typeof PromptRoute
+  QuestionariosRoute: typeof QuestionariosRoute
   SimuladorRoute: typeof SimuladorRoute
   TabelasRoute: typeof TabelasRoute
   VendasRoute: typeof VendasRoute
@@ -437,6 +450,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PromptRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/questionarios': {
+      id: '/questionarios'
+      path: '/questionarios'
+      fullPath: '/questionarios'
+      preLoaderRoute: typeof QuestionariosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/simulador': {
       id: '/simulador'
       path: '/simulador'
@@ -493,6 +513,7 @@ const rootRouteChildren: RootRouteChildren = {
   ObjecoesRoute: ObjecoesRoute,
   PlataformaRoute: PlataformaRoute,
   PromptRoute: PromptRoute,
+  QuestionariosRoute: QuestionariosRoute,
   SimuladorRoute: SimuladorRoute,
   TabelasRoute: TabelasRoute,
   VendasRoute: VendasRoute,
