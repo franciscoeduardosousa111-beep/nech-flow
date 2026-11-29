@@ -13,8 +13,10 @@ import {
   shiftMonth,
   summarizeEntries,
 } from '../../lib/financeFormat';
-import type { FinancialEntry, FinancialKind, FinancialStatus } from '../../types';
+import type { CashRegisterSummary, FinancialEntry, FinancialKind, FinancialStatus } from '../../types';
 import { CashFlowTable } from './CashFlowTable';
+import { CashRegisterTab } from './CashRegisterTab';
+import { fetchCashRegisters } from './cashApi';
 import { EntryForm } from './EntryForm';
 import { TransactionsTab } from './TransactionsTab';
 import {
@@ -27,7 +29,7 @@ import {
 const inputClass =
   'rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500';
 
-type Tab = 'flow' | 'transactions';
+type Tab = 'flow' | 'cash' | 'transactions';
 
 function Header({ action }: { action?: React.ReactNode }) {
   return (
@@ -51,6 +53,10 @@ export function FinancePanel() {
   const canWrite = currentWorkspaceRole === 'company_admin' || currentWorkspaceRole === 'superadmin_nech';
 
   const [today, setToday] = useState<string | null>(null);
+  const [zone, setZone] = useState<string>(DEFAULT_TIME_ZONE);
+  const [openRegisters, setOpenRegisters] = useState<CashRegisterSummary[]>([]);
+  const [closedRegisterIds, setClosedRegisterIds] = useState<string[]>([]);
+  const [payNow, setPayNow] = useState(false);
   const [monthRef, setMonthRef] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('flow');
   const [items, setItems] = useState<FinancialEntry[]>([]);
@@ -77,8 +83,9 @@ export function FinancePanel() {
       return;
     }
     let cancelled = false;
-    const apply = (zone: string) => {
-      const t = todayInZone(zone);
+    const apply = (zoneName: string) => {
+      setZone(zoneName);
+      const t = todayInZone(zoneName);
       setToday(t);
       setMonthRef((m) => m ?? monthBounds(t).from);
     };
@@ -100,11 +107,13 @@ export function FinancePanel() {
         if (cancelled) return;
         setItems(data.items);
         setTruncated(data.truncated);
+        setClosedRegisterIds(data.closed_register_ids ?? []);
       })
       .catch((err: any) => {
         if (cancelled) return;
         setItems([]);
         setTruncated(false);
+        setClosedRegisterIds([]);
         setError(err?.message || 'Não foi possível carregar o financeiro.');
       })
       .finally(() => !cancelled && setLoading(false));
@@ -112,6 +121,23 @@ export function FinancePanel() {
       cancelled = true;
     };
   }, [authAccessToken, activeCompanyId, monthRef, reloadKey]);
+
+  // Caixas abertos: alimentam o campo "Caixa" do lançamento, o botão ✓ e a contagem da aba.
+  useEffect(() => {
+    if (!authAccessToken || !activeCompanyId || !canRead || !isAuthenticatedWorkspace) {
+      setOpenRegisters([]);
+      return;
+    }
+    let cancelled = false;
+    fetchCashRegisters(authAccessToken, activeCompanyId, 'open')
+      .then((data) => !cancelled && setOpenRegisters(data.items))
+      .catch(() => !cancelled && setOpenRegisters([]));
+    return () => {
+      cancelled = true;
+    };
+  }, [authAccessToken, activeCompanyId, canRead, isAuthenticatedWorkspace, reloadKey]);
+
+  const closedSet = useMemo(() => new Set(closedRegisterIds), [closedRegisterIds]);
 
   const totals = useMemo(() => summarizeEntries(items), [items]);
 
@@ -153,6 +179,7 @@ export function FinancePanel() {
   const closeForm = () => {
     setFormKind(null);
     setEditing(null);
+    setPayNow(false);
     setFormError(null);
   };
 
@@ -184,6 +211,23 @@ export function FinancePanel() {
     } finally {
       setBusyId(null);
     }
+  };
+
+  // ✓ Marcar como pago hoje. Em dinheiro: com um caixa aberto liga sozinho; com vários, pede a escolha.
+  const payEntry = (entry: FinancialEntry) => {
+    if (!today) return;
+    if (entry.payment_method === 'cash' && openRegisters.length === 1) {
+      void quickUpdate(entry, { status: 'paid', paid_at: today, cash_register_id: openRegisters[0].id });
+      return;
+    }
+    if (entry.payment_method === 'cash' && openRegisters.length > 1) {
+      setFormKind(null);
+      setFormError(null);
+      setPayNow(true);
+      setEditing(entry);
+      return;
+    }
+    void quickUpdate(entry, { status: 'paid', paid_at: today });
   };
 
   const formOpen = (formKind !== null || editing !== null) && today && authAccessToken && activeCompanyId;
@@ -237,7 +281,7 @@ export function FinancePanel() {
       {formOpen && (
         <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
           <h3 className="mb-4 font-display text-lg font-bold text-gray-900">
-            {editing ? 'Editar lançamento' : formKind === 'income' ? 'Novo recebimento' : 'Nova despesa'}
+            {editing ? (payNow ? 'Marcar como pago' : 'Editar lançamento') : formKind === 'income' ? 'Novo recebimento' : 'Nova despesa'}
           </h3>
           {formError && (
             <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
@@ -245,8 +289,10 @@ export function FinancePanel() {
             </div>
           )}
           <EntryForm
-            key={editing?.id ?? formKind}
+            key={`${editing?.id ?? formKind}-${payNow ? 'pay' : 'edit'}`}
             initial={editing}
+            startPaid={payNow}
+            openRegisters={openRegisters}
             initialKind={formKind ?? 'income'}
             today={today}
             token={authAccessToken}
@@ -333,6 +379,7 @@ export function FinancePanel() {
           {(
             [
               ['flow', 'Fluxo de caixa'],
+              ['cash', 'Fechamento de caixa'],
               ['transactions', 'Transações'],
             ] as [Tab, string][]
           ).map(([key, label]) => (
@@ -351,7 +398,17 @@ export function FinancePanel() {
           ))}
         </div>
 
-        {loading && items.length === 0 ? (
+        {tab === 'cash' && authAccessToken && activeCompanyId ? (
+          <CashRegisterTab
+            token={authAccessToken}
+            companyId={activeCompanyId}
+            canWrite={canWrite}
+            zone={zone}
+            reloadKey={reloadKey}
+            openCount={openRegisters.length}
+            onChanged={() => setReloadKey((k) => k + 1)}
+          />
+        ) : loading && items.length === 0 ? (
           <div className="flex items-center justify-center gap-2 px-6 py-14 text-sm text-gray-500">
             <Loader2 className="h-4 w-4 animate-spin" /> Carregando…
           </div>
@@ -397,7 +454,8 @@ export function FinancePanel() {
               hasAnyInPeriod={items.length > 0}
               canWrite={canWrite}
               busyId={busyId}
-              onPay={(e) => today && void quickUpdate(e, { status: 'paid', paid_at: today })}
+              closedRegisterIds={closedSet}
+              onPay={payEntry}
               onCancelEntry={(e) => {
                 if (window.confirm('Cancelar este lançamento? Ele deixa de entrar nos totais.')) {
                   void quickUpdate(e, { status: 'cancelled' });
@@ -406,6 +464,7 @@ export function FinancePanel() {
               onEdit={(e) => {
                 setFormKind(null);
                 setFormError(null);
+                setPayNow(false);
                 setEditing(e);
               }}
             />

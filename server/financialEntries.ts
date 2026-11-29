@@ -32,6 +32,7 @@ export const FINANCIAL_CREATE_FIELDS = [
   'category',
   'contact_id',
   'notes',
+  'cash_register_id',
 ] as const;
 
 // No PATCH o tipo (receita/despesa) e o cliente não mudam: para corrigir,
@@ -45,6 +46,7 @@ export const FINANCIAL_PATCH_FIELDS = [
   'payment_method',
   'category',
   'notes',
+  'cash_register_id',
 ] as const;
 
 export const FINANCIAL_LIMITS = {
@@ -69,6 +71,8 @@ export type FinancialWrite = Partial<{
   category: string | null;
   contact_id: string | null;
   notes: string | null;
+  /** Caixa em que o recebimento/despesa em dinheiro entrou. Só vale com status paid e meio cash. */
+  cash_register_id: string | null;
 }>;
 
 export type FinancialValidation =
@@ -235,6 +239,16 @@ function validateFields(body: Record<string, unknown>, mode: 'create' | 'patch')
     }
   }
 
+  if ('cash_register_id' in body) {
+    if (isEmptyValue(body.cash_register_id)) {
+      update.cash_register_id = null;
+    } else if (typeof body.cash_register_id !== 'string' || !UUID_REGEX.test(body.cash_register_id.trim())) {
+      return fail('INVALID_FIELD', 'Identificador de caixa inválido.');
+    } else {
+      update.cash_register_id = body.cash_register_id.trim();
+    }
+  }
+
   if ('notes' in body) {
     if (isEmptyValue(body.notes)) {
       update.notes = null;
@@ -260,6 +274,20 @@ function validateFields(body: Record<string, unknown>, mode: 'create' | 'patch')
       }
       update.status = 'planned';
       update.paid_at = null;
+    }
+  }
+
+  // Ligação ao caixa: só para lançamento pago em dinheiro. No PATCH, o que não foi enviado
+  // é conferido pelo repositório contra o lançamento salvo.
+  if (update.cash_register_id) {
+    if (update.status !== undefined && update.status !== 'paid') {
+      return fail('CASH_REQUIRES_PAID_CASH', 'Só um lançamento pago em dinheiro pode entrar em um caixa.');
+    }
+    if (update.payment_method !== undefined && update.payment_method !== 'cash') {
+      return fail('CASH_REQUIRES_PAID_CASH', 'Só um lançamento pago em dinheiro pode entrar em um caixa.');
+    }
+    if (mode === 'create' && (update.status !== 'paid' || update.payment_method !== 'cash')) {
+      return fail('CASH_REQUIRES_PAID_CASH', 'Só um lançamento pago em dinheiro pode entrar em um caixa.');
     }
   }
 

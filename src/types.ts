@@ -762,6 +762,8 @@ export interface FinancialEntry {
   contact_id: string | null;
   customer: AppointmentCustomer | null;
   notes: string | null;
+  /** Caixa em que o lançamento em dinheiro entrou; null = não entrou em nenhum caixa. */
+  cash_register_id: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -772,6 +774,59 @@ export interface FinancialListResult {
   to: string;
   /** Verdadeiro quando o período tinha mais lançamentos do que o limite da lista (os totais ficam incompletos). */
   truncated: boolean;
+  /** Caixas fechados citados pelos lançamentos do período (para travar edição e cancelamento). */
+  closed_register_ids: string[];
+}
+
+// ---------------------------------------------------------------------------
+// F6 (fatia 2): fechamento de caixa. Valores sempre em centavos inteiros.
+// ---------------------------------------------------------------------------
+
+export type CashRegisterStatus = 'open' | 'closed';
+export type CashMovementKind = 'contribution' | 'withdrawal';
+
+export interface CashRegisterSummary {
+  id: string;
+  account: string;
+  status: CashRegisterStatus;
+  initial_cents: number;
+  /** Saldo atual calculado no banco (aberto) ou valor do sistema no fechamento (fechado). */
+  balance_cents: number;
+  opened_at: string;
+  /** Nome de quem abriu; null quando o usuário foi removido ou não tem nome cadastrado. */
+  opened_by_name: string | null;
+  closed_at: string | null;
+  closed_by_name: string | null;
+  counted_cents: number | null;
+  system_cents: number | null;
+  /** contado − sistema: negativo = falta, positivo = sobra. */
+  difference_cents: number | null;
+}
+
+export interface CashMovement {
+  id: string;
+  kind: CashMovementKind;
+  amount_cents: number;
+  reason: string;
+  created_at: string;
+  created_by_name: string | null;
+}
+
+export interface CashLinkedEntry {
+  id: string;
+  kind: FinancialKind;
+  description: string;
+  amount_cents: number;
+  paid_at: string | null;
+}
+
+export interface CashRegisterDetail extends CashRegisterSummary {
+  movements: CashMovement[];
+  entries: CashLinkedEntry[];
+}
+
+export interface CashRegisterListResult {
+  items: CashRegisterSummary[];
 }
 
 // F10: equipe da empresa.

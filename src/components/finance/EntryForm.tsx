@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Loader2, Save } from 'lucide-react';
-import type { FinancialEntry, FinancialKind, FinancialStatus, PaymentMethod } from '../../types';
+import type { CashRegisterSummary, FinancialEntry, FinancialKind, FinancialStatus, PaymentMethod } from '../../types';
 import { CustomerPicker } from '../agenda/AppointmentForm';
 import {
   FINANCIAL_STATUS_META,
@@ -31,10 +31,14 @@ type FormState = {
 type Props = {
   key?: React.Key;
   initial: FinancialEntry | null;
+  /** Abre o lançamento já como "Pago hoje" (usado pelo botão ✓ quando há mais de um caixa aberto). */
+  startPaid?: boolean;
   initialKind: FinancialKind;
   today: string;
   token: string;
   companyId: string;
+  /** Caixas abertos, para escolher onde o dinheiro entrou. */
+  openRegisters: CashRegisterSummary[];
   saving: boolean;
   onCancel: () => void;
   onValidationError: (message: string) => void;
@@ -43,10 +47,12 @@ type Props = {
 
 export function EntryForm({
   initial,
+  startPaid = false,
   initialKind,
   today,
   token,
   companyId,
+  openRegisters,
   saving,
   onCancel,
   onValidationError,
@@ -59,8 +65,8 @@ export function EntryForm({
           description: initial.description,
           amount: centsToInput(initial.amount_cents),
           due_date: initial.due_date,
-          status: initial.status,
-          paid_at: initial.paid_at ?? today,
+          status: startPaid ? 'paid' : initial.status,
+          paid_at: startPaid ? today : initial.paid_at ?? today,
           method: initial.payment_method ?? '',
           category: initial.category ?? '',
           notes: initial.notes ?? '',
@@ -78,6 +84,23 @@ export function EntryForm({
         }
   );
   const [picked, setPicked] = useState<{ id: string; name: string } | null>(null);
+  // null = a pessoa ainda não escolheu o caixa; '' = "Não entrou em nenhum caixa".
+  const [cashChoice, setCashChoice] = useState<string | null>(null);
+
+  // Já ligado a um caixa: mantém. Já pago em dinheiro sem caixa: continua sem. Senão, com
+  // exatamente um caixa aberto, ele já vem escolhido.
+  const defaultCash =
+    initial?.cash_register_id ??
+    (initial && initial.status === 'paid' && initial.payment_method === 'cash'
+      ? ''
+      : openRegisters.length === 1
+        ? openRegisters[0].id
+        : '');
+  const cashRegisterId = cashChoice ?? defaultCash;
+  const showCash = form.status === 'paid' && form.method === 'cash';
+  const wasPaidCash = !!initial && initial.status === 'paid' && initial.payment_method === 'cash';
+  // Mais de um caixa aberto e nada escolhido ainda: a pessoa precisa escolher conscientemente.
+  const needsChoice = showCash && openRegisters.length > 1 && cashChoice === null && !wasPaidCash && defaultCash === '';
 
   const change = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
@@ -111,6 +134,15 @@ export function EntryForm({
       category: form.category.trim() || null,
       notes: form.notes.trim() || null,
     };
+    if (needsChoice) {
+      onValidationError('Escolha o caixa em que o dinheiro entrou ou marque "Não entrou em nenhum caixa".');
+      return;
+    }
+    if (showCash) {
+      payload.cash_register_id = cashRegisterId || null;
+    } else if (initial?.cash_register_id) {
+      payload.cash_register_id = null;
+    }
     if (!initial) {
       payload.kind = form.kind;
       if (picked) payload.contact_id = picked.id;
@@ -205,6 +237,34 @@ export function EntryForm({
             ))}
           </select>
         </label>
+        {showCash && (
+          <label className={labelClass}>
+            Caixa
+            <select
+              className={inputClass}
+              value={needsChoice ? '__choose' : cashRegisterId}
+              disabled={saving}
+              onChange={(e) => setCashChoice(e.target.value)}
+            >
+              {needsChoice && (
+                <option value="__choose" disabled>
+                  Escolha o caixa…
+                </option>
+              )}
+              {openRegisters.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.account}
+                </option>
+              ))}
+              <option value="">Não entrou em nenhum caixa</option>
+            </select>
+            {openRegisters.length === 0 && (
+              <span className="block text-[11px] font-normal text-gray-500">
+                Não há caixa aberto. Para o dinheiro entrar em um caixa, abra um na aba Fechamento de caixa.
+              </span>
+            )}
+          </label>
+        )}
         <label className={labelClass}>
           Categoria (opcional)
           <input

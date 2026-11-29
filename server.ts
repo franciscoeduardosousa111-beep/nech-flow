@@ -77,6 +77,11 @@ import {
   createFinancialEntry,
   listFinancialEntries,
   updateFinancialEntry,
+  listCashRegisters,
+  getCashRegister,
+  openCashRegister,
+  addCashMovement,
+  closeCashRegister,
   updateAppointment,
   updatePaymentRecordAdmin,
   updateSupportRequestAdmin,
@@ -1937,6 +1942,78 @@ app.patch('/api/companies/:companyId/financial-entries/:entryId', sameOriginTest
     return res.json(entry);
   } catch (err: any) {
     return handleTenantRouteError(res, err, 'Erro ao atualizar lançamento.');
+  }
+});
+
+app.get('/api/companies/:companyId/cash-registers', sameOriginTestGuard, requireAuth, async (req, res) => {
+  try {
+    const result = await listCashRegisters(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.query as Record<string, unknown>
+    );
+    return res.json(result);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao listar os caixas.');
+  }
+});
+
+app.get('/api/companies/:companyId/cash-registers/:registerId', sameOriginTestGuard, requireAuth, async (req, res) => {
+  try {
+    const result = await getCashRegister(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.params.registerId
+    );
+    return res.json(result);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao consultar o caixa.');
+  }
+});
+
+app.post('/api/companies/:companyId/cash-registers', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  try {
+    const result = await openCashRegister(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.body
+    );
+    return res.status(201).json(result);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao abrir o caixa.');
+  }
+});
+
+app.post('/api/companies/:companyId/cash-registers/:registerId/movements', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  try {
+    const result = await addCashMovement(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.params.registerId,
+      req.body
+    );
+    return res.status(201).json(result);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao registrar o movimento de caixa.');
+  }
+});
+
+app.post('/api/companies/:companyId/cash-registers/:registerId/close', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  try {
+    const result = await closeCashRegister(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.params.registerId,
+      req.body
+    );
+    return res.json(result);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao fechar o caixa.');
   }
 });
 

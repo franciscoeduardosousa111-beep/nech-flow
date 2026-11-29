@@ -11,6 +11,7 @@ export type FinancialWritePayload = Partial<{
   category: string | null;
   contact_id: string | null;
   notes: string | null;
+  cash_register_id: string | null;
 }>;
 
 async function request<T>(method: string, url: string, token: string, body?: unknown): Promise<T> {

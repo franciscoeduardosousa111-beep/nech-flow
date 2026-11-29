@@ -3,6 +3,11 @@ import {
   AgentConfigRecord,
   AgentMonitoringMetrics,
   Appointment,
+  CashLinkedEntry,
+  CashMovement,
+  CashRegisterDetail,
+  CashRegisterListResult,
+  CashRegisterSummary,
   FinancialEntry,
   FinancialListResult,
   AppointmentCustomer,
@@ -71,6 +76,14 @@ import {
   validateAppointmentCreate,
   validateAppointmentPatch,
 } from './appointments';
+import {
+  CASH_DB_ERRORS,
+  CASH_LIMITS,
+  parseCashListQuery,
+  validateCashClose,
+  validateCashMovement,
+  validateCashOpen,
+} from './cashRegisters';
 import {
   FINANCIAL_LIMITS,
   parseFinancialListQuery,
@@ -3714,7 +3727,7 @@ export async function updateAppointment(
 // ---------------------------------------------------------------------------
 
 const FINANCIAL_COLUMNS =
-  'id, kind, description, amount_cents, due_date, paid_at, status, payment_method, category, contact_id, notes, created_at, updated_at';
+  'id, kind, description, amount_cents, due_date, paid_at, status, payment_method, category, contact_id, notes, cash_register_id, created_at, updated_at';
 
 function toFinancialEntry(row: any, customer: AppointmentCustomer | null): FinancialEntry {
   return {
@@ -3731,12 +3744,17 @@ function toFinancialEntry(row: any, customer: AppointmentCustomer | null): Finan
     contact_id: row.contact_id ?? null,
     customer,
     notes: row.notes ?? null,
+    cash_register_id: row.cash_register_id ?? null,
     created_at: row.created_at,
     updated_at: row.updated_at,
   };
 }
 
 function throwFinancialWriteError(error: any): never {
+  const cashRule = CASH_DB_ERRORS[error?.code as string];
+  if (cashRule) {
+    throw new TenantAccessError(cashRule.status, cashRule.code, cashRule.message);
+  }
   if (error?.code === '23503') {
     throw new TenantAccessError(404, 'CUSTOMER_NOT_FOUND', 'Cliente não encontrado nesta empresa.');
   }
@@ -3787,12 +3805,48 @@ export async function listFinancialEntries(
     page.map((r: any) => r.contact_id).filter((id: unknown): id is string => typeof id === 'string')
   );
 
+  // Caixas fechados citados pelos lançamentos: a tela trava edição e cancelamento deles.
+  const registerIds = [
+    ...new Set(
+      page.map((r: any) => r.cash_register_id).filter((id: unknown): id is string => typeof id === 'string')
+    ),
+  ];
+  let closedRegisterIds: string[] = [];
+  if (registerIds.length > 0) {
+    const { data: closedRows, error: closedErr } = await db
+      .from('cash_registers')
+      .select('id')
+      .eq('company_id', scope.companyId)
+      .eq('status', 'closed')
+      .in('id', registerIds);
+    if (closedErr) throw closedErr;
+    closedRegisterIds = (closedRows || []).map((r: any) => r.id as string);
+  }
+
   return {
     items: page.map((r: any) => toFinancialEntry(r, r.contact_id ? customers.get(r.contact_id) ?? null : null)),
     from: query.from,
     to: query.to,
     truncated,
+    closed_register_ids: closedRegisterIds,
   };
+}
+
+/** O caixa precisa existir nesta empresa e estar aberto para receber um lançamento. */
+async function assertOpenCashRegister(db: any, companyId: string, registerId: string): Promise<void> {
+  const { data, error } = await db
+    .from('cash_registers')
+    .select('id, status')
+    .eq('company_id', companyId)
+    .eq('id', registerId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) {
+    throw new TenantAccessError(404, 'CASH_NOT_FOUND', 'Caixa não encontrado nesta empresa.');
+  }
+  if (data.status !== 'open') {
+    throw new TenantAccessError(409, 'CASH_CLOSED', 'Este caixa está fechado. Escolha um caixa aberto.');
+  }
 }
 
 export async function createFinancialEntry(
@@ -3825,6 +3879,10 @@ export async function createFinancialEntry(
     if (isAnonymizedMetadata(contact.metadata)) {
       throw new TenantAccessError(409, 'CUSTOMER_ARCHIVED', 'Este cadastro foi anonimizado e não pode receber lançamentos.');
     }
+  }
+
+  if (fields.cash_register_id) {
+    await assertOpenCashRegister(db, scope.companyId, fields.cash_register_id);
   }
 
   const { data, error } = await db
@@ -3868,13 +3926,44 @@ export async function updateFinancialEntry(
 
   const { data: current, error: currentErr } = await db
     .from('financial_entries')
-    .select('id, contact_id, status, paid_at')
+    .select('id, contact_id, status, paid_at, payment_method, cash_register_id')
     .eq('company_id', scope.companyId)
     .eq('id', validId)
     .maybeSingle();
   if (currentErr) throw currentErr;
   if (!current) {
     throw new TenantAccessError(404, 'FINANCIAL_ENTRY_NOT_FOUND', 'Lançamento não encontrado ou acesso negado.');
+  }
+
+  // Lançamento de caixa fechado é congelado: nada muda (o banco também recusa).
+  if (current.cash_register_id) {
+    const { data: reg, error: regErr } = await db
+      .from('cash_registers')
+      .select('status')
+      .eq('company_id', scope.companyId)
+      .eq('id', current.cash_register_id)
+      .maybeSingle();
+    if (regErr) throw regErr;
+    if (reg?.status === 'closed') {
+      const rule = CASH_DB_ERRORS.NF004;
+      throw new TenantAccessError(rule.status, rule.code, rule.message);
+    }
+  }
+
+  // Ligação ao caixa: confere o que ficará salvo (o que não foi enviado vem do lançamento atual).
+  const nextStatus = fields.status ?? current.status;
+  const nextMethod = fields.payment_method !== undefined ? fields.payment_method : current.payment_method;
+  const staysCash = nextStatus === 'paid' && nextMethod === 'cash';
+  if (fields.cash_register_id) {
+    if (!staysCash) {
+      throw new TenantAccessError(400, 'CASH_REQUIRES_PAID_CASH', 'Só um lançamento pago em dinheiro pode entrar em um caixa.');
+    }
+    if (fields.cash_register_id !== current.cash_register_id) {
+      await assertOpenCashRegister(db, scope.companyId, fields.cash_register_id);
+    }
+  } else if (fields.cash_register_id === undefined && current.cash_register_id && !staysCash) {
+    // Cancelou ou trocou o meio de pagamento: o lançamento sai do caixa aberto na mesma alteração.
+    fields.cash_register_id = null;
   }
 
   // Data de pagamento enviada sem status: só vale se o lançamento já está pago.
@@ -3915,4 +4004,278 @@ export async function updateFinancialEntry(
     ? await loadAppointmentCustomers(db, scope.companyId, [data.contact_id])
     : new Map<string, AppointmentCustomer>();
   return toFinancialEntry(data, data.contact_id ? customers.get(data.contact_id) ?? null : null);
+}
+
+
+// ---------------------------------------------------------------------------
+// F6 (fatia 2): fechamento de caixa
+// Leitura: administrador e atendente. Escrita: só administrador.
+// As regras de dinheiro (saldo, caixa aberto, fechamento) rodam no banco, em
+// funções com a linha do caixa travada. O navegador nunca envia o valor do sistema.
+// Logs: só ids, tipo, situação e perfil. Nunca valores, motivos ou nomes.
+// ---------------------------------------------------------------------------
+
+const CASH_COLUMNS =
+  'id, account, status, initial_cents, opened_at, opened_by, closed_at, closed_by, counted_cents, system_cents, difference_cents';
+
+function throwCashError(error: any): never {
+  const rule = CASH_DB_ERRORS[error?.code as string];
+  if (rule) throw new TenantAccessError(rule.status, rule.code, rule.message);
+  if (error?.code === '23505') {
+    const open = CASH_DB_ERRORS.NF001;
+    throw new TenantAccessError(open.status, open.code, open.message);
+  }
+  if (error?.code === '23514') {
+    throw new TenantAccessError(400, 'INVALID_CASH_REGISTER', 'Os dados do caixa não passaram na validação do banco.');
+  }
+  throw error;
+}
+
+const nullableCents = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
+
+/** Nome (só nome, nunca e-mail) de quem abriu, fechou ou movimentou. Usuário removido ou sem nome fica null. */
+async function loadCashUserNames(ids: Array<string | null | undefined>): Promise<Map<string, string>> {
+  const unique = [...new Set(ids.filter((id): id is string => typeof id === 'string'))];
+  const names = new Map<string, string>();
+  if (unique.length === 0) return names;
+  const { data, error } = await getSupabaseAdminClient()
+    .from('platform_profiles')
+    .select('id, full_name')
+    .in('id', unique);
+  if (error) throw error;
+  for (const p of (data || []) as any[]) {
+    if (typeof p.full_name === 'string' && p.full_name.trim()) names.set(p.id, p.full_name.trim());
+  }
+  return names;
+}
+
+function toCashSummary(row: any, balance: number, names: Map<string, string>): CashRegisterSummary {
+  return {
+    id: row.id,
+    account: row.account,
+    status: row.status,
+    initial_cents: Number(row.initial_cents),
+    balance_cents: balance,
+    opened_at: row.opened_at,
+    opened_by_name: row.opened_by ? names.get(row.opened_by) ?? null : null,
+    closed_at: row.closed_at ?? null,
+    closed_by_name: row.closed_by ? names.get(row.closed_by) ?? null : null,
+    counted_cents: nullableCents(row.counted_cents),
+    system_cents: nullableCents(row.system_cents),
+    difference_cents: nullableCents(row.difference_cents),
+  };
+}
+
+async function readCashBalance(db: any, registerId: string): Promise<number> {
+  const { data, error } = await db.rpc('cash_register_balance', { p_register_id: registerId });
+  if (error) throwCashError(error);
+  return Number(data ?? 0);
+}
+
+export async function listCashRegisters(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  rawQuery?: Record<string, unknown>
+): Promise<CashRegisterListResult> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin', 'company_agent']);
+  const parsed = parseCashListQuery(rawQuery);
+  if (parsed.ok === false) {
+    throw new TenantAccessError(400, parsed.code, parsed.message);
+  }
+  const db = getSupabaseUserClient(accessToken);
+
+  let request = db.from('cash_registers').select(CASH_COLUMNS).eq('company_id', scope.companyId);
+  if (parsed.query.status !== 'all') request = request.eq('status', parsed.query.status);
+  const { data, error } = await request.order('opened_at', { ascending: false }).limit(CASH_LIMITS.listMax);
+  if (error) throw error;
+
+  const rows = (data || []) as any[];
+  const names = await loadCashUserNames(rows.flatMap((r) => [r.opened_by, r.closed_by]));
+  const items = await Promise.all(
+    rows.map(async (r) => {
+      // Fechado: vale o valor do sistema guardado no fechamento. Aberto: saldo calculado no banco.
+      const balance = r.status === 'closed' ? Number(r.system_cents) : await readCashBalance(db, r.id);
+      return toCashSummary(r, balance, names);
+    })
+  );
+  return { items };
+}
+
+async function loadCashDetail(db: any, companyId: string, registerId: string): Promise<CashRegisterDetail> {
+  const { data: row, error } = await db
+    .from('cash_registers')
+    .select(CASH_COLUMNS)
+    .eq('company_id', companyId)
+    .eq('id', registerId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!row) {
+    throw new TenantAccessError(404, 'CASH_NOT_FOUND', 'Caixa não encontrado nesta empresa.');
+  }
+
+  const { data: movementRows, error: movementErr } = await db
+    .from('cash_movements')
+    .select('id, kind, amount_cents, reason, created_by, created_at')
+    .eq('company_id', companyId)
+    .eq('cash_register_id', registerId)
+    .order('created_at', { ascending: true })
+    .limit(1000);
+  if (movementErr) throw movementErr;
+
+  const { data: entryRows, error: entryErr } = await db
+    .from('financial_entries')
+    .select('id, kind, description, amount_cents, paid_at')
+    .eq('company_id', companyId)
+    .eq('cash_register_id', registerId)
+    .eq('status', 'paid')
+    .eq('payment_method', 'cash')
+    .order('paid_at', { ascending: true })
+    .order('id', { ascending: true })
+    .limit(1000);
+  if (entryErr) throw entryErr;
+
+  const movements = (movementRows || []) as any[];
+  const names = await loadCashUserNames([row.opened_by, row.closed_by, ...movements.map((m) => m.created_by)]);
+  const balance = row.status === 'closed' ? Number(row.system_cents) : await readCashBalance(db, registerId);
+
+  const toMovement = (m: any): CashMovement => ({
+    id: m.id,
+    kind: m.kind,
+    amount_cents: Number(m.amount_cents),
+    reason: m.reason,
+    created_at: m.created_at,
+    created_by_name: m.created_by ? names.get(m.created_by) ?? null : null,
+  });
+  const toLinked = (e: any): CashLinkedEntry => ({
+    id: e.id,
+    kind: e.kind,
+    description: e.description,
+    amount_cents: Number(e.amount_cents),
+    paid_at: e.paid_at ?? null,
+  });
+
+  return {
+    ...toCashSummary(row, balance, names),
+    movements: movements.map(toMovement),
+    entries: ((entryRows || []) as any[]).map(toLinked),
+  };
+}
+
+export async function getCashRegister(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  registerId: string
+): Promise<CashRegisterDetail> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin', 'company_agent']);
+  const validId = assertValidUuid(registerId, 'register_id');
+  const db = getSupabaseUserClient(accessToken);
+  return loadCashDetail(db, scope.companyId, validId);
+}
+
+export async function openCashRegister(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  body: unknown
+): Promise<CashRegisterDetail> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin']);
+  const checked = validateCashOpen(body);
+  if (checked.ok === false) {
+    throw new TenantAccessError(400, checked.code, checked.message);
+  }
+  const db = getSupabaseUserClient(accessToken);
+
+  const { data, error } = await db.rpc('open_cash_register', {
+    p_company_id: scope.companyId,
+    p_account: checked.value.account,
+    p_initial_cents: checked.value.initial_cents,
+  });
+  if (error) throwCashError(error);
+  const registerId = (data as any)?.id;
+  if (typeof registerId !== 'string') {
+    throw new TenantAccessError(500, 'CASH_OPEN_FAILED', 'Não foi possível abrir o caixa.');
+  }
+
+  void writeSystemLogIfConfigured({
+    company_id: scope.companyId,
+    level: 'info',
+    source: 'system',
+    reason_code: 'CASH_REGISTER_OPENED',
+    message: 'Caixa aberto.',
+    details: { registerId, actorRole: scope.role },
+  });
+
+  return loadCashDetail(db, scope.companyId, registerId);
+}
+
+export async function addCashMovement(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  registerId: string,
+  body: unknown
+): Promise<CashRegisterDetail> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin']);
+  const validId = assertValidUuid(registerId, 'register_id');
+  const checked = validateCashMovement(body);
+  if (checked.ok === false) {
+    throw new TenantAccessError(400, checked.code, checked.message);
+  }
+  const db = getSupabaseUserClient(accessToken);
+
+  const { error } = await db.rpc('add_cash_movement', {
+    p_company_id: scope.companyId,
+    p_register_id: validId,
+    p_kind: checked.value.kind,
+    p_amount_cents: checked.value.amount_cents,
+    p_reason: checked.value.reason,
+  });
+  if (error) throwCashError(error);
+
+  void writeSystemLogIfConfigured({
+    company_id: scope.companyId,
+    level: 'info',
+    source: 'system',
+    reason_code: 'CASH_MOVEMENT_ADDED',
+    message: 'Movimento de caixa registrado.',
+    details: { registerId: validId, kind: checked.value.kind, actorRole: scope.role },
+  });
+
+  return loadCashDetail(db, scope.companyId, validId);
+}
+
+export async function closeCashRegister(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  registerId: string,
+  body: unknown
+): Promise<CashRegisterDetail> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin']);
+  const validId = assertValidUuid(registerId, 'register_id');
+  const checked = validateCashClose(body);
+  if (checked.ok === false) {
+    throw new TenantAccessError(400, checked.code, checked.message);
+  }
+  const db = getSupabaseUserClient(accessToken);
+
+  const { error } = await db.rpc('close_cash_register', {
+    p_company_id: scope.companyId,
+    p_register_id: validId,
+    p_counted_cents: checked.value.counted_cents,
+  });
+  if (error) throwCashError(error);
+
+  void writeSystemLogIfConfigured({
+    company_id: scope.companyId,
+    level: 'info',
+    source: 'system',
+    reason_code: 'CASH_REGISTER_CLOSED',
+    message: 'Caixa fechado.',
+    details: { registerId: validId, actorRole: scope.role },
+  });
+
+  return loadCashDetail(db, scope.companyId, validId);
 }

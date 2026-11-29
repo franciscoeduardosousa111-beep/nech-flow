@@ -1,6 +1,7 @@
 // Funções puras do financeiro (F6): dinheiro em centavos, totais e rótulos.
 // Sem rede: pode ser testada sozinha. Nunca use número decimal para somar dinheiro.
 import type { FinancialEntry, FinancialKind, FinancialStatus, PaymentMethod } from '../types';
+import { dateInZone, formatDateBr, timeInZone } from './zonedTime';
 
 const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -161,4 +162,34 @@ const MONTH_FORMAT = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'nu
 export function formatMonthLabel(date: string): string {
   const [y, m] = date.split('-').map(Number);
   return MONTH_FORMAT.format(new Date(Date.UTC(y, m - 1, 1)));
+}
+
+/**
+ * Como parseMoneyToCents, mas aceita zero (saldo inicial e valor contado do caixa).
+ * Continua recusando negativo, mais de 2 casas decimais e texto. Sem ponto flutuante.
+ */
+export function parseMoneyAllowZero(raw: string): number | null {
+  const text = raw.replace(/R\$/gi, '').replace(/\s+/g, '');
+  if (/^0+([.,]0{1,2})?$/.test(text)) return 0;
+  return parseMoneyToCents(raw);
+}
+
+export type CashDifference = { tone: 'ok' | 'short' | 'over'; label: string };
+
+/** Diferença do fechamento (contado − sistema): 0 conferido, negativo falta, positivo sobra. */
+export function describeCashDifference(differenceCents: number): CashDifference {
+  if (differenceCents === 0) return { tone: 'ok', label: 'Conferido' };
+  if (differenceCents < 0) return { tone: 'short', label: `Falta · ${formatBRL(-differenceCents)}` };
+  return { tone: 'over', label: `Sobra · ${formatBRL(differenceCents)}` };
+}
+
+export const CASH_DIFFERENCE_BADGE: Record<CashDifference['tone'], string> = {
+  ok: 'bg-emerald-100 text-emerald-800',
+  short: 'bg-red-100 text-red-800',
+  over: 'bg-amber-100 text-amber-800',
+};
+
+/** Data e hora de um instante (ISO) no fuso da empresa: "29/11/2026 às 16:18". */
+export function formatDateTimeBr(iso: string, zone: string): string {
+  return `${formatDateBr(dateInZone(iso, zone))} às ${timeInZone(iso, zone)}`;
 }

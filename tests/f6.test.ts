@@ -92,6 +92,7 @@ function entry(over: Partial<FinancialEntry> = {}): FinancialEntry {
     contact_id: null,
     customer: null,
     notes: null,
+    cash_register_id: null,
     created_at: '2026-11-29T00:00:00.000Z',
     updated_at: '2026-11-29T00:00:00.000Z',
     ...over,
@@ -429,7 +430,9 @@ async function main() {
 
   await runTest('23. Repositório: sem log de valores, sem company_id do corpo, sem dinheiro decimal', () => {
     const repo = read('server/tenantRepository.ts');
-    const fin = repo.slice(repo.indexOf('// F6: financeiro'));
+    const finStart = repo.indexOf('// F6: financeiro');
+    const finEnd = repo.indexOf('// F6 (fatia 2)');
+    const fin = repo.slice(finStart, finEnd > finStart ? finEnd : undefined);
     assert.ok(fin.includes("assertCompanyScope(actor, companyId, ['company_admin', 'company_agent'])"));
     assert.equal((fin.match(/assertCompanyScope\(actor, companyId, \['company_admin'\]\)/g) || []).length, 2, 'criar e atualizar: só administrador');
     assert.equal(/\.eq\('company_id', scope\.companyId\)/.test(fin), true);
