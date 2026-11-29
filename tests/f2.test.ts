@@ -299,7 +299,9 @@ async function main() {
     const repo = read('server/tenantRepository.ts');
     const start = repo.indexOf('// F2: CLIENTES');
     assert.ok(start > 0);
-    const block = repo.slice(start);
+    // O bloco da F2 termina onde começa o da F3 (a agenda foi acrescentada depois no mesmo arquivo).
+    const end = repo.indexOf('// F3: AGENDA');
+    const block = repo.slice(start, end > start ? end : undefined);
     const logCalls = block.match(/writeSystemLogIfConfigured\(\{[\s\S]*?\}\);/g) || [];
     assert.equal(logCalls.length, 2, 'esperava 2 chamadas de log');
     for (const call of logCalls) {

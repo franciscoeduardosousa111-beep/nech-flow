@@ -17,6 +17,7 @@ import {
   UserCog,
   Settings,
   Users,
+  CalendarDays,
 } from 'lucide-react';
 import { NICHE_PRESETS } from '../data/presets';
 import { useSession } from './SessionProvider';
@@ -50,6 +51,7 @@ export function AppLayout() {
     { label: 'Indicadores', to: '/', group: 'Visão geral', icon: <LayoutDashboard className={iconClass} /> },
     { label: 'Mensagens', to: '/mensagens', group: 'Atendimento', icon: <Inbox className={iconClass} /> },
     { label: verticalData.rotulos.clientes, to: '/clientes', group: 'Atendimento', icon: <Users className={iconClass} /> },
+    { label: verticalData.rotulos.agenda, to: '/agenda', group: 'Atendimento', icon: <CalendarDays className={iconClass} /> },
     {
       label: 'Vendas',
       to: '/vendas',

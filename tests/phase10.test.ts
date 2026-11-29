@@ -248,6 +248,7 @@ async function main() {
       '010_data_api_grants.sql',
       '011_f1_company_vertical_settings.sql',
       '012_f2_contacts_customer_profile.sql',
+      '013_f3_appointments.sql',
     ]);
 
     assert.deepEqual(verificationFiles, [

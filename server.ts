@@ -68,6 +68,10 @@ import {
   getCustomer,
   createCustomer,
   updateCustomer,
+  listAppointments,
+  getAppointment,
+  createAppointment,
+  updateAppointment,
   updatePaymentRecordAdmin,
   updateSupportRequestAdmin,
   upsertAgentConfigForCompany,
@@ -1775,6 +1779,63 @@ app.patch('/api/companies/:companyId/customers/:customerId', sameOriginTestGuard
     return res.json(customer);
   } catch (err: any) {
     return handleTenantRouteError(res, err, 'Erro ao atualizar cliente.');
+  }
+});
+
+app.get('/api/companies/:companyId/appointments', sameOriginTestGuard, requireAuth, async (req, res) => {
+  try {
+    const result = await listAppointments(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.query as Record<string, unknown>
+    );
+    return res.json(result);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao listar a agenda.');
+  }
+});
+
+app.post('/api/companies/:companyId/appointments', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  try {
+    const appointment = await createAppointment(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.body
+    );
+    return res.status(201).json(appointment);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao criar agendamento.');
+  }
+});
+
+app.get('/api/companies/:companyId/appointments/:appointmentId', sameOriginTestGuard, requireAuth, async (req, res) => {
+  try {
+    const appointment = await getAppointment(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.params.appointmentId
+    );
+    return res.json(appointment);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao consultar agendamento.');
+  }
+});
+
+app.patch('/api/companies/:companyId/appointments/:appointmentId', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  try {
+    const appointment = await updateAppointment(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.params.appointmentId,
+      req.body
+    );
+    return res.json(appointment);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao atualizar agendamento.');
   }
 });
 

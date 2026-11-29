@@ -670,3 +670,42 @@ export interface CustomerListResult {
   pageSize: number;
   total: number;
 }
+
+// ---------------------------------------------------------------------------
+// F3: agenda (consultas, sessões, agendamentos)
+// ---------------------------------------------------------------------------
+
+export type AppointmentStatus = 'scheduled' | 'confirmed' | 'cancelled' | 'no_show' | 'completed';
+
+/** Dados do cliente que a agenda precisa para exibir e para o botão de WhatsApp. */
+export interface AppointmentCustomer {
+  id: string;
+  name: string;
+  phone: string | null;
+  /** Cliente anonimizado por pedido LGPD: nome e telefone já foram apagados. */
+  anonymized: boolean;
+}
+
+export interface Appointment {
+  id: string;
+  contact_id: string;
+  customer: AppointmentCustomer | null;
+  professional_name: string | null;
+  service: string | null;
+  /** Instantes em UTC (ISO). Exiba no fuso da empresa. */
+  starts_at: string;
+  ends_at: string;
+  status: AppointmentStatus;
+  notes: string | null;
+  confirmation_sent_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AppointmentListResult {
+  items: Appointment[];
+  from: string;
+  to: string;
+  /** Verdadeiro quando o período tinha mais agendamentos do que o limite da lista. */
+  truncated: boolean;
+}

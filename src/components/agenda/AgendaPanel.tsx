@@ -1,0 +1,547 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link } from '@tanstack/react-router';
+import { CalendarDays, ChevronLeft, ChevronRight, Loader2, MessageCircle, Pencil, Plus } from 'lucide-react';
+import { useSession } from '../../app/SessionProvider';
+import { useVertical } from '../../hooks/useVertical';
+import { HealthDataNotice } from '../customers/HealthDataNotice';
+import {
+  APPOINTMENT_STATUS_META,
+  APPOINTMENT_STATUS_ORDER,
+  DEFAULT_CONFIRMATION_TEMPLATE,
+  buildWhatsAppLink,
+  canSendConfirmation,
+  confirmationVarsFor,
+  fillConfirmationTemplate,
+} from '../../lib/appointmentFormat';
+import { formatPhone } from '../../lib/customerFormat';
+import {
+  DEFAULT_TIME_ZONE,
+  addDays,
+  dateInZone,
+  dayRangeUtc,
+  formatDateBr,
+  formatDayHeading,
+  isValidDateString,
+  safeTimeZone,
+  startOfWeek,
+  timeInZone,
+  todayInZone,
+} from '../../lib/zonedTime';
+import type { Appointment, AppointmentStatus } from '../../types';
+import { AppointmentForm } from './AppointmentForm';
+import {
+  createAppointmentRequest,
+  fetchAppointments,
+  fetchCompanyTimeZone,
+  updateAppointmentRequest,
+  type AppointmentWritePayload,
+} from './appointmentsApi';
+
+const inputClass =
+  'rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500';
+
+type View = 'day' | 'week';
+
+export function AgendaPanel() {
+  const { authAccessToken, activeCompanyId, isAuthenticatedWorkspace, currentWorkspaceRole } = useSession();
+  const { key: verticalKey, data: vertical } = useVertical();
+
+  const canWrite =
+    currentWorkspaceRole === 'company_admin' ||
+    currentWorkspaceRole === 'company_agent' ||
+    currentWorkspaceRole === 'superadmin_nech';
+  const title = vertical.rotulos.agenda;
+
+  const [tz, setTz] = useState<string | null>(null);
+  const [tzWarning, setTzWarning] = useState<string | null>(null);
+  const [view, setView] = useState<View>('day');
+  const [date, setDate] = useState<string | null>(null);
+  const [items, setItems] = useState<Appointment[]>([]);
+  const [truncated, setTruncated] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const [creating, setCreating] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  // 1) Fuso da empresa: os horários só podem ser exibidos e enviados depois de saber qual é.
+  useEffect(() => {
+    if (!isAuthenticatedWorkspace || !authAccessToken || !activeCompanyId) {
+      setTz(null);
+      setDate(null);
+      return;
+    }
+    let cancelled = false;
+    setTzWarning(null);
+    fetchCompanyTimeZone(authAccessToken, activeCompanyId)
+      .then((zone) => {
+        if (cancelled) return;
+        const safe = safeTimeZone(zone);
+        setTz(safe);
+        setDate((d) => d ?? todayInZone(safe));
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setTz(DEFAULT_TIME_ZONE);
+        setDate((d) => d ?? todayInZone(DEFAULT_TIME_ZONE));
+        setTzWarning('Não consegui ler o fuso da empresa. Os horários estão em horário de Brasília.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticatedWorkspace, authAccessToken, activeCompanyId]);
+
+  const rangeStart = date ? (view === 'week' ? startOfWeek(date) : date) : null;
+  const rangeDays = view === 'week' ? 7 : 1;
+
+  // 2) Agendamentos do período, buscados com a janela calculada no fuso da empresa.
+  useEffect(() => {
+    if (!authAccessToken || !activeCompanyId || !tz || !rangeStart) return;
+    const range = dayRangeUtc(rangeStart, tz, rangeDays);
+    if (!range) return;
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    fetchAppointments(authAccessToken, activeCompanyId, range)
+      .then((data) => {
+        if (cancelled) return;
+        setItems(data.items);
+        setTruncated(data.truncated);
+      })
+      .catch((err: any) => {
+        if (cancelled) return;
+        setItems([]);
+        setTruncated(false);
+        setError(err?.message || 'Falha ao carregar a agenda.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authAccessToken, activeCompanyId, tz, rangeStart, rangeDays, reloadKey]);
+
+  const days = useMemo(() => {
+    if (!rangeStart) return [];
+    return Array.from({ length: rangeDays }, (_, i) => addDays(rangeStart, i));
+  }, [rangeStart, rangeDays]);
+
+  const byDay = useMemo(() => {
+    const map = new Map<string, Appointment[]>();
+    if (!tz) return map;
+    for (const a of items) {
+      const key = dateInZone(a.starts_at, tz);
+      const list = map.get(key);
+      if (list) list.push(a);
+      else map.set(key, [a]);
+    }
+    return map;
+  }, [items, tz]);
+
+  if (!isAuthenticatedWorkspace) {
+    return (
+      <section className="space-y-4">
+        <Header title={title} />
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
+          Você está no modo demonstração. Entre com uma conta e abra uma empresa para ver e criar{' '}
+          {title.toLowerCase()} reais.
+        </div>
+      </section>
+    );
+  }
+
+  const shift = (direction: 1 | -1) => {
+    if (!date) return;
+    setDate(addDays(date, direction * (view === 'week' ? 7 : 1)));
+  };
+
+  const applyUpdate = async (id: string, payload: AppointmentWritePayload): Promise<boolean> => {
+    if (!authAccessToken || !activeCompanyId) return false;
+    setBusyId(id);
+    setError(null);
+    try {
+      const updated = await updateAppointmentRequest(authAccessToken, activeCompanyId, id, payload);
+      setItems((list) => list.map((a) => (a.id === id ? updated : a)));
+      return true;
+    } catch (err: any) {
+      setError(err?.message || 'Não foi possível atualizar o agendamento.');
+      return false;
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const heading =
+    view === 'day' && date
+      ? formatDayHeading(date)
+      : rangeStart
+        ? `${formatDateBr(rangeStart)} a ${formatDateBr(addDays(rangeStart, 6))}`
+        : '';
+
+  return (
+    <section className="space-y-4">
+      <Header title={title} />
+      <HealthDataNotice vertical={verticalKey} />
+
+      {tzWarning && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">{tzWarning}</div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => shift(-1)}
+          aria-label="Período anterior"
+          className="rounded-lg border border-gray-300 bg-white p-2 hover:bg-gray-50"
+        >
+          <ChevronLeft className="h-4 w-4" />
+        </button>
+        <button
+          type="button"
+          onClick={() => tz && setDate(todayInZone(tz))}
+          className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-semibold hover:bg-gray-50"
+        >
+          Hoje
+        </button>
+        <button
+          type="button"
+          onClick={() => shift(1)}
+          aria-label="Próximo período"
+          className="rounded-lg border border-gray-300 bg-white p-2 hover:bg-gray-50"
+        >
+          <ChevronRight className="h-4 w-4" />
+        </button>
+        <input
+          type="date"
+          className={inputClass}
+          value={date ?? ''}
+          aria-label="Escolher data"
+          onChange={(e) => {
+            if (isValidDateString(e.target.value)) setDate(e.target.value);
+          }}
+        />
+        <select className={inputClass} value={view} onChange={(e) => setView(e.target.value as View)} aria-label="Modo de exibição">
+          <option value="day">Dia</option>
+          <option value="week">Semana</option>
+        </select>
+        {canWrite && (
+          <button
+            type="button"
+            disabled={!tz || !date}
+            onClick={() => {
+              setCreating((v) => !v);
+              setEditingId(null);
+              setFormError(null);
+            }}
+            className="ml-auto inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+          >
+            <Plus className="h-4 w-4" /> Novo agendamento
+          </button>
+        )}
+      </div>
+
+      <p className="text-sm font-semibold capitalize text-gray-800">{heading}</p>
+
+      {creating && canWrite && tz && date && authAccessToken && activeCompanyId && (
+        <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+          <h3 className="mb-3 text-sm font-bold text-gray-900">Novo agendamento</h3>
+          {formError && <ErrorBox message={formError} />}
+          <AppointmentForm
+            initial={null}
+            timeZone={tz}
+            defaultDate={date}
+            token={authAccessToken}
+            companyId={activeCompanyId}
+            saving={saving}
+            submitLabel="Agendar"
+            onCancel={() => setCreating(false)}
+            onValidationError={setFormError}
+            onSubmit={async (payload) => {
+              setSaving(true);
+              setFormError(null);
+              try {
+                const created = await createAppointmentRequest(authAccessToken, activeCompanyId, payload);
+                setCreating(false);
+                setDate(dateInZone(created.starts_at, tz));
+                setReloadKey((k) => k + 1);
+              } catch (err: any) {
+                setFormError(err?.message || 'Não foi possível agendar.');
+              } finally {
+                setSaving(false);
+              }
+            }}
+          />
+        </div>
+      )}
+
+      {error && <ErrorBox message={error} />}
+      {truncated && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
+          Este período tem mais agendamentos do que a lista mostra. Use o modo Dia para ver tudo.
+        </div>
+      )}
+
+      {loading && (
+        <div className="flex items-center gap-2 text-xs text-gray-500">
+          <Loader2 className="h-4 w-4 animate-spin" /> Carregando…
+        </div>
+      )}
+
+      {tz && !loading && !error && items.length === 0 && (
+        <p className="rounded-2xl border border-gray-200 bg-white px-5 py-8 text-center text-sm text-gray-500">
+          Nenhum agendamento neste período.{canWrite ? ' Use "Novo agendamento" para começar.' : ''}
+        </p>
+      )}
+
+      {tz &&
+        days.map((day) => {
+          const list = byDay.get(day) || [];
+          if (view === 'week' && list.length === 0) return null;
+          return (
+            <div key={day} className="space-y-2">
+              {view === 'week' && (
+                <h3 className="text-xs font-bold uppercase tracking-wide text-gray-500">{formatDayHeading(day)}</h3>
+              )}
+              {list.map((a) => (
+                <AppointmentRow
+                  key={a.id}
+                  appointment={a}
+                  timeZone={tz}
+                  canWrite={canWrite}
+                  busy={busyId === a.id}
+                  editing={editingId === a.id}
+                  onEdit={() => {
+                    setEditingId(a.id);
+                    setCreating(false);
+                    setFormError(null);
+                  }}
+                  onCancelEdit={() => setEditingId(null)}
+                  formError={editingId === a.id ? formError : null}
+                  onValidationError={setFormError}
+                  token={authAccessToken}
+                  companyId={activeCompanyId}
+                  saving={saving}
+                  onChangeStatus={(status) => void applyUpdate(a.id, { status })}
+                  onMarkConfirmationSent={() => void applyUpdate(a.id, { confirmation_sent: true })}
+                  onSaveEdit={async (payload) => {
+                    setSaving(true);
+                    setFormError(null);
+                    try {
+                      if (!authAccessToken || !activeCompanyId) return;
+                      await updateAppointmentRequest(authAccessToken, activeCompanyId, a.id, payload);
+                      setEditingId(null);
+                      setReloadKey((k) => k + 1);
+                    } catch (err: any) {
+                      setFormError(err?.message || 'Não foi possível salvar.');
+                    } finally {
+                      setSaving(false);
+                    }
+                  }}
+                />
+              ))}
+            </div>
+          );
+        })}
+    </section>
+  );
+}
+
+type RowProps = {
+  key?: React.Key;
+  appointment: Appointment;
+  timeZone: string;
+  canWrite: boolean;
+  busy: boolean;
+  editing: boolean;
+  onEdit: () => void;
+  onCancelEdit: () => void;
+  formError: string | null;
+  onValidationError: (message: string) => void;
+  token: string | null;
+  companyId: string | null;
+  saving: boolean;
+  onChangeStatus: (status: AppointmentStatus) => void;
+  onMarkConfirmationSent: () => void;
+  onSaveEdit: (payload: AppointmentWritePayload) => void | Promise<void>;
+};
+
+function AppointmentRow(props: RowProps) {
+  const { appointment: a, timeZone, canWrite, busy, editing } = props;
+  const meta = APPOINTMENT_STATUS_META[a.status];
+  const [showConfirm, setShowConfirm] = useState(false);
+  const sendable = canSendConfirmation(a);
+
+  if (editing && props.token && props.companyId) {
+    return (
+      <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+        <h3 className="mb-3 text-sm font-bold text-gray-900">Editar agendamento</h3>
+        {props.formError && <ErrorBox message={props.formError} />}
+        <AppointmentForm
+          initial={a}
+          timeZone={timeZone}
+          defaultDate={dateInZone(a.starts_at, timeZone)}
+          token={props.token}
+          companyId={props.companyId}
+          saving={props.saving}
+          submitLabel="Salvar"
+          onCancel={props.onCancelEdit}
+          onValidationError={props.onValidationError}
+          onSubmit={props.onSaveEdit}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className={`rounded-2xl border border-l-4 border-gray-200 bg-white p-4 shadow-sm ${meta.bar}`}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <p className="text-sm font-bold text-gray-900">
+            {timeInZone(a.starts_at, timeZone)}–{timeInZone(a.ends_at, timeZone)}
+            <span className={`ml-2 rounded-full px-2 py-0.5 text-[10px] font-semibold ${meta.badge}`}>{meta.label}</span>
+          </p>
+          <p className="text-sm text-gray-900">
+            {a.customer && !a.customer.anonymized ? (
+              <Link to={`/clientes/${a.contact_id}` as never} className="font-medium hover:text-indigo-600 hover:underline">
+                {a.customer.name}
+              </Link>
+            ) : (
+              <span className="font-medium text-gray-500">Cadastro anonimizado ou indisponível</span>
+            )}
+            {a.customer?.phone && !a.customer.anonymized && (
+              <span className="ml-2 text-xs text-gray-500">{formatPhone(a.customer.phone)}</span>
+            )}
+          </p>
+          <p className="text-xs text-gray-600">
+            {[a.service, a.professional_name ? `com ${a.professional_name}` : null].filter(Boolean).join(' · ') || '—'}
+          </p>
+          {a.notes && <p className="whitespace-pre-line text-xs text-gray-500">{a.notes}</p>}
+          {a.confirmation_sent_at && (
+            <p className="text-[11px] text-gray-500">
+              Confirmação aberta no WhatsApp em {formatDateBr(dateInZone(a.confirmation_sent_at, timeZone))} às{' '}
+              {timeInZone(a.confirmation_sent_at, timeZone)}
+            </p>
+          )}
+        </div>
+
+        {canWrite && (
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              className={`${inputClass} py-1.5 text-xs`}
+              value={a.status}
+              disabled={busy}
+              aria-label="Alterar situação"
+              onChange={(e) => props.onChangeStatus(e.target.value as AppointmentStatus)}
+            >
+              {APPOINTMENT_STATUS_ORDER.map((s) => (
+                <option key={s} value={s}>
+                  {APPOINTMENT_STATUS_META[s].label}
+                </option>
+              ))}
+            </select>
+            {sendable && (
+              <button
+                type="button"
+                onClick={() => setShowConfirm((v) => !v)}
+                className="inline-flex items-center gap-1 rounded-lg border border-green-300 bg-green-50 px-3 py-1.5 text-xs font-semibold text-green-800 hover:bg-green-100"
+              >
+                <MessageCircle className="h-4 w-4" /> Confirmar pelo WhatsApp
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={props.onEdit}
+              className="inline-flex items-center gap-1 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+            >
+              <Pencil className="h-4 w-4" /> Editar
+            </button>
+            {busy && <Loader2 className="h-4 w-4 animate-spin text-gray-400" />}
+          </div>
+        )}
+      </div>
+
+      {showConfirm && sendable && (
+        <ConfirmationBox
+          appointment={a}
+          timeZone={timeZone}
+          onOpened={() => {
+            props.onMarkConfirmationSent();
+            setShowConfirm(false);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function ConfirmationBox({
+  appointment,
+  timeZone,
+  onOpened,
+}: {
+  appointment: Appointment;
+  timeZone: string;
+  onOpened: () => void;
+}) {
+  const [message, setMessage] = useState(() =>
+    fillConfirmationTemplate(DEFAULT_CONFIRMATION_TEMPLATE, confirmationVarsFor(appointment, timeZone))
+  );
+  const link = buildWhatsAppLink(appointment.customer?.phone, message);
+
+  return (
+    <div className="mt-3 space-y-2 rounded-xl border border-green-200 bg-green-50/60 p-3">
+      <p className="text-xs text-gray-700">
+        O texto abaixo vai pronto no WhatsApp. Nada é enviado sozinho: você revisa e envia por lá.
+      </p>
+      <textarea
+        className={`${inputClass} w-full`}
+        rows={4}
+        maxLength={1000}
+        value={message}
+        onChange={(e) => setMessage(e.target.value)}
+        aria-label="Mensagem de confirmação"
+      />
+      {link ? (
+        <a
+          href={link}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={onOpened}
+          className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-xs font-semibold text-white hover:bg-green-700"
+        >
+          <MessageCircle className="h-4 w-4" /> Abrir WhatsApp e registrar o envio
+        </a>
+      ) : (
+        <p className="text-xs font-medium text-red-700">O telefone deste cadastro não é válido para o WhatsApp.</p>
+      )}
+      <p className="text-[11px] text-gray-500">
+        Quando o cliente responder, altere a situação do agendamento para Confirmado ou Cancelado.
+      </p>
+    </div>
+  );
+}
+
+function ErrorBox({ message }: { message: string }) {
+  return (
+    <div role="alert" className="mb-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+      {message}
+    </div>
+  );
+}
+
+function Header({ title }: { title: string }) {
+  return (
+    <div className="flex items-center justify-between">
+      <div>
+        <h2 className="font-display text-lg font-bold text-gray-900">{title}</h2>
+        <p className="text-xs text-gray-500">Horários no fuso da empresa</p>
+      </div>
+      <CalendarDays className="h-6 w-6 text-gray-400" />
+    </div>
+  );
+}

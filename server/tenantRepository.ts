@@ -2,6 +2,9 @@ import crypto from 'crypto';
 import {
   AgentConfigRecord,
   AgentMonitoringMetrics,
+  Appointment,
+  AppointmentCustomer,
+  AppointmentListResult,
   AiUsageSummary,
   BusinessConfig,
   CentralCompanyMonitoringDetail,
@@ -38,6 +41,13 @@ import {
   WidgetVisibleMessage,
 } from '../src/types';
 import { NICHE_PRESETS } from '../src/data/presets';
+import {
+  APPOINTMENT_LIMITS,
+  checkTimeRange,
+  parseAppointmentListQuery,
+  validateAppointmentCreate,
+  validateAppointmentPatch,
+} from './appointments';
 import {
   buildCustomerSearchFilter,
   parseCustomerListQuery,
@@ -3204,4 +3214,273 @@ export async function updateCustomer(
   });
 
   return toCustomer(data);
+}
+
+
+// ============================================================================
+// F3: AGENDA (consultas, sessões, agendamentos) — RLS-ENFORCED
+// ============================================================================
+// Leitura: company_admin, company_agent e company_viewer.
+// Escrita: company_admin e company_agent (viewer recebe 403).
+// Não há exclusão: o agendamento é cancelado pelo status.
+// Nome, telefone e observações NUNCA vão para system_logs.
+
+const APPOINTMENT_COLUMNS =
+  'id, contact_id, professional_name, service, starts_at, ends_at, status, notes, confirmation_sent_at, created_at, updated_at';
+
+function toAppointment(row: any, customer: AppointmentCustomer | null): Appointment {
+  return {
+    id: row.id,
+    contact_id: row.contact_id,
+    customer,
+    professional_name: row.professional_name ?? null,
+    service: row.service ?? null,
+    starts_at: row.starts_at,
+    ends_at: row.ends_at,
+    status: row.status,
+    notes: row.notes ?? null,
+    confirmation_sent_at: row.confirmation_sent_at ?? null,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  };
+}
+
+/** Busca nome e telefone dos clientes dos agendamentos, sempre presa à empresa. */
+async function loadAppointmentCustomers(
+  db: ReturnType<typeof getSupabaseUserClient>,
+  companyId: string,
+  contactIds: string[]
+): Promise<Map<string, AppointmentCustomer>> {
+  const map = new Map<string, AppointmentCustomer>();
+  const unique = [...new Set(contactIds)];
+  if (unique.length === 0) return map;
+  const { data, error } = await db
+    .from('contacts')
+    .select('id, name, phone, metadata')
+    .eq('company_id', companyId)
+    .in('id', unique);
+  if (error) throw error;
+  for (const row of data || []) {
+    map.set(row.id, {
+      id: row.id,
+      name: row.name,
+      phone: row.phone ?? null,
+      anonymized: isAnonymizedMetadata(row.metadata),
+    });
+  }
+  return map;
+}
+
+/** Erros do banco que o usuário precisa entender: cliente fora da empresa e horário inválido. */
+function throwAppointmentWriteError(error: any): never {
+  if (error?.code === '23503') {
+    throw new TenantAccessError(404, 'CUSTOMER_NOT_FOUND', 'Cliente não encontrado nesta empresa.');
+  }
+  if (error?.code === '23514') {
+    throw new TenantAccessError(400, 'INVALID_APPOINTMENT', 'Os dados do agendamento não passaram na validação do banco.');
+  }
+  throw error;
+}
+
+export async function listAppointments(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  rawQuery?: Record<string, unknown>
+): Promise<AppointmentListResult> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin', 'company_agent', 'company_viewer']);
+  const parsed = parseAppointmentListQuery(rawQuery);
+  if (parsed.ok === false) {
+    throw new TenantAccessError(400, parsed.code, parsed.message);
+  }
+  const query = parsed.query;
+  const db = getSupabaseUserClient(accessToken);
+
+  let request = db
+    .from('appointments')
+    .select(APPOINTMENT_COLUMNS)
+    .eq('company_id', scope.companyId)
+    .gte('starts_at', query.from)
+    .lt('starts_at', query.to);
+
+  if (query.status !== 'all') request = request.eq('status', query.status);
+  if (query.contactId) request = request.eq('contact_id', query.contactId);
+
+  // Pede uma linha a mais que o limite para saber se o resultado foi cortado.
+  const { data, error } = await request
+    .order('starts_at', { ascending: true })
+    .order('id', { ascending: true })
+    .limit(APPOINTMENT_LIMITS.listMax + 1);
+  if (error) throw error;
+
+  const rows = data || [];
+  const truncated = rows.length > APPOINTMENT_LIMITS.listMax;
+  const page = truncated ? rows.slice(0, APPOINTMENT_LIMITS.listMax) : rows;
+  const customers = await loadAppointmentCustomers(
+    db,
+    scope.companyId,
+    page.map((r: any) => r.contact_id)
+  );
+
+  return {
+    items: page.map((r: any) => toAppointment(r, customers.get(r.contact_id) ?? null)),
+    from: query.from,
+    to: query.to,
+    truncated,
+  };
+}
+
+export async function getAppointment(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  appointmentId: string
+): Promise<Appointment> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin', 'company_agent', 'company_viewer']);
+  const validId = assertValidUuid(appointmentId, 'appointment_id');
+  const db = getSupabaseUserClient(accessToken);
+
+  const { data, error } = await db
+    .from('appointments')
+    .select(APPOINTMENT_COLUMNS)
+    .eq('company_id', scope.companyId)
+    .eq('id', validId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) {
+    throw new TenantAccessError(404, 'APPOINTMENT_NOT_FOUND', 'Agendamento não encontrado ou acesso negado.');
+  }
+  const customers = await loadAppointmentCustomers(db, scope.companyId, [data.contact_id]);
+  return toAppointment(data, customers.get(data.contact_id) ?? null);
+}
+
+export async function createAppointment(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  body: unknown
+): Promise<Appointment> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin', 'company_agent']);
+
+  const checked = validateAppointmentCreate(body);
+  if (checked.ok === false) {
+    throw new TenantAccessError(400, checked.code, checked.message);
+  }
+  const { confirmation_sent: _ignored, ...fields } = checked.update;
+
+  const db = getSupabaseUserClient(accessToken);
+
+  // O cliente precisa existir nesta empresa, estar ativo e não ter sido anonimizado.
+  const { data: contact, error: contactErr } = await db
+    .from('contacts')
+    .select('id, status, metadata')
+    .eq('company_id', scope.companyId)
+    .eq('id', fields.contact_id as string)
+    .maybeSingle();
+  if (contactErr) throw contactErr;
+  if (!contact) {
+    throw new TenantAccessError(404, 'CUSTOMER_NOT_FOUND', 'Cliente não encontrado nesta empresa.');
+  }
+  if (isAnonymizedMetadata(contact.metadata) || contact.status === 'archived') {
+    throw new TenantAccessError(
+      409,
+      'CUSTOMER_ARCHIVED',
+      'Este cadastro está arquivado. Reative o cadastro antes de agendar.'
+    );
+  }
+
+  const { data, error } = await db
+    .from('appointments')
+    .insert({ ...fields, company_id: scope.companyId, created_by: actor.userId })
+    .select(APPOINTMENT_COLUMNS)
+    .single();
+  if (error) throwAppointmentWriteError(error);
+
+  void writeSystemLogIfConfigured({
+    company_id: scope.companyId,
+    level: 'info',
+    source: 'system',
+    reason_code: 'APPOINTMENT_CREATED',
+    message: 'Agendamento criado.',
+    details: {
+      appointmentId: data.id,
+      customerId: data.contact_id,
+      status: data.status,
+      actorRole: scope.role,
+    },
+  });
+
+  const customers = await loadAppointmentCustomers(db, scope.companyId, [data.contact_id]);
+  return toAppointment(data, customers.get(data.contact_id) ?? null);
+}
+
+export async function updateAppointment(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  appointmentId: string,
+  body: unknown
+): Promise<Appointment> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin', 'company_agent']);
+  const validId = assertValidUuid(appointmentId, 'appointment_id');
+
+  const checked = validateAppointmentPatch(body);
+  if (checked.ok === false) {
+    throw new TenantAccessError(400, checked.code, checked.message);
+  }
+  const { confirmation_sent, ...fields } = checked.update;
+  const dbUpdate: Record<string, unknown> = { ...fields };
+  if (confirmation_sent !== undefined) {
+    dbUpdate.confirmation_sent_at = confirmation_sent ? new Date().toISOString() : null;
+  }
+
+  const db = getSupabaseUserClient(accessToken);
+  const { data: current, error: currentErr } = await db
+    .from('appointments')
+    .select('id, contact_id, starts_at, ends_at, status')
+    .eq('company_id', scope.companyId)
+    .eq('id', validId)
+    .maybeSingle();
+  if (currentErr) throw currentErr;
+  if (!current) {
+    throw new TenantAccessError(404, 'APPOINTMENT_NOT_FOUND', 'Agendamento não encontrado ou acesso negado.');
+  }
+
+  // Se só o início ou só o fim mudou, confere contra o valor já gravado.
+  if (fields.starts_at !== undefined || fields.ends_at !== undefined) {
+    const range = checkTimeRange(
+      (fields.starts_at ?? current.starts_at) as string,
+      (fields.ends_at ?? current.ends_at) as string
+    );
+    if (range.ok === false) throw new TenantAccessError(400, range.code, range.message);
+  }
+
+  const { data, error } = await db
+    .from('appointments')
+    .update(dbUpdate)
+    .eq('company_id', scope.companyId)
+    .eq('id', validId)
+    .select(APPOINTMENT_COLUMNS)
+    .single();
+  if (error) throwAppointmentWriteError(error);
+
+  const changedFields = Object.keys(checked.update);
+  const statusChanged = fields.status !== undefined && fields.status !== current.status;
+  void writeSystemLogIfConfigured({
+    company_id: scope.companyId,
+    level: 'info',
+    source: 'system',
+    reason_code: statusChanged ? 'APPOINTMENT_STATUS_CHANGED' : 'APPOINTMENT_UPDATED',
+    message: 'Agendamento atualizado.',
+    details: {
+      appointmentId: validId,
+      customerId: current.contact_id,
+      changedFields: changedFields.join(','),
+      ...(statusChanged ? { fromStatus: current.status, toStatus: fields.status } : {}),
+      actorRole: scope.role,
+    },
+  });
+
+  const customers = await loadAppointmentCustomers(db, scope.companyId, [data.contact_id]);
+  return toAppointment(data, customers.get(data.contact_id) ?? null);
 }
