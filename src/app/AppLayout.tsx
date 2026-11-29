@@ -1,6 +1,7 @@
 import React from 'react';
 import { Outlet } from '@tanstack/react-router';
 import {
+  Bot,
   ChevronDown,
   Lock,
   Crown,
@@ -8,10 +9,6 @@ import {
   LayoutDashboard,
   Inbox,
   KanbanSquare,
-  MessageSquare,
-  BookOpen,
-  ShieldCheck,
-  FileText,
   Globe,
   Landmark,
   UserCog,
@@ -60,10 +57,13 @@ export function AppLayout() {
       icon: <KanbanSquare className={iconClass} />,
       badge: activeLeads.length,
     },
-    { label: 'Simulador', to: '/simulador', group: 'Atendente IA', icon: <MessageSquare className={iconClass} /> },
-    { label: 'Base de conhecimento', to: '/negocio', group: 'Atendente IA', icon: <BookOpen className={iconClass} /> },
-    { label: 'Quebra de objeções', to: '/objecoes', group: 'Atendente IA', icon: <ShieldCheck className={iconClass} /> },
-    { label: 'Prompt e API', to: '/prompt', group: 'Atendente IA', icon: <FileText className={iconClass} /> },
+    {
+      label: 'Atendente IA',
+      to: '/simulador',
+      match: ['/negocio', '/objecoes', '/prompt'],
+      group: 'Atendimento',
+      icon: <Bot className={iconClass} />,
+    },
     { label: 'Widget do site', to: '/integracoes', group: 'Canais', icon: <Globe className={iconClass} /> },
     ...(isSuperadmin
       ? [{ label: 'Plataforma', to: '/plataforma', group: 'Plataforma', icon: <Landmark className={iconClass} /> }]

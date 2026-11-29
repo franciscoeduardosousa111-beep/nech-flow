@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useSession } from '../app/SessionProvider';
+import { AssistantShell } from '../components/AssistantShell';
 import { PromptInspector } from '../components/PromptInspector';
 
 export const Route = createFileRoute('/prompt')({
@@ -50,11 +51,13 @@ function Page() {
   } = useSession();
 
   return (
-    <PromptInspector
-      businessConfig={activeBusinessConfig}
-      authAccessToken={isAuthenticatedWorkspace ? authAccessToken : null}
-      activeCompanyId={isAuthenticatedWorkspace ? activeCompanyId : null}
-      isAdminRole={canEditAgentConfig}
-    />
+    <AssistantShell>
+      <PromptInspector
+        businessConfig={activeBusinessConfig}
+        authAccessToken={isAuthenticatedWorkspace ? authAccessToken : null}
+        activeCompanyId={isAuthenticatedWorkspace ? activeCompanyId : null}
+        isAdminRole={canEditAgentConfig}
+      />
+    </AssistantShell>
   );
 }

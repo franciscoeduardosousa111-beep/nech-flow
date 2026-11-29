@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useSession } from '../app/SessionProvider';
+import { AssistantShell } from '../components/AssistantShell';
 import { ObjectionLab } from '../components/ObjectionLab';
 
 export const Route = createFileRoute('/objecoes')({
@@ -50,9 +51,11 @@ function Page() {
   } = useSession();
 
   return (
-    <ObjectionLab
-      businessConfig={activeBusinessConfig}
-      onSendToChat={handleSendPromptToChat}
-    />
+    <AssistantShell>
+      <ObjectionLab
+        businessConfig={activeBusinessConfig}
+        onSendToChat={handleSendPromptToChat}
+      />
+    </AssistantShell>
   );
 }

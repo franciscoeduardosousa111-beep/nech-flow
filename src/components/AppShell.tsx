@@ -8,6 +8,8 @@ export type NavItem = {
   group?: string;
   icon?: React.ReactNode;
   badge?: number;
+  /** Outros caminhos em que este item também fica marcado como ativo. */
+  match?: string[];
 };
 
 interface AppShellProps {
@@ -19,6 +21,10 @@ interface AppShellProps {
 function isActivePath(pathname: string, to: string): boolean {
   const clean = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
   return clean === to || (to !== '/' && clean.startsWith(`${to}/`));
+}
+
+function isItemActive(pathname: string, item: NavItem): boolean {
+  return isActivePath(pathname, item.to) || (item.match ?? []).some((m) => isActivePath(pathname, m));
 }
 
 // Agrupa os itens preservando a ordem em que aparecem em `nav`.
@@ -84,7 +90,7 @@ export function AppShell({ nav, topbar, children }: AppShellProps) {
               )}
               <div className="space-y-0.5">
                 {items.map((item) => (
-                  <NavLink key={item.to} item={item} active={isActivePath(pathname, item.to)} />
+                  <NavLink key={item.to} item={item} active={isItemActive(pathname, item)} />
                 ))}
               </div>
             </div>
@@ -104,7 +110,7 @@ export function AppShell({ nav, topbar, children }: AppShellProps) {
             aria-label="Menu principal (celular)"
           >
             {nav.map((item) => (
-              <NavLink key={item.to} item={item} active={isActivePath(pathname, item.to)} />
+              <NavLink key={item.to} item={item} active={isItemActive(pathname, item)} />
             ))}
           </nav>
         </header>

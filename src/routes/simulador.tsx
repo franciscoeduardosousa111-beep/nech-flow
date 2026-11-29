@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useSession } from '../app/SessionProvider';
+import { AssistantShell } from '../components/AssistantShell';
 import { ChatSimulator } from '../components/ChatSimulator';
 
 export const Route = createFileRoute('/simulador')({
@@ -50,13 +51,15 @@ function Page() {
   } = useSession();
 
   return (
-    <ChatSimulator
-      businessConfig={activeBusinessConfig}
-      onSaveLead={handleSaveLead}
-      onSelectObjectionTest={handleSendPromptToChat}
-      authAccessToken={isAuthenticatedWorkspace ? authAccessToken : null}
-      activeCompanyId={isAuthenticatedWorkspace ? activeCompanyId : null}
-      isReadOnlyRole={isViewerRole}
-    />
+    <AssistantShell>
+      <ChatSimulator
+        businessConfig={activeBusinessConfig}
+        onSaveLead={handleSaveLead}
+        onSelectObjectionTest={handleSendPromptToChat}
+        authAccessToken={isAuthenticatedWorkspace ? authAccessToken : null}
+        activeCompanyId={isAuthenticatedWorkspace ? activeCompanyId : null}
+        isReadOnlyRole={isViewerRole}
+      />
+    </AssistantShell>
   );
 }
