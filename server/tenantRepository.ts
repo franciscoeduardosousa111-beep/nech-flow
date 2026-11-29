@@ -84,6 +84,7 @@ import {
   validateCashMovement,
   validateCashOpen,
 } from './cashRegisters';
+import { ACCOUNT_LIMITS, ACCOUNT_NOT_REGISTERED_MESSAGE, sameAccountName } from './financialAccounts';
 import {
   FINANCIAL_LIMITS,
   parseFinancialListQuery,
@@ -4174,6 +4175,19 @@ export async function getCashRegister(
   return loadCashDetail(db, scope.companyId, validId);
 }
 
+/** Nome cadastrado (mesma grafia) de uma conta ATIVA da empresa (Ajustes > Contas), ou null. */
+async function findActiveAccountName(db: any, companyId: string, account: string): Promise<string | null> {
+  const { data, error } = await db
+    .from('financial_accounts')
+    .select('name')
+    .eq('company_id', companyId)
+    .eq('is_active', true)
+    .limit(ACCOUNT_LIMITS.listMax);
+  if (error) throw error;
+  const found = ((data || []) as any[]).find((r) => typeof r.name === 'string' && sameAccountName(r.name, account));
+  return found ? (found.name as string) : null;
+}
+
 export async function openCashRegister(
   actor: TenantActor,
   accessToken: string,
@@ -4187,9 +4201,16 @@ export async function openCashRegister(
   }
   const db = getSupabaseUserClient(accessToken);
 
+  // A conta precisa estar cadastrada e ativa. O banco confere de novo; aqui só se devolve
+  // uma mensagem clara. O nome enviado ao banco é o nome cadastrado (mesma grafia).
+  const registered = await findActiveAccountName(db, scope.companyId, checked.value.account);
+  if (!registered) {
+    throw new TenantAccessError(400, 'ACCOUNT_NOT_REGISTERED', ACCOUNT_NOT_REGISTERED_MESSAGE);
+  }
+
   const { data, error } = await db.rpc('open_cash_register', {
     p_company_id: scope.companyId,
-    p_account: checked.value.account,
+    p_account: registered,
     p_initial_cents: checked.value.initial_cents,
   });
   if (error) throwCashError(error);

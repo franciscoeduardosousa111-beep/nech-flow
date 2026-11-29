@@ -105,7 +105,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: 'Fechamento de caixa',
     summary: 'Controle do dinheiro em espécie de cada caixa, do início ao fechamento.',
     steps: [
-      'Abra um caixa informando o nome da conta e o saldo inicial. Deixar o saldo em branco vale R$ 0,00. Só pode haver um caixa aberto por conta.',
+      'Antes do primeiro caixa, um administrador cadastra as contas em Ajustes > Contas. Para abrir um caixa, escolha a conta na lista e informe o saldo inicial. Deixar o saldo em branco vale R$ 0,00. Só pode haver um caixa aberto por conta.',
       'O saldo atual soma os recebimentos em dinheiro que você ligou àquele caixa e desconta as despesas em dinheiro ligadas a ele.',
       'Aporte coloca dinheiro no caixa e retirada tira. A retirada não pode ser maior que o saldo.',
       'Ao lançar um recebimento pago em dinheiro, escolha o caixa. Se o dinheiro não entrou em nenhum caixa, escolha "Não entrou em nenhum caixa".',
@@ -117,10 +117,11 @@ export const HELP_TOPICS: HelpTopic[] = [
   {
     id: 'ajustes',
     title: 'Ajustes e equipe',
-    summary: 'Dados da empresa e, para administradores, a equipe e os perfis de acesso.',
+    summary: 'Dados da empresa e, para administradores, a equipe, os perfis de acesso e as contas do caixa.',
     steps: [
       'Em Ajustes > Empresa ficam os dados do negócio e o horário de funcionamento.',
       'Em Ajustes > Equipe o administrador vê os membros e pode desativar ou reativar o acesso de alguém.',
+      'Em Ajustes > Contas o administrador cadastra as contas usadas para abrir caixas. O nome de uma conta não muda: para trocar, desative a conta e cadastre outra. Contas desativadas não aparecem na lista de novos caixas.',
       'Administrador vê e altera tudo da empresa. Atendente atende conversas, clientes e agenda. Visualizador só consulta.',
     ],
     audience: 'team',
@@ -149,9 +150,23 @@ export const HELP_FAQS: HelpFaq[] = [
   },
   {
     id: 'faq-caixa-aberto-por-conta',
-    question: 'Por que não consigo abrir outro caixa com o mesmo nome?',
-    answer: 'Só pode haver um caixa aberto por conta. Feche o atual ou use outro nome de conta.',
+    question: 'Por que não consigo abrir outro caixa na mesma conta?',
+    answer: 'Só pode haver um caixa aberto por conta. Feche o atual ou escolha outra conta da lista.',
     audience: 'finance',
+  },
+  {
+    id: 'faq-sem-conta-caixa',
+    question: 'Não aparece nenhuma conta ao abrir o caixa.',
+    answer:
+      'As contas são cadastradas por um administrador em Ajustes > Contas. Conta desativada não aparece na lista.',
+    audience: 'finance',
+  },
+  {
+    id: 'faq-conta-renomear',
+    question: 'Posso mudar o nome de uma conta?',
+    answer:
+      'Não. O nome fica fixo para o histórico dos caixas continuar igual. Desative a conta e cadastre uma nova com o nome certo.',
+    audience: 'team',
   },
   {
     id: 'faq-retirada-maior',

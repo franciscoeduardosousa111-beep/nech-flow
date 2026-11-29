@@ -7,7 +7,7 @@ function isActive(pathname: string, to: string): boolean {
   return clean === to || clean.startsWith(`${to}/`);
 }
 
-/** Cabeçalho "Ajustes" com as abas Empresa e Equipe, em volta de cada uma das duas telas. */
+/** Cabeçalho "Ajustes" com as abas Empresa, Equipe e Contas, em volta de cada tela. */
 export function SettingsShell({ children }: { children: React.ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { isAuthenticatedWorkspace, currentWorkspaceRole } = useSession();
@@ -16,9 +16,13 @@ export function SettingsShell({ children }: { children: React.ReactNode }) {
   const canSeeTeam =
     isAuthenticatedWorkspace && (currentWorkspaceRole === 'company_admin' || currentWorkspaceRole === 'superadmin_nech');
 
+  // A aba Contas segue a mesma regra: só administrador da empresa ou superadmin.
+  const canSeeAccounts = canSeeTeam;
+
   const tabs: Array<{ label: string; to: string }> = [
     { label: 'Empresa', to: '/ajustes' },
     ...(canSeeTeam ? [{ label: 'Equipe', to: '/equipe' }] : []),
+    ...(canSeeAccounts ? [{ label: 'Contas', to: '/contas' }] : []),
   ];
 
   return (

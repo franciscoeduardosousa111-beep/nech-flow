@@ -253,6 +253,7 @@ async function main() {
       '014_f8_lgpd_conversations.sql',
       '015_f6_financial_entries.sql',
       '016_f6_cash_registers.sql',
+      '017_f6_financial_accounts.sql',
     ]);
 
     assert.deepEqual(verificationFiles, [
@@ -261,6 +262,7 @@ async function main() {
       '008_fase7_isolation_and_commercial_tests.sql',
       '015_f6_financial_entries_verification.sql',
       '016_f6_cash_registers_verification.sql',
+      '017_f6_financial_accounts_verification.sql',
     ]);
 
     for (const file of migrationFiles) {

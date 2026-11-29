@@ -829,6 +829,18 @@ export interface CashRegisterListResult {
   items: CashRegisterSummary[];
 }
 
+// Contas da empresa (Ajustes > Contas). O nome nunca muda; só se ativa ou desativa.
+export interface FinancialAccount {
+  id: string;
+  name: string;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface FinancialAccountListResult {
+  items: FinancialAccount[];
+}
+
 // F10: equipe da empresa.
 export interface TeamMember {
   id: string;

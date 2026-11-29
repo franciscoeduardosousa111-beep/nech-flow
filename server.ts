@@ -91,6 +91,11 @@ import {
   writeSystemLogIfConfigured,
 } from './server/tenantRepository';
 import {
+  createFinancialAccount,
+  listFinancialAccounts,
+  setFinancialAccountActive,
+} from './server/financialAccountsRepository';
+import {
   normalizeAllowedOrigins,
   sanitizeWidgetText,
   signWidgetVisitorToken,
@@ -2014,6 +2019,48 @@ app.post('/api/companies/:companyId/cash-registers/:registerId/close', sameOrigi
     return res.json(result);
   } catch (err: any) {
     return handleTenantRouteError(res, err, 'Erro ao fechar o caixa.');
+  }
+});
+
+app.get('/api/companies/:companyId/financial-accounts', sameOriginTestGuard, requireAuth, async (req, res) => {
+  try {
+    const result = await listFinancialAccounts(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId
+    );
+    return res.json(result);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao listar as contas.');
+  }
+});
+
+app.post('/api/companies/:companyId/financial-accounts', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  try {
+    const result = await createFinancialAccount(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.body
+    );
+    return res.status(201).json(result);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao cadastrar a conta.');
+  }
+});
+
+app.patch('/api/companies/:companyId/financial-accounts/:accountId', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  try {
+    const result = await setFinancialAccountActive(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.params.accountId,
+      req.body
+    );
+    return res.json(result);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao atualizar a conta.');
   }
 });
 

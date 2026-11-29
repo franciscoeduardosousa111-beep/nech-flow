@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Landmark, Loader2, Plus, Save } from 'lucide-react';
-import type { CashRegisterStatus, CashRegisterSummary } from '../../types';
+import { Link } from '@tanstack/react-router';
+import type { CashRegisterStatus, CashRegisterSummary, FinancialAccount } from '../../types';
 import {
   CASH_DIFFERENCE_BADGE,
   describeCashDifference,
@@ -8,6 +9,7 @@ import {
   formatDateTimeBr,
   parseMoneyAllowZero,
 } from '../../lib/financeFormat';
+import { fetchFinancialAccounts } from '../settings/accountsApi';
 import { fetchCashRegisters, openCashRegisterRequest } from './cashApi';
 import { CashRegisterDrawer } from './CashRegisterDrawer';
 
@@ -37,6 +39,8 @@ export function CashRegisterTab({ token, companyId, canWrite, zone, reloadKey, o
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const [formOpen, setFormOpen] = useState(false);
+  // Contas ativas cadastradas em Ajustes > Contas (carregadas quando o formulário abre).
+  const [accounts, setAccounts] = useState<FinancialAccount[] | null>(null);
   const [account, setAccount] = useState('');
   const [initial, setInitial] = useState('');
   const [saving, setSaving] = useState(false);
@@ -59,10 +63,32 @@ export function CashRegisterTab({ token, companyId, canWrite, zone, reloadKey, o
     };
   }, [token, companyId, sub, reloadKey]);
 
+  useEffect(() => {
+    if (!formOpen || !canWrite) return;
+    let cancelled = false;
+    setAccounts(null);
+    fetchFinancialAccounts(token, companyId)
+      .then((data) => {
+        if (cancelled) return;
+        const active = data.items.filter((a) => a.is_active);
+        setAccounts(active);
+        // Se a conta escolhida não existe mais na lista, limpa a escolha.
+        setAccount((current) => (active.some((a) => a.name === current) ? current : ''));
+      })
+      .catch((err: any) => {
+        if (cancelled) return;
+        setAccounts([]);
+        setFormError(err?.message || 'Não foi possível carregar as contas.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [formOpen, canWrite, token, companyId]);
+
   const submitOpen = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!account.trim()) {
-      setFormError('Informe a conta do caixa.');
+      setFormError('Escolha a conta do caixa.');
       return;
     }
     const cents = initial.trim() === '' ? 0 : parseMoneyAllowZero(initial);
@@ -123,14 +149,19 @@ export function CashRegisterTab({ token, companyId, canWrite, zone, reloadKey, o
           <div className="grid gap-4 sm:grid-cols-2">
             <label className={labelClass}>
               Conta
-              <input
+              <select
                 className={inputClass}
                 value={account}
-                maxLength={60}
-                disabled={saving}
-                placeholder="Ex.: Caixa da recepção"
+                disabled={saving || accounts === null || accounts.length === 0}
                 onChange={(e) => setAccount(e.target.value)}
-              />
+              >
+                <option value="">{accounts === null ? 'Carregando contas…' : 'Escolha a conta'}</option>
+                {(accounts || []).map((a) => (
+                  <option key={a.id} value={a.name}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
             </label>
             <label className={labelClass}>
               Saldo inicial (R$)
@@ -144,8 +175,18 @@ export function CashRegisterTab({ token, companyId, canWrite, zone, reloadKey, o
               />
             </label>
           </div>
+          {accounts !== null && accounts.length === 0 && (
+            <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              Nenhuma conta ativa cadastrada. Cadastre uma em{' '}
+              <Link to={'/contas' as never} className="font-semibold underline">
+                Ajustes &gt; Contas
+              </Link>{' '}
+              para poder abrir um caixa.
+            </p>
+          )}
           <p className="text-[11px] text-gray-500">
-            Cada conta pode ter um caixa aberto por vez. Pode abrir com saldo zero.
+            Cada conta pode ter um caixa aberto por vez. Pode abrir com saldo zero. As contas são cadastradas em Ajustes
+            &gt; Contas.
           </p>
           <div className="flex justify-end gap-2">
             <button
@@ -158,7 +199,7 @@ export function CashRegisterTab({ token, companyId, canWrite, zone, reloadKey, o
             </button>
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || accounts === null || accounts.length === 0}
               className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
             >
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
