@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Activity,
   AlertTriangle,
   Bot,
   CheckCircle2,
+  CircleDollarSign,
   CreditCard,
+  Gift,
   Globe,
+  Headphones,
   HelpCircle,
   Inbox,
   MessageSquare,
@@ -14,9 +16,13 @@ import {
   Send,
   Settings,
   Sparkles,
-  TrendingUp,
+  Target,
+  Trophy,
+  Users,
+  Wallet,
   Zap,
 } from 'lucide-react';
+import { StatCard } from './ui/StatCard';
 import {
   BusinessConfig,
   CompanyIndicatorsPayload,
@@ -61,6 +67,33 @@ function subscriptionLabel(status: string) {
   };
   return map[status] || status;
 }
+
+const cardClass =
+  'rounded-3xl border border-gray-200 bg-white p-6 shadow-sm transition-colors hover:border-indigo-200';
+
+const brl = (value: number) =>
+  new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
+
+function SectionHeading({ title, subtitle, right }: { title: string; subtitle?: string; right?: React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-2">
+      <div>
+        <h2 className="font-display text-lg font-semibold text-gray-900">{title}</h2>
+        {subtitle && <p className="mt-0.5 text-xs text-gray-500">{subtitle}</p>}
+      </div>
+      {right}
+    </div>
+  );
+}
+
+// Prévia (somente Sandbox): números de exemplo, sem relação com dados reais.
+const PREVIEW_INCOME = 38450;
+const PREVIEW_EXPENSE = 18280;
+const PREVIEW_GOAL = 50000;
+const PREVIEW_DAILY: Array<[number, number]> = [
+  [62, 30], [48, 22], [75, 38], [55, 28], [88, 40], [42, 25], [70, 33],
+  [95, 45], [60, 27], [52, 31], [80, 36], [66, 29], [90, 42], [58, 24],
+];
 
 export function CompanyDashboardPanel({
   businessConfig,
@@ -219,65 +252,68 @@ export function CompanyDashboardPanel({
   const metrics = data?.metrics;
   const usage = data?.usage;
 
+  // Números comerciais calculados a partir dos leads já carregados (sem estimativas).
+  const openLeads = leads.filter((l) => l.status !== 'ganho_fechado');
+  const wonLeads = leads.filter((l) => l.status === 'ganho_fechado');
+  const openValue = openLeads.reduce((sum, l) => sum + (l.valorEstimado || 0), 0);
+  const wonValue = wonLeads.reduce((sum, l) => sum + (l.valorEstimado || 0), 0);
+  const openWithValue = openLeads.filter((l) => (l.valorEstimado || 0) > 0).length;
+  const monthName = new Date().toLocaleDateString('pt-BR', { month: 'long' });
+  const monthLabel = monthName.charAt(0).toUpperCase() + monthName.slice(1);
+
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex items-start gap-3">
-          <div className="w-11 h-11 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
-            <TrendingUp className="w-5 h-5" />
+      {/* Cabeçalho da página */}
+      <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="font-display text-3xl font-semibold text-gray-900">Indicadores</h1>
+            <span
+              className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
+                isAuthenticatedCompany
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                  : 'border-amber-200 bg-amber-50 text-amber-800'
+              }`}
+            >
+              {isAuthenticatedCompany ? 'Dados Reais (PostgreSQL)' : 'Sessão Local (Sandbox)'}
+            </span>
           </div>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-lg font-semibold text-gray-900">
-                Painel da Empresa · {businessConfig.nomeEmpresa}
-              </h2>
-              <span
-                className={`text-[11px] font-semibold px-2 py-0.5 rounded-md border ${
-                  isAuthenticatedCompany
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                    : 'bg-amber-50 text-amber-800 border-amber-200'
-                }`}
-              >
-                {isAuthenticatedCompany ? 'Dados Reais (PostgreSQL)' : 'Sessão Local (Sandbox)'}
-              </span>
-            </div>
-            <p className="text-xs text-gray-500 mt-0.5">
-              Acompanhamento do atendente inteligente, consumo de IA, status comercial e suporte Nech Flow
-              {companyRole ? ` · Seu perfil: ${companyRole}` : ''}
-            </p>
-          </div>
+          <p className="mt-1 text-sm font-medium text-gray-700">{businessConfig.nomeEmpresa}</p>
+          <p className="mt-0.5 text-xs text-gray-500">
+            Acompanhamento do atendente inteligente, consumo de IA, status comercial e suporte Nech Flow
+            {companyRole ? ` · Seu perfil: ${companyRole}` : ''}
+          </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={loadIndicators}
             disabled={isLoading}
-            className="px-3.5 py-2 rounded-xl border border-gray-200 hover:bg-gray-50 text-xs font-semibold text-gray-700 flex items-center gap-1.5 cursor-pointer"
+            className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
             <span>Atualizar Indicadores</span>
           </button>
           <button
             type="button"
             onClick={() => onNavigateTab('inbox')}
-            className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+            className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
           >
-            <Inbox className="w-3.5 h-3.5" />
+            <Inbox className="h-3.5 w-3.5" />
             <span>Abrir Inbox</span>
           </button>
         </div>
       </div>
 
       {errorMsg && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 font-medium">
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
           {errorMsg}
         </div>
       )}
 
-      {/* Quick Navigation */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      {/* Atalhos rápidos */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {[
           { tab: 'chat' as const, label: 'Testar Atendente', icon: Bot, show: true },
           { tab: 'inbox' as const, label: 'Inbox & Humano', icon: Inbox, show: true },
@@ -294,49 +330,101 @@ export function CompanyDashboardPanel({
                 key={item.tab}
                 type="button"
                 onClick={() => onNavigateTab(item.tab)}
-                className="bg-white hover:bg-indigo-50/60 border border-gray-200 hover:border-indigo-300 rounded-xl p-3 text-left transition-colors cursor-pointer flex items-center gap-2.5"
+                className="flex cursor-pointer items-center gap-2.5 rounded-2xl border border-gray-200 bg-white p-3 text-left transition-colors hover:border-indigo-300 hover:bg-indigo-50/60"
               >
-                <Icon className="w-4 h-4 text-indigo-600 shrink-0" />
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                  <Icon className="h-4 w-4" />
+                </span>
                 <span className="text-xs font-semibold text-gray-800">{item.label}</span>
               </button>
             );
           })}
       </div>
 
-      {/* Real Operational Indicators */}
-      <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm space-y-4">
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          <h3 className="text-sm font-semibold text-gray-900 flex items-center gap-2">
-            <Activity className="w-4 h-4 text-indigo-600" />
-            <span>Indicadores Operacionais do Atendente (Dados Registrados)</span>
-          </h3>
-          <span className="text-[11px] text-gray-500">
-            Contagem direta de mensagens, conversas, leads e falhas — sem estimativas artificiais
-          </span>
-        </div>
+      {/* Seu negócio em números (leads reais) */}
+      <SectionHeading
+        title="Seu negócio em números"
+        subtitle="Calculado a partir dos leads capturados pelo atendente."
+      />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <StatCard
+          label="Leads em aberto"
+          value={String(openLeads.length).padStart(2, '0')}
+          note="Em atendimento, humano ou recuperação"
+          icon={<Users className="h-[18px] w-[18px]" />}
+          tone="warning"
+        />
+        <StatCard
+          label="Valor em oportunidades"
+          value={brl(openValue)}
+          note={`${openWithValue} lead${openWithValue === 1 ? '' : 's'} com valor estimado`}
+          icon={<CircleDollarSign className="h-[18px] w-[18px]" />}
+          tone="brand"
+        />
+        <StatCard
+          label="Leads ganhos"
+          value={String(wonLeads.length).padStart(2, '0')}
+          note={`${brl(wonValue)} fechados`}
+          icon={<Trophy className="h-[18px] w-[18px]" />}
+          tone="success"
+        />
+      </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
-          {[
-            { label: 'Mensagens Recebidas', value: metrics?.messagesReceived ?? 0 },
-            { label: 'Respostas da IA', value: metrics?.aiReplies ?? 0 },
-            { label: 'Conversas Iniciadas', value: metrics?.conversationsStarted ?? 0 },
-            { label: 'Concluídas', value: metrics?.conversationsResolved ?? 0 },
-            { label: 'Leads Qualificados', value: metrics?.qualifiedLeads ?? 0 },
-            { label: 'Transbordo Humano', value: metrics?.humanHandovers ?? 0 },
-            { label: 'Falhas / Contingência', value: metrics?.attendanceErrors ?? 0 },
-          ].map((stat) => (
-            <div key={stat.label} className="rounded-xl border border-gray-200 bg-gray-50/70 p-3">
-              <p className="text-[11px] text-gray-500 leading-tight">{stat.label}</p>
-              <p className="text-xl font-bold text-gray-900 mt-1 tabular-nums">{stat.value}</p>
-            </div>
-          ))}
-        </div>
+      {/* Indicadores operacionais reais */}
+      <SectionHeading
+        title="Atendente em números"
+        subtitle="Contagem direta de mensagens, conversas, leads e falhas — sem estimativas artificiais."
+        right={<span className="text-[11px] text-gray-500">Dados registrados</span>}
+      />
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard
+          label="Mensagens Recebidas"
+          value={metrics?.messagesReceived ?? 0}
+          icon={<MessageSquare className="h-[18px] w-[18px]" />}
+          tone="info"
+        />
+        <StatCard
+          label="Respostas da IA"
+          value={metrics?.aiReplies ?? 0}
+          icon={<Bot className="h-[18px] w-[18px]" />}
+          tone="brand"
+        />
+        <StatCard
+          label="Conversas Iniciadas"
+          value={metrics?.conversationsStarted ?? 0}
+          icon={<Inbox className="h-[18px] w-[18px]" />}
+          tone="info"
+        />
+        <StatCard
+          label="Concluídas"
+          value={metrics?.conversationsResolved ?? 0}
+          icon={<CheckCircle2 className="h-[18px] w-[18px]" />}
+          tone="success"
+        />
+        <StatCard
+          label="Leads Qualificados"
+          value={metrics?.qualifiedLeads ?? 0}
+          icon={<Target className="h-[18px] w-[18px]" />}
+          tone="warning"
+        />
+        <StatCard
+          label="Transbordo Humano"
+          value={metrics?.humanHandovers ?? 0}
+          icon={<Headphones className="h-[18px] w-[18px]" />}
+          tone="muted"
+        />
+        <StatCard
+          label="Falhas / Contingência"
+          value={metrics?.attendanceErrors ?? 0}
+          icon={<AlertTriangle className="h-[18px] w-[18px]" />}
+          tone="danger"
+        />
       </div>
 
       {/* AI Consumption & Plan Status */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* AI Usage & Limits */}
-        <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm space-y-4">
+        <div className={`${cardClass} space-y-4`}>
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-gray-900 flex items-center gap-2">
               <MessageSquare className="w-4 h-4 text-indigo-600" />
@@ -406,7 +494,7 @@ export function CompanyDashboardPanel({
         </div>
 
         {/* Commercial Plan & Trial Status */}
-        <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm space-y-4">
+        <div className={`${cardClass} space-y-4`}>
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-gray-900 flex items-center gap-2">
               <CreditCard className="w-4 h-4 text-indigo-600" />
@@ -485,7 +573,7 @@ export function CompanyDashboardPanel({
       </div>
 
       {/* Support Request Section */}
-      <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className={`${cardClass} grid grid-cols-1 gap-6 lg:grid-cols-2`}>
         <form onSubmit={handleSubmitSupport} className="space-y-3">
           <div className="flex items-center gap-2">
             <HelpCircle className="w-4 h-4 text-indigo-600" />
@@ -621,6 +709,121 @@ export function CompanyDashboardPanel({
           )}
         </div>
       </div>
+
+      {/* Prévia de módulos ainda não disponíveis: somente no Sandbox, sempre marcada como exemplo */}
+      {!isAuthenticatedCompany && (
+        <>
+          <SectionHeading
+            title="Prévia: o que vem por aí"
+            subtitle="Módulos ainda não disponíveis. Os números abaixo são apenas exemplos e não vêm de nenhuma empresa."
+            right={
+              <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                Dados de exemplo
+              </span>
+            }
+          />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <StatCard
+              label="Débitos em atraso"
+              value={brl(2480)}
+              note="8 pagamentos pendentes"
+              icon={<Wallet className="h-[18px] w-[18px]" />}
+              tone="danger"
+              example
+            />
+            <StatCard
+              label="Aniversariantes"
+              value="12"
+              note="Nos próximos 30 dias"
+              icon={<Gift className="h-[18px] w-[18px]" />}
+              tone="info"
+              example
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.7fr_1fr]">
+            <div className={`${cardClass} space-y-5`}>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="font-display text-base font-semibold text-gray-900">Financeiro do mês</h3>
+                  <p className="mt-0.5 text-xs text-gray-500">Uma visão de tudo que entra e sai.</p>
+                </div>
+                <span className="rounded-md bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600">
+                  {monthLabel}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-3 divide-x divide-gray-200 border-b border-gray-200 pb-5">
+                <div className="min-w-0 pr-3">
+                  <p className="flex items-center gap-1.5 text-[11px] text-gray-500">
+                    <span className="h-2 w-2 rounded-full bg-indigo-600" />
+                    Receitas
+                  </p>
+                  <p className="mt-2 font-display text-xl font-medium text-gray-900 [overflow-wrap:anywhere]">
+                    {brl(PREVIEW_INCOME)}
+                  </p>
+                </div>
+                <div className="min-w-0 px-3">
+                  <p className="flex items-center gap-1.5 text-[11px] text-gray-500">
+                    <span className="h-2 w-2 rounded-full bg-violet-400" />
+                    Despesas
+                  </p>
+                  <p className="mt-2 font-display text-xl font-medium text-gray-900 [overflow-wrap:anywhere]">
+                    {brl(PREVIEW_EXPENSE)}
+                  </p>
+                </div>
+                <div className="min-w-0 pl-3">
+                  <p className="text-[11px] text-gray-500">Saldo do mês</p>
+                  <p className="mt-2 font-display text-xl font-medium text-emerald-700 [overflow-wrap:anywhere]">
+                    {brl(PREVIEW_INCOME - PREVIEW_EXPENSE)}
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <p className="mb-3 text-[11px] text-gray-500">Movimentação diária (exemplo)</p>
+                <div className="flex h-36 items-end gap-1.5" role="img" aria-label="Gráfico de exemplo da movimentação diária">
+                  {PREVIEW_DAILY.map(([income, expense], i) => (
+                    <div key={i} className="flex h-full flex-1 items-end justify-center gap-0.5">
+                      <span className="w-full max-w-[10px] rounded-t bg-indigo-600" style={{ height: `${income}%` }} />
+                      <span className="w-full max-w-[10px] rounded-t bg-violet-300" style={{ height: `${expense}%` }} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className={`${cardClass} space-y-4`}>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="font-display text-base font-semibold text-gray-900">Meta de vendas</h3>
+                  <p className="mt-0.5 text-xs text-gray-500">Cada conquista conta.</p>
+                </div>
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
+                  <Target className="h-[18px] w-[18px]" />
+                </span>
+              </div>
+              <p className="font-display text-2xl font-medium text-gray-900 [overflow-wrap:anywhere]">
+                {brl(PREVIEW_INCOME)} <small className="text-sm text-gray-500">/ {brl(PREVIEW_GOAL)}</small>
+              </p>
+              <div>
+                <div className="mb-1.5 flex items-center justify-between text-[11px] text-gray-500">
+                  <span>Objetivo do mês</span>
+                  <span className="font-semibold text-indigo-700">
+                    {Math.round((PREVIEW_INCOME / PREVIEW_GOAL) * 100)}% atingido
+                  </span>
+                </div>
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-gray-100">
+                  <div
+                    className="h-full rounded-full bg-indigo-600"
+                    style={{ width: `${Math.min(100, (PREVIEW_INCOME / PREVIEW_GOAL) * 100)}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }
