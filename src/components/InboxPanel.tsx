@@ -1472,10 +1472,22 @@ export function InboxPanel({
                     {selectedDetail.crmNotes.map((note) => (
                       <div key={note.id} className="p-2.5 rounded-xl border border-gray-100 bg-gray-50 text-xs space-y-1">
                         <div className="flex items-center justify-between text-[11px] text-gray-400">
-                          <span>{note.note_type === 'mode_change' ? 'Controle IA/Humano' : note.note_type === 'status_change' ? 'Status' : 'Observação'}</span>
+                          <span>
+                            {note.metadata?.kind === 'appointment_request'
+                              ? 'Pedido de horário'
+                              : note.metadata?.kind === 'possible_duplicate'
+                              ? 'Cadastro repetido?'
+                              : note.note_type === 'mode_change'
+                              ? 'Controle IA/Humano'
+                              : note.note_type === 'status_change'
+                              ? 'Status'
+                              : 'Observação'}
+                          </span>
                           <span className="flex items-center gap-1 tabular-nums">
                             <Clock className="w-3 h-3" />
-                            {new Date(note.created_at).toLocaleTimeString('pt-BR', {
+                            {new Date(note.created_at).toLocaleString('pt-BR', {
+                              day: '2-digit',
+                              month: '2-digit',
                               hour: '2-digit',
                               minute: '2-digit',
                             })}

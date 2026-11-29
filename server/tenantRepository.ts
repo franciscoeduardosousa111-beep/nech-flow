@@ -40,6 +40,17 @@ import {
   WebhookServerConfigView,
   WidgetVisibleMessage,
 } from '../src/types';
+import { normalizePhone } from './customers';
+import {
+  HUMAN_REQUESTED_NOTE,
+  NOTE_KIND_APPOINTMENT_REQUEST,
+  NOTE_KIND_HUMAN_REQUESTED,
+  NOTE_KIND_POSSIBLE_DUPLICATE,
+  POSSIBLE_DUPLICATE_NOTE,
+  appointmentRequestKey,
+  appointmentRequestNote,
+  parseAppointmentRequest,
+} from './widgetRequests';
 import { NICHE_PRESETS } from '../src/data/presets';
 import {
   APPOINTMENT_LIMITS,
@@ -2306,156 +2317,150 @@ export async function recordWidgetMessageAndLead(
   // Sync extracted contact/lead signals into company CRM if provided by AI
   if (params.senderType === 'bot' && params.aiAnalysis && effectiveContactId) {
     const extracted = params.aiAnalysis.extractedLeadData || {};
+    const request = parseAppointmentRequest(params.aiAnalysis);
     const cleanName =
       extracted.name && typeof extracted.name === 'string'
         ? sanitizeWidgetText(extracted.name, 80)
-        : '';
-    const cleanPhone =
+        : request?.name || '';
+    const rawPhone =
       extracted.phone && typeof extracted.phone === 'string'
         ? sanitizeWidgetText(extracted.phone, 40)
         : '';
+    // Mesmo formato usado na tela de clientes, para o telefone repetido ser reconhecido.
+    const cleanPhone = rawPhone ? normalizePhone(rawPhone) || rawPhone : request?.phone || '';
     const cleanEmail =
       extracted.email && typeof extracted.email === 'string'
         ? sanitizeWidgetText(extracted.email, 120)
         : '';
 
-    const contactUpdates: Record<string, any> = {};
-    if (cleanName) contactUpdates.name = cleanName;
-    if (cleanPhone) contactUpdates.phone = cleanPhone;
-    if (cleanEmail) contactUpdates.email = cleanEmail;
-
-    const reconcileSameCompanyPhoneContact = async (canonicalContactId: string): Promise<string> => {
-      const { data: canonicalRow } = await adminDb
-        .from('contacts')
-        .select('id, company_id, name, phone, email')
+    // Grava uma nota para a equipe, sem repetir a mesma (kind + key) na conversa.
+    const addTeamNoteOnce = async (
+      noteType: 'status_change' | 'lead_update',
+      kind: string,
+      key: string,
+      content: string
+    ): Promise<void> => {
+      const { data: notes, error: notesErr } = await adminDb
+        .from('conversation_crm_notes')
+        .select('metadata')
         .eq('company_id', validCompanyId)
-        .eq('id', canonicalContactId)
-        .maybeSingle();
-
-      if (!canonicalRow || canonicalRow.company_id !== validCompanyId) {
-        return effectiveContactId!;
-      }
-
-      // Re-point current conversation and any existing leads to canonical same-company contact
-      await Promise.all([
-        adminDb
-          .from('conversations')
-          .update({ contact_id: canonicalContactId })
-          .eq('company_id', validCompanyId)
-          .eq('id', validConvId),
-        adminDb
-          .from('leads')
-          .update({ contact_id: canonicalContactId })
-          .eq('company_id', validCompanyId)
-          .eq('conversation_id', validConvId),
-      ]);
-
-      const canonicalPatch: Record<string, any> = {};
-      if (
-        cleanName &&
-        (!canonicalRow.name || String(canonicalRow.name).startsWith('Visitante do Site'))
-      ) {
-        canonicalPatch.name = cleanName;
-      }
-      if (cleanEmail && !canonicalRow.email) {
-        canonicalPatch.email = cleanEmail;
-      }
-      if (Object.keys(canonicalPatch).length > 0) {
-        await adminDb
-          .from('contacts')
-          .update(canonicalPatch)
-          .eq('company_id', validCompanyId)
-          .eq('id', canonicalContactId);
-      }
-
-      // Clean up temporary orphan widget contact only if nothing else in this company references it
-      if (effectiveContactId && effectiveContactId !== canonicalContactId) {
-        try {
-          const [{ count: otherConvs }, { count: otherLeads }] = await Promise.all([
-            adminDb
-              .from('conversations')
-              .select('id', { count: 'exact', head: true })
-              .eq('company_id', validCompanyId)
-              .eq('contact_id', effectiveContactId),
-            adminDb
-              .from('leads')
-              .select('id', { count: 'exact', head: true })
-              .eq('company_id', validCompanyId)
-              .eq('contact_id', effectiveContactId),
-          ]);
-          if ((otherConvs || 0) === 0 && (otherLeads || 0) === 0) {
-            await adminDb
-              .from('contacts')
-              .delete()
-              .eq('company_id', validCompanyId)
-              .eq('id', effectiveContactId);
-          }
-        } catch {
-          // Non-fatal: keep conversation & lead intact even if temp contact cleanup is skipped
-        }
-      }
-
-      return canonicalContactId;
+        .eq('conversation_id', validConvId)
+        .eq('note_type', noteType);
+      if (notesErr) throw notesErr;
+      const exists = (notes || []).some((n: any) => n.metadata?.kind === kind && n.metadata?.key === key);
+      if (exists) return;
+      const { error: insertErr } = await adminDb.from('conversation_crm_notes').insert({
+        company_id: validCompanyId,
+        conversation_id: validConvId,
+        note_type: noteType,
+        content,
+        metadata: { kind, key, source: 'web_widget' },
+      });
+      if (insertErr) throw insertErr;
     };
 
-    if (Object.keys(contactUpdates).length > 0) {
-      let handledDuplicatePhone = false;
+    // O robô NUNCA une fichas pelo telefone digitado: qualquer pessoa pode digitar
+    // o número de outra. A conversa continua no contato do próprio visitante.
+    const contactUpdates: Record<string, any> = {};
+    if (cleanName) contactUpdates.name = cleanName;
+    if (cleanEmail) contactUpdates.email = cleanEmail;
 
-      if (cleanPhone) {
-        const { data: existingPhoneContact } = await adminDb
+    let phoneBelongsToOther = false;
+    if (cleanPhone) {
+      const candidates = Array.from(new Set([cleanPhone, rawPhone].filter(Boolean)));
+      for (const candidate of candidates) {
+        const { data: otherContact, error: otherErr } = await adminDb
           .from('contacts')
           .select('id')
           .eq('company_id', validCompanyId)
-          .eq('phone', cleanPhone)
+          .eq('phone', candidate)
           .neq('id', effectiveContactId)
           .limit(1)
           .maybeSingle();
-
-        if (existingPhoneContact?.id) {
-          effectiveContactId = await reconcileSameCompanyPhoneContact(existingPhoneContact.id);
-          handledDuplicatePhone = true;
+        if (otherErr) throw otherErr;
+        if (otherContact?.id) {
+          phoneBelongsToOther = true;
+          break;
         }
       }
+      if (!phoneBelongsToOther) contactUpdates.phone = cleanPhone;
+    }
 
-      if (!handledDuplicatePhone) {
-        const { error: contactUpdateErr } = await adminDb
-          .from('contacts')
-          .update(contactUpdates)
-          .eq('company_id', validCompanyId)
-          .eq('id', effectiveContactId);
+    if (Object.keys(contactUpdates).length > 0) {
+      const { error: contactUpdateErr } = await adminDb
+        .from('contacts')
+        .update(contactUpdates)
+        .eq('company_id', validCompanyId)
+        .eq('id', effectiveContactId);
 
-        const isUniqueConflict =
-          contactUpdateErr &&
-          (contactUpdateErr.code === '23505' ||
-            String(contactUpdateErr.message || '').includes('uq_contacts_company_phone') ||
-            String(contactUpdateErr.message || '').toLowerCase().includes('duplicate key'));
+      const isUniqueConflict =
+        contactUpdateErr &&
+        (contactUpdateErr.code === '23505' ||
+          String(contactUpdateErr.message || '').includes('uq_contacts_company_phone') ||
+          String(contactUpdateErr.message || '').toLowerCase().includes('duplicate key'));
 
-        if (isUniqueConflict && cleanPhone) {
-          const { data: racePhoneContact } = await adminDb
+      if (isUniqueConflict && contactUpdates.phone) {
+        // Outro cadastro gravou o mesmo telefone ao mesmo tempo: salva o resto.
+        phoneBelongsToOther = true;
+        delete contactUpdates.phone;
+        if (Object.keys(contactUpdates).length > 0) {
+          const { error: retryErr } = await adminDb
             .from('contacts')
-            .select('id')
+            .update(contactUpdates)
             .eq('company_id', validCompanyId)
-            .eq('phone', cleanPhone)
-            .neq('id', effectiveContactId)
-            .limit(1)
-            .maybeSingle();
+            .eq('id', effectiveContactId);
+          if (retryErr) throw retryErr;
+        }
+      } else if (contactUpdateErr) {
+        throw contactUpdateErr;
+      }
+    }
 
-          if (racePhoneContact?.id) {
-            effectiveContactId = await reconcileSameCompanyPhoneContact(racePhoneContact.id);
-          } else {
-            const safeNonPhonePatch: Record<string, any> = {};
-            if (cleanName) safeNonPhonePatch.name = cleanName;
-            if (cleanEmail) safeNonPhonePatch.email = cleanEmail;
-            if (Object.keys(safeNonPhonePatch).length > 0) {
-              await adminDb
-                .from('contacts')
-                .update(safeNonPhonePatch)
-                .eq('company_id', validCompanyId)
-                .eq('id', effectiveContactId);
-            }
-          }
-        } else if (contactUpdateErr) {
-          throw contactUpdateErr;
+    if (phoneBelongsToOther) {
+      await addTeamNoteOnce(
+        'lead_update',
+        NOTE_KIND_POSSIBLE_DUPLICATE,
+        NOTE_KIND_POSSIBLE_DUPLICATE,
+        POSSIBLE_DUPLICATE_NOTE
+      );
+    }
+
+    if (request) {
+      await addTeamNoteOnce(
+        'lead_update',
+        NOTE_KIND_APPOINTMENT_REQUEST,
+        appointmentRequestKey(request),
+        appointmentRequestNote(request)
+      );
+    }
+
+    // Pedido de horário ou pedido de atendente: a conversa entra em "Aguardando Humano".
+    // O robô continua respondendo até alguém da equipe assumir.
+    if (request || params.aiAnalysis.requiresHumanHandover) {
+      const { data: convState, error: convStateErr } = await adminDb
+        .from('conversations')
+        .select('status')
+        .eq('company_id', validCompanyId)
+        .eq('id', validConvId)
+        .maybeSingle();
+      if (convStateErr) throw convStateErr;
+
+      if (convState?.status === 'open') {
+        const { error: waitingErr } = await adminDb
+          .from('conversations')
+          .update({ status: 'waiting_human' })
+          .eq('company_id', validCompanyId)
+          .eq('id', validConvId)
+          .eq('status', 'open');
+        if (waitingErr) throw waitingErr;
+
+        if (params.aiAnalysis.requiresHumanHandover) {
+          await addTeamNoteOnce(
+            'status_change',
+            NOTE_KIND_HUMAN_REQUESTED,
+            `${NOTE_KIND_HUMAN_REQUESTED}:${now}`,
+            HUMAN_REQUESTED_NOTE
+          );
         }
       }
     }
@@ -2463,6 +2468,7 @@ export async function recordWidgetMessageAndLead(
     if (
       params.aiAnalysis.isWarmSignal ||
       params.aiAnalysis.requiresHumanHandover ||
+      Boolean(request) ||
       Boolean(cleanPhone || cleanEmail)
     ) {
       const [{ data: existingLead }, { data: contactData }, { count: msgCount }] = await Promise.all([
@@ -2499,7 +2505,10 @@ export async function recordWidgetMessageAndLead(
         phone: contactData?.phone || cleanPhone || null,
         email: contactData?.email || cleanEmail || null,
         product_interest:
-          sanitizeWidgetText(extracted.productInterest || params.aiAnalysis.recommendedProduct, 160) || null,
+          sanitizeWidgetText(
+            extracted.productInterest || request?.service || params.aiAnalysis.recommendedProduct,
+            160
+          ) || null,
         temperature: params.aiAnalysis.leadScore || 'QUENTE',
         intent: params.aiAnalysis.intent || 'INTENÇÃO DE COMPRA',
         need: sanitizeWidgetText(params.aiAnalysis.customerNeeds, 300) || null,

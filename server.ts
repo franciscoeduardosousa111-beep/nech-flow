@@ -2636,6 +2636,17 @@ app.post('/api/widget/:widgetId/messages', widgetIpRateLimiter, async (req, res)
           channelId: ctx.channelId,
           visitorKey,
         });
+        if (ensured.conversationId !== conversationId) {
+          // A conversa anterior foi concluída: o navegador precisa de um token da nova,
+          // senão a consulta de mensagens continua mostrando a antiga.
+          visitorToken = signWidgetVisitorToken({
+            widgetId: ctx.widgetId,
+            companyId: ctx.companyId,
+            visitorKey,
+            conversationId: ensured.conversationId,
+            iat: Date.now(),
+          });
+        }
         conversationId = ensured.conversationId;
         contactId = ensured.contactId;
         attendanceMode = ensured.attendanceMode;

@@ -43,6 +43,7 @@ function createStatefulMockAdminDb(opts?: { simulateUpdate23505Once?: boolean })
     conversations: [],
     messages: [],
     leads: [],
+    conversation_crm_notes: [],
   };
   let seq = 1;
   let simulateRaceOnce = Boolean(opts?.simulateUpdate23505Once);
@@ -496,10 +497,10 @@ async function main() {
   // --------------------------------------------------------------------------
   // TESTE 4: Telefone duplicado / conflito 23505 no Widget + Isolamento Multiempresa
   // --------------------------------------------------------------------------
-  await runTest('4. Reconciliação de telefone duplicado e erro 23505 em recordWidgetMessageAndLead + isolamento', async () => {
+  await runTest('4. Telefone repetido e erro 23505 em recordWidgetMessageAndLead sem unir fichas + isolamento', async () => {
     const sharedPhone = '(11) 98888-7777';
 
-    // 4a. Proactive reconciliation within Company A (canonical contact already has sharedPhone)
+    // 4a. Telefone de outro cadastro na Empresa A: as fichas NÃO são unidas (F8)
     const adminDb = createStatefulMockAdminDb();
     const canonContactA = '44444444-4444-4444-8444-444444444441';
     const tempContactA = '44444444-4444-4444-8444-444444444442';
@@ -554,18 +555,26 @@ async function main() {
     );
 
     const companyAContacts = adminDb.tables.contacts.filter((c) => c.company_id === companyA);
-    assert.equal(companyAContacts.length, 1, 'Não deve restar contato duplicado nem órfão na Empresa A');
-    assert.equal(companyAContacts[0].id, canonContactA);
-    assert.equal(companyAContacts[0].email, 'mariana@alpha.test');
+    assert.equal(companyAContacts.length, 2, 'Os dois cadastros continuam separados');
+    const canonA = companyAContacts.find((c) => c.id === canonContactA);
+    assert.equal(canonA?.name, 'Mariana Canônica');
+    assert.equal(canonA?.email, null, 'Visitante não pode alterar o cadastro existente');
+    const tempA = companyAContacts.find((c) => c.id === tempContactA);
+    assert.equal(tempA?.name, 'Mariana Widget');
+    assert.equal(tempA?.phone, null);
 
     const updatedConvA = adminDb.tables.conversations.find((c) => c.id === convA);
-    assert.equal(updatedConvA?.contact_id, canonContactA, 'Conversa deve ser re-apontada ao contato canônico');
+    assert.equal(updatedConvA?.contact_id, tempContactA, 'Conversa continua no contato do visitante');
 
     const companyALeads = adminDb.tables.leads.filter((l) => l.company_id === companyA);
     assert.equal(companyALeads.length, 1);
-    assert.equal(companyALeads[0].contact_id, canonContactA);
-    assert.equal(companyALeads[0].phone, sharedPhone);
+    assert.equal(companyALeads[0].contact_id, tempContactA);
+    assert.equal(companyALeads[0].phone, '5511988887777');
     assert.equal(companyALeads[0].conversation_id, convA);
+    assert.equal(
+      adminDb.tables.conversation_crm_notes.filter((n) => n.metadata?.kind === 'possible_duplicate').length,
+      1
+    );
 
     // 4b. Simulated race 23505 on contacts.update (two simultaneous visitors claiming same phone in Company A)
     const raceDb = createStatefulMockAdminDb({ simulateUpdate23505Once: true });
@@ -605,9 +614,10 @@ async function main() {
       { adminDb: raceDb }
     );
 
-    assert.equal(raceDb.tables.conversations.find((c) => c.id === raceConv)?.contact_id, raceOwner);
-    assert.equal(raceDb.tables.leads[0]?.contact_id, raceOwner);
-    assert.equal(raceDb.tables.contacts.filter((c) => c.company_id === companyA).length, 1);
+    assert.equal(raceDb.tables.conversations.find((c) => c.id === raceConv)?.contact_id, raceTemp);
+    assert.equal(raceDb.tables.leads[0]?.contact_id, raceTemp);
+    assert.equal(raceDb.tables.contacts.filter((c) => c.company_id === companyA).length, 2);
+    assert.equal(raceDb.tables.conversation_crm_notes.length, 1);
 
     // 4c. Multi-company isolation: Company B uses the exact same phone without touching Company A
     const contactB = '88888888-8888-4888-8888-888888888881';
@@ -650,7 +660,7 @@ async function main() {
     const companyBLeads = adminDb.tables.leads.filter((l) => l.company_id === companyB);
     assert.equal(companyBContacts.length, 1);
     assert.equal(companyBContacts[0].id, contactB);
-    assert.equal(companyBContacts[0].phone, sharedPhone);
+    assert.equal(companyBContacts[0].phone, '5511988887777');
     assert.equal(companyBLeads.length, 1);
     assert.equal(companyBLeads[0].company_id, companyB);
     assert.equal(companyBLeads[0].contact_id, contactB);
@@ -658,7 +668,7 @@ async function main() {
     assert.equal(adminDb.tables.leads.filter((l) => l.company_id === companyA).length, 1);
     assert.equal(adminDb.tables.contacts.find((c) => c.id === canonContactA)?.name, 'Mariana Canônica');
 
-    return 'Reconciliação proativa e recovery de 23505 validados sem perda de conversa/lead e com isolamento total entre Empresa A e Empresa B.';
+    return 'Telefone repetido e 23505 tratados sem unir fichas, sem perder conversa/lead e com isolamento entre Empresa A e Empresa B.';
   });
 
   // --------------------------------------------------------------------------
