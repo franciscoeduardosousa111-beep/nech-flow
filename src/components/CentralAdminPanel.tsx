@@ -837,12 +837,12 @@ export function CentralAdminPanel({
                     ) : (
                       <div className="space-y-2 max-h-52 overflow-y-auto text-xs">
                         {systemHealth.ai.recentErrors.map((e, idx) => (
-                          <div key={`ai-${idx}`} className="p-2 rounded-lg bg-red-50 border border-red-100 text-red-900">
+                          <div key={`ai-${idx}`} className="p-2 rounded-xl bg-red-50 border border-red-100 text-red-900">
                             <span className="font-semibold">[IA · {e.reasonCode}]</span> {e.message}
                           </div>
                         ))}
                         {systemHealth.webhooks.recentErrors.map((w, idx) => (
-                          <div key={`wh-${idx}`} className="p-2 rounded-lg bg-amber-50 border border-amber-100 text-amber-950">
+                          <div key={`wh-${idx}`} className="p-2 rounded-xl bg-amber-50 border border-amber-100 text-amber-950">
                             <span className="font-semibold">[Webhook HTTP {w.statusCode} · {w.targetHost}]</span> {w.message}
                           </div>
                         ))}
@@ -859,7 +859,7 @@ export function CentralAdminPanel({
                     ) : (
                       <div className="space-y-1.5 max-h-52 overflow-y-auto text-xs">
                         {systemHealth.recentEvents.map((ev) => (
-                          <div key={ev.id} className="p-2 rounded-lg bg-gray-50 border border-gray-200 flex justify-between gap-2">
+                          <div key={ev.id} className="p-2 rounded-xl bg-gray-50 border border-gray-200 flex justify-between gap-2">
                             <span className="text-gray-800">
                               <strong className="uppercase">{ev.source}</strong> ({ev.code}): {ev.message}
                             </span>
@@ -1257,10 +1257,10 @@ export function CentralAdminPanel({
 
       {/* SUBTAB: MONITORING & AI CONSUMPTION */}
       {subTab === 'monitoring' && canRenderFullCentral && overview && (
-        <div className="space-y-4">
-          <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm space-y-4">
+        <div className="space-y-5">
+          <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm space-y-4">
             <div>
-              <h3 className="text-sm font-semibold text-gray-900">
+              <h3 className="font-display text-lg font-bold text-gray-900">
                 Monitoramento de Atendentes e Consumo de IA por Empresa
               </h3>
               <p className="text-xs text-gray-500">
@@ -1271,35 +1271,35 @@ export function CentralAdminPanel({
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
-                  <tr className="border-b border-gray-200 text-gray-500">
-                    <th className="py-2 pr-3 font-semibold">Empresa</th>
-                    <th className="py-2 px-3 font-semibold">Msgs / IA</th>
-                    <th className="py-2 px-3 font-semibold">Conv. Ini/Conc</th>
-                    <th className="py-2 px-3 font-semibold">Leads Qual.</th>
-                    <th className="py-2 px-3 font-semibold">Transb. / Erros</th>
-                    <th className="py-2 px-3 font-semibold">Req. IA / Limite</th>
-                    <th className="py-2 px-3 font-semibold">Tokens (Medido / Est.)</th>
-                    <th className="py-2 pl-3 font-semibold">Custo Ref. (USD)</th>
+                  <tr className="bg-gray-50 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                    <th className="rounded-l-xl py-2.5 pl-3 pr-3 font-semibold">Empresa</th>
+                    <th className="px-3 py-2.5 font-semibold">Msgs / IA</th>
+                    <th className="px-3 py-2.5 font-semibold">Conv. Ini/Conc</th>
+                    <th className="px-3 py-2.5 font-semibold">Leads Qual.</th>
+                    <th className="px-3 py-2.5 font-semibold">Transb. / Erros</th>
+                    <th className="px-3 py-2.5 font-semibold">Req. IA / Limite</th>
+                    <th className="px-3 py-2.5 font-semibold">Tokens (Medido / Est.)</th>
+                    <th className="rounded-r-xl py-2.5 pl-3 pr-3 font-semibold">Custo Ref. (USD)</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
                   {overview.companies.map((c) => (
                     <tr key={c.id} className="hover:bg-gray-50/70">
-                      <td className="py-3 pr-3 font-semibold text-gray-900">{c.name}</td>
-                      <td className="py-3 px-3 tabular-nums">
+                      <td className="py-3.5 pl-3 pr-3 font-semibold text-gray-900">{c.name}</td>
+                      <td className="px-3 py-3.5 align-top tabular-nums">
                         {c.metrics.messagesReceived} / {c.metrics.aiReplies}
                       </td>
-                      <td className="py-3 px-3 tabular-nums">
+                      <td className="px-3 py-3.5 align-top tabular-nums">
                         {c.metrics.conversationsStarted} / {c.metrics.conversationsResolved}
                       </td>
-                      <td className="py-3 px-3 tabular-nums">{c.metrics.qualifiedLeads}</td>
-                      <td className="py-3 px-3 tabular-nums">
+                      <td className="px-3 py-3.5 align-top tabular-nums">{c.metrics.qualifiedLeads}</td>
+                      <td className="px-3 py-3.5 align-top tabular-nums">
                         {c.metrics.humanHandovers} /{' '}
                         <span className={c.metrics.attendanceErrors > 0 ? 'text-red-600 font-semibold' : ''}>
                           {c.metrics.attendanceErrors}
                         </span>
                       </td>
-                      <td className="py-3 px-3 tabular-nums">
+                      <td className="px-3 py-3.5 align-top tabular-nums">
                         <span
                           className={`font-semibold ${
                             c.usage.alertLevel === 'limit_reached'
@@ -1311,12 +1311,24 @@ export function CentralAdminPanel({
                         >
                           {c.usage.requestsTotal} / {c.usage.requestsLimit} ({c.usage.requestsPct}%)
                         </span>
+                        <div className="mt-1.5 h-1.5 w-28 overflow-hidden rounded-full bg-gray-100" aria-hidden="true">
+                          <div
+                            className={`h-full rounded-full ${
+                              c.usage.alertLevel === 'limit_reached'
+                                ? 'bg-red-500'
+                                : c.usage.alertLevel === 'approaching'
+                                ? 'bg-amber-500'
+                                : 'bg-indigo-600'
+                            }`}
+                            style={{ width: `${Math.min(100, Math.max(0, c.usage.requestsPct))}%` }}
+                          />
+                        </div>
                       </td>
-                      <td className="py-3 px-3 tabular-nums">
+                      <td className="px-3 py-3.5 align-top tabular-nums">
                         {c.usage.measuredTokens.toLocaleString('pt-BR')} /{' '}
                         {c.usage.estimatedTokens.toLocaleString('pt-BR')}
                       </td>
-                      <td className="py-3 pl-3 tabular-nums font-mono">
+                      <td className="px-3 py-3.5 align-top font-mono tabular-nums">
                         US$ {c.usage.estimatedCostUsd.toFixed(4)}
                       </td>
                     </tr>
@@ -1330,11 +1342,11 @@ export function CentralAdminPanel({
 
       {/* SUBTAB: COMMERCIAL PLANS & MANUAL PAYMENTS */}
       {subTab === 'commercial' && canRenderFullCentral && overview && (
-        <div className="space-y-6">
-          <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm space-y-4">
+        <div className="space-y-5">
+          <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm space-y-4">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div>
-                <h3 className="text-sm font-semibold text-gray-900">Planos Comerciais Nech Flow</h3>
+                <h3 className="font-display text-lg font-bold text-gray-900">Planos Comerciais Nech Flow</h3>
                 <p className="text-xs text-gray-500">
                   Catálogo de limites e valores de referência (sem cobrança automática ou gateway de cartão).
                 </p>
@@ -1342,7 +1354,7 @@ export function CentralAdminPanel({
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {overview.plans.map((plan) => (
-                <div key={plan.id} className="rounded-xl border border-gray-200 p-4 space-y-2 text-xs bg-gray-50/60">
+                <div key={plan.id} className="rounded-2xl border border-gray-200 bg-gray-50/60 p-5 space-y-2 text-xs">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-sm text-gray-900">{plan.display_name}</span>
                     <span className="font-bold text-indigo-700">R$ {plan.monthly_price_brl.toFixed(2)}/mês</span>
@@ -1359,9 +1371,9 @@ export function CentralAdminPanel({
             </div>
           </div>
 
-          <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm space-y-4">
+          <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm space-y-4">
             <div>
-              <h3 className="text-sm font-semibold text-gray-900">
+              <h3 className="font-display text-lg font-bold text-gray-900">
                 Registro Administrativo Manual de Pagamentos
               </h3>
               <p className="text-xs text-gray-500">
@@ -1371,11 +1383,11 @@ export function CentralAdminPanel({
 
             <form onSubmit={handleRecordManualPayment} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
               <div>
-                <label className="block text-[11px] font-semibold text-gray-700 mb-1">Empresa</label>
+                <label className="mb-1.5 block text-xs font-semibold text-gray-700">Empresa</label>
                 <select
                   value={payCompanyId}
                   onChange={(e) => setPayCompanyId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs bg-white"
+                  className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm focus:border-indigo-500 focus:outline-none"
                 >
                   {overview.companies.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -1385,18 +1397,18 @@ export function CentralAdminPanel({
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-gray-700 mb-1">Competência (AAAA-MM)</label>
+                <label className="mb-1.5 block text-xs font-semibold text-gray-700">Competência (AAAA-MM)</label>
                 <input
                   type="text"
                   required
                   pattern="\d{4}-\d{2}"
                   value={payMonth}
                   onChange={(e) => setPayMonth(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs font-mono"
+                  className="w-full rounded-xl border border-gray-200 px-3 py-2.5 font-mono text-sm focus:border-indigo-500 focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-gray-700 mb-1">Valor (R$)</label>
+                <label className="mb-1.5 block text-xs font-semibold text-gray-700">Valor (R$)</label>
                 <input
                   type="number"
                   min={0}
@@ -1404,15 +1416,15 @@ export function CentralAdminPanel({
                   required
                   value={payAmount}
                   onChange={(e) => setPayAmount(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs"
+                  className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm focus:border-indigo-500 focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-gray-700 mb-1">Situação</label>
+                <label className="mb-1.5 block text-xs font-semibold text-gray-700">Situação</label>
                 <select
                   value={payStatus}
                   onChange={(e) => setPayStatus(e.target.value as any)}
-                  className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs bg-white"
+                  className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm focus:border-indigo-500 focus:outline-none"
                 >
                   <option value="paid">Pago</option>
                   <option value="pending">Pendente</option>
@@ -1421,17 +1433,17 @@ export function CentralAdminPanel({
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-gray-700 mb-1">Forma / Observação</label>
+                <label className="mb-1.5 block text-xs font-semibold text-gray-700">Forma / Observação</label>
                 <input
                   type="text"
                   value={payMethodNote}
                   onChange={(e) => setPayMethodNote(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs"
+                  className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm focus:border-indigo-500 focus:outline-none"
                 />
               </div>
               <button
                 type="submit"
-                className="py-2 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
+                className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 cursor-pointer"
               >
                 Registrar Pagamento
               </button>
@@ -1442,9 +1454,9 @@ export function CentralAdminPanel({
 
       {/* SUBTAB: SUPPORT REQUESTS */}
       {subTab === 'support' && canRenderFullCentral && overview && (
-        <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm space-y-4">
+        <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-gray-900">
+            <h3 className="font-display text-lg font-bold text-gray-900">
               Chamados de Ajuda das Empresas Clientes
             </h3>
             <span className="text-xs text-gray-500">
@@ -1457,7 +1469,7 @@ export function CentralAdminPanel({
           ) : (
             <div className="space-y-3">
               {overview.supportRequests.map((req) => (
-                <div key={req.id} className="rounded-xl border border-gray-200 p-4 space-y-2 text-xs">
+                <div key={req.id} className="rounded-2xl border border-gray-200 p-4 space-y-2 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <span className="font-bold text-gray-900">{req.subject}</span>{' '}
@@ -1465,7 +1477,7 @@ export function CentralAdminPanel({
                     </div>
                     <div className="flex items-center gap-2">
                       <span
-                        className={`px-2 py-0.5 rounded font-semibold ${
+                        className={`rounded-full px-2.5 py-0.5 font-semibold ${
                           req.status === 'resolved'
                             ? 'bg-emerald-50 text-emerald-700'
                             : req.status === 'in_progress'
@@ -1482,7 +1494,7 @@ export function CentralAdminPanel({
                           setReplyText(req.admin_response || '');
                           setReplyStatus('resolved');
                         }}
-                        className="px-2.5 py-1 rounded-lg border border-gray-200 hover:bg-gray-50 font-semibold text-gray-700 cursor-pointer"
+                        className="rounded-xl border border-gray-200 bg-white px-3 py-1.5 font-semibold text-gray-700 hover:bg-gray-50 cursor-pointer"
                       >
                         Responder
                       </button>
@@ -1490,7 +1502,7 @@ export function CentralAdminPanel({
                   </div>
                   <p className="text-gray-600">{req.message}</p>
                   {req.admin_response && (
-                    <div className="p-2 rounded-lg bg-indigo-50 border border-indigo-100 text-indigo-950">
+                    <div className="rounded-xl border border-indigo-100 bg-indigo-50 p-3 text-indigo-950">
                       <strong>Resposta atual:</strong> {req.admin_response}
                     </div>
                   )}
@@ -1499,7 +1511,7 @@ export function CentralAdminPanel({
                       <select
                         value={replyStatus}
                         onChange={(e) => setReplyStatus(e.target.value as any)}
-                        className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white"
+                        className="rounded-xl border border-gray-200 bg-white px-3 py-2 focus:border-indigo-500 focus:outline-none"
                       >
                         <option value="in_progress">Em atendimento</option>
                         <option value="resolved">Resolvido</option>
@@ -1510,12 +1522,12 @@ export function CentralAdminPanel({
                         value={replyText}
                         onChange={(e) => setReplyText(e.target.value)}
                         placeholder="Escreva a resposta para a empresa..."
-                        className="flex-1 px-3 py-1.5 rounded-lg border border-gray-300"
+                        className="flex-1 rounded-xl border border-gray-200 px-3 py-2 focus:border-indigo-500 focus:outline-none"
                       />
                       <button
                         type="button"
                         onClick={() => handleReplySupport(req.id)}
-                        className="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-semibold cursor-pointer"
+                        className="rounded-xl bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700 cursor-pointer"
                       >
                         Enviar
                       </button>
