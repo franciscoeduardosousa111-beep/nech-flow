@@ -4,6 +4,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, Loader2, MessageCircle, Pencil
 import { useSession } from '../../app/SessionProvider';
 import { useVertical } from '../../hooks/useVertical';
 import { HealthDataNotice } from '../customers/HealthDataNotice';
+import { Avatar } from '../ui/Avatar';
 import {
   APPOINTMENT_STATUS_META,
   APPOINTMENT_STATUS_ORDER,
@@ -39,7 +40,7 @@ import {
 } from './appointmentsApi';
 
 const inputClass =
-  'rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500';
+  'rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500';
 
 type View = 'day' | 'week';
 
@@ -180,7 +181,7 @@ export function AgendaPanel() {
 
   if (!isAuthenticatedWorkspace) {
     return (
-      <section className="space-y-4">
+      <section className="space-y-5">
         <Header title={title} />
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
           Você está no modo demonstração. Entre com uma conta e abra uma empresa para ver e criar{' '}
@@ -219,35 +220,54 @@ export function AgendaPanel() {
         : '';
 
   return (
-    <section className="space-y-4">
-      <Header title={title} />
+    <section className="space-y-5">
+      <Header
+        title={title}
+        action={
+          canWrite ? (
+            <button
+              type="button"
+              disabled={!tz || !date}
+              onClick={() => {
+                setCreating((v) => !v);
+                setPrefill(null);
+                setEditingId(null);
+                setFormError(null);
+              }}
+              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+            >
+              <Plus className="h-4 w-4" /> Novo agendamento
+            </button>
+          ) : null
+        }
+      />
       <HealthDataNotice vertical={verticalKey} />
 
       {tzWarning && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">{tzWarning}</div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => shift(-1)}
-          aria-label="Período anterior"
-          className="rounded-lg border border-gray-300 bg-white p-2 hover:bg-gray-50"
-        >
-          <ChevronLeft className="h-4 w-4" />
-        </button>
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm">
         <button
           type="button"
           onClick={() => tz && setDate(todayInZone(tz))}
-          className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-semibold hover:bg-gray-50"
+          className="rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-semibold hover:bg-gray-50"
         >
           Hoje
         </button>
         <button
           type="button"
+          onClick={() => shift(-1)}
+          aria-label="Período anterior"
+          className="rounded-xl border border-gray-200 bg-white p-2.5 hover:bg-gray-50"
+        >
+          <ChevronLeft className="h-4 w-4" />
+        </button>
+        <button
+          type="button"
           onClick={() => shift(1)}
           aria-label="Próximo período"
-          className="rounded-lg border border-gray-300 bg-white p-2 hover:bg-gray-50"
+          className="rounded-xl border border-gray-200 bg-white p-2.5 hover:bg-gray-50"
         >
           <ChevronRight className="h-4 w-4" />
         </button>
@@ -260,32 +280,33 @@ export function AgendaPanel() {
             if (isValidDateString(e.target.value)) setDate(e.target.value);
           }}
         />
-        <select className={inputClass} value={view} onChange={(e) => setView(e.target.value as View)} aria-label="Modo de exibição">
-          <option value="day">Dia</option>
-          <option value="week">Semana</option>
-        </select>
-        {canWrite && (
-          <button
-            type="button"
-            disabled={!tz || !date}
-            onClick={() => {
-              setCreating((v) => !v);
-              setPrefill(null);
-              setEditingId(null);
-              setFormError(null);
-            }}
-            className="ml-auto inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
-          >
-            <Plus className="h-4 w-4" /> Novo agendamento
-          </button>
-        )}
+        <div role="group" aria-label="Modo de exibição" className="ml-auto inline-flex rounded-xl bg-gray-100 p-1">
+          {(
+            [
+              ['day', 'Dia'],
+              ['week', 'Semana'],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={view === key}
+              onClick={() => setView(key)}
+              className={`rounded-lg px-4 py-1.5 text-sm font-semibold ${
+                view === key ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-500 hover:text-gray-800'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <p className="text-sm font-semibold capitalize text-gray-800">{heading}</p>
+      <p className="font-display text-lg font-bold capitalize text-gray-900">{heading}</p>
 
       {requestsError && <ErrorBox message={requestsError} />}
       {requests.length > 0 && (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
+        <div className="rounded-3xl border border-amber-200 bg-amber-50 p-5">
           <h3 className="text-sm font-bold text-amber-900">Pedidos de horário ({requests.length})</h3>
           <p className="mb-3 text-xs text-amber-800">
             Pedidos feitos pelo robô do site. Nada foi marcado: confira a disponibilidade antes de agendar.
@@ -294,8 +315,9 @@ export function AgendaPanel() {
             {requests.map((r) => (
               <li
                 key={r.id}
-                className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-white px-3 py-2"
+                className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-white px-4 py-3"
               >
+                <Avatar name={r.customer.name} />
                 <div className="min-w-0 flex-1 text-xs text-gray-700">
                   <p className="font-semibold text-gray-900">{r.customer.name}</p>
                   <p>
@@ -308,7 +330,7 @@ export function AgendaPanel() {
                     type="button"
                     disabled={!tz || !date}
                     onClick={() => startFromRequest(r)}
-                    className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                    className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
                   >
                     Agendar
                   </button>
@@ -320,7 +342,7 @@ export function AgendaPanel() {
       )}
 
       {creating && canWrite && tz && date && authAccessToken && activeCompanyId && (
-        <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+        <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
           <h3 className="mb-3 text-sm font-bold text-gray-900">Novo agendamento</h3>
           {formError && <ErrorBox message={formError} />}
           <React.Fragment key={prefill ? `pedido-${prefill.contact.id}-${prefill.service}` : 'novo'}>
@@ -372,9 +394,13 @@ export function AgendaPanel() {
       )}
 
       {tz && !loading && !error && items.length === 0 && (
-        <p className="rounded-2xl border border-gray-200 bg-white px-5 py-8 text-center text-sm text-gray-500">
-          Nenhum agendamento neste período.{canWrite ? ' Use "Novo agendamento" para começar.' : ''}
-        </p>
+        <div className="flex flex-col items-center gap-3 rounded-3xl border border-gray-200 bg-white px-5 py-12 text-center shadow-sm">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
+            <CalendarDays className="h-6 w-6" />
+          </span>
+          <p className="text-sm font-semibold text-gray-800">Nenhum agendamento neste período.</p>
+          {canWrite && <p className="max-w-sm text-xs text-gray-500">Use "Novo agendamento" para começar.</p>}
+        </div>
       )}
 
       {tz &&
@@ -384,7 +410,7 @@ export function AgendaPanel() {
           return (
             <div key={day} className="space-y-2">
               {view === 'week' && (
-                <h3 className="text-xs font-bold uppercase tracking-wide text-gray-500">{formatDayHeading(day)}</h3>
+                <h3 className="text-xs font-bold uppercase tracking-wide text-indigo-700">{formatDayHeading(day)}</h3>
               )}
               {list.map((a) => (
                 <AppointmentRow
@@ -457,7 +483,7 @@ function AppointmentRow(props: RowProps) {
 
   if (editing && props.token && props.companyId) {
     return (
-      <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+      <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
         <h3 className="mb-3 text-sm font-bold text-gray-900">Editar agendamento</h3>
         {props.formError && <ErrorBox message={props.formError} />}
         <AppointmentForm
@@ -477,9 +503,11 @@ function AppointmentRow(props: RowProps) {
   }
 
   return (
-    <div className={`rounded-2xl border border-l-4 border-gray-200 bg-white p-4 shadow-sm ${meta.bar}`}>
+    <div className={`rounded-2xl border border-l-4 border-gray-200 bg-white p-5 shadow-sm hover:border-indigo-200 ${meta.bar}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
+        <div className="flex gap-3">
+          <Avatar name={a.customer && !a.customer.anonymized ? a.customer.name : null} />
+          <div className="space-y-1">
           <p className="text-sm font-bold text-gray-900">
             {timeInZone(a.starts_at, timeZone)}–{timeInZone(a.ends_at, timeZone)}
             <span className={`ml-2 rounded-full px-2 py-0.5 text-[10px] font-semibold ${meta.badge}`}>{meta.label}</span>
@@ -506,12 +534,13 @@ function AppointmentRow(props: RowProps) {
               {timeInZone(a.confirmation_sent_at, timeZone)}
             </p>
           )}
+          </div>
         </div>
 
         {canWrite && (
           <div className="flex flex-wrap items-center gap-2">
             <select
-              className={`${inputClass} py-1.5 text-xs`}
+              className={`${inputClass} py-2 text-xs`}
               value={a.status}
               disabled={busy}
               aria-label="Alterar situação"
@@ -527,7 +556,7 @@ function AppointmentRow(props: RowProps) {
               <button
                 type="button"
                 onClick={() => setShowConfirm((v) => !v)}
-                className="inline-flex items-center gap-1 rounded-lg border border-green-300 bg-green-50 px-3 py-1.5 text-xs font-semibold text-green-800 hover:bg-green-100"
+                className="inline-flex items-center gap-1 rounded-xl border border-green-300 bg-green-50 px-3 py-2 text-xs font-semibold text-green-800 hover:bg-green-100"
               >
                 <MessageCircle className="h-4 w-4" /> Confirmar pelo WhatsApp
               </button>
@@ -535,7 +564,7 @@ function AppointmentRow(props: RowProps) {
             <button
               type="button"
               onClick={props.onEdit}
-              className="inline-flex items-center gap-1 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+              className="inline-flex items-center gap-1 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
             >
               <Pencil className="h-4 w-4" /> Editar
             </button>
@@ -591,7 +620,7 @@ function ConfirmationBox({
           target="_blank"
           rel="noopener noreferrer"
           onClick={onOpened}
-          className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-xs font-semibold text-white hover:bg-green-700"
+          className="inline-flex items-center gap-2 rounded-xl bg-green-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-green-700"
         >
           <MessageCircle className="h-4 w-4" /> Abrir WhatsApp e registrar o envio
         </a>
@@ -613,14 +642,15 @@ function ErrorBox({ message }: { message: string }) {
   );
 }
 
-function Header({ title }: { title: string }) {
+function Header({ title, action }: { title: string; action?: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between">
+    <div className="flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h2 className="font-display text-lg font-bold text-gray-900">{title}</h2>
-        <p className="text-xs text-gray-500">Horários no fuso da empresa</p>
+        <p className="text-xs font-medium text-gray-500">Organize seu dia, cuide de cada detalhe</p>
+        <h2 className="font-display text-3xl font-bold text-gray-900">{title}</h2>
+        <p className="mt-1 text-xs text-gray-500">Horários no fuso da empresa</p>
       </div>
-      <CalendarDays className="h-6 w-6 text-gray-400" />
+      {action}
     </div>
   );
 }

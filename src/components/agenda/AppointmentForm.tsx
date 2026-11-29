@@ -17,7 +17,7 @@ type FormState = {
 };
 
 const inputClass =
-  'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500';
+  'w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500';
 const labelClass = 'block text-xs font-semibold text-gray-700 space-y-1';
 
 /** "09:00" + 30 -> "09:30" (limitado a 23:59). */
@@ -236,7 +236,7 @@ export function AppointmentForm({
         <button
           type="submit"
           disabled={saving}
-          className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+          className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
         >
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
           {submitLabel}
@@ -245,7 +245,7 @@ export function AppointmentForm({
           type="button"
           onClick={onCancel}
           disabled={saving}
-          className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+          className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
         >
           Cancelar
         </button>
@@ -300,7 +300,7 @@ function CustomerPicker({
 
   if (picked) {
     return (
-      <div className="flex items-center justify-between rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm">
+      <div className="flex items-center justify-between rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2.5 text-sm">
         <span>
           Cliente: <span className="font-semibold text-gray-900">{picked.name}</span>
         </span>
@@ -338,7 +338,7 @@ function CustomerPicker({
         <p className="text-xs text-gray-500">Nenhum cadastro ativo encontrado. Cadastre o cliente primeiro.</p>
       )}
       {results.length > 0 && (
-        <ul className="max-h-48 divide-y divide-gray-100 overflow-y-auto rounded-lg border border-gray-200 bg-white">
+        <ul className="max-h-48 divide-y divide-gray-100 overflow-y-auto rounded-xl border border-gray-200 bg-white">
           {results.map((c) => (
             <li key={c.id}>
               <button
