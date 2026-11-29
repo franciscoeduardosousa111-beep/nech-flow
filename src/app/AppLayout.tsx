@@ -191,7 +191,7 @@ export function AppLayout() {
 
       <footer className="border-t border-gray-200 bg-white md:rounded-b-[25px] py-4 text-center text-xs text-gray-500">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 sm:flex-row">
-          <span>Nech Flow · Prompt Mestre & Atendimento Multiempresa</span>
+          <span>Nech Flow · Atendimento com IA para várias empresas</span>
           <span>Dúvida → Entendimento → Necessidade → Solução → Confiança → Conversão</span>
         </div>
       </footer>

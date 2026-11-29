@@ -125,7 +125,7 @@ export function BusinessEditor({
   const [showImportModal, setShowImportModal] = useState(false);
   const [importJsonText, setImportJsonText] = useState('');
   const [importError, setImportError] = useState<string | null>(null);
-  const [editorNotice, setEditorNotice] = useState<{ type: 'warning' | 'error'; text: string; source: 'save' | 'ai' } | null>(null);
+  const [editorNotice, setEditorNotice] = useState<{ type: 'warning' | 'error' | 'info'; text: string; source: 'save' | 'ai' } | null>(null);
 
   useEffect(() => {
     setFormData(currentConfig);
@@ -186,6 +186,15 @@ export function BusinessEditor({
     setEditorNotice(null);
     setFormData(preset);
     onUpdateConfig(preset);
+    if (onSaveCompanyConfig) {
+      // Empresa real: escolher o modelo só preenche os campos; nada foi salvo ainda.
+      setEditorNotice({
+        type: 'info',
+        text: 'Modelo carregado nos campos. Clique em Salvar para aplicar ao atendente.',
+        source: 'save',
+      });
+      return;
+    }
     setSavedFeedback(true);
     setTimeout(() => setSavedFeedback(false), 2000);
   };
@@ -281,7 +290,9 @@ export function BusinessEditor({
         className={`mt-3 p-3 rounded-2xl border text-xs flex items-center justify-between gap-2 ${
           editorNotice.type === 'warning'
             ? 'bg-amber-50 border-amber-200 text-amber-900'
-            : 'bg-rose-50 border-rose-200 text-rose-800'
+            : editorNotice.type === 'info'
+              ? 'bg-indigo-50 border-indigo-200 text-indigo-800'
+              : 'bg-rose-50 border-rose-200 text-rose-800'
         }`}
       >
         <div className="flex items-center gap-2">
