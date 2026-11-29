@@ -118,8 +118,10 @@ import {
   getRuntimeSystemHealthSnapshot,
   listAllSandboxSupportRequests,
   recordRuntimeAiEvent,
+  recordRuntimeRouteResult,
   recordRuntimeTechnicalEvent,
   recordRuntimeWebhookError,
+  resolveRuntimeRouteGroup,
   sanitizeTelemetryMessage,
 } from './server/telemetryStore';
 
@@ -129,6 +131,15 @@ const PORT = Number(process.env.PORT) || 3000;
 // Enforce tight JSON payload limit to prevent oversized body abuse
 app.use(express.json({ limit: '100kb' }));
 app.set('trust proxy', 1);
+
+// Observed route health: records only route group + status code + time (no path ids, bodies or IPs)
+app.use((req, res, next) => {
+  const group = resolveRuntimeRouteGroup(req.method, req.path);
+  if (group) {
+    res.on('finish', () => recordRuntimeRouteResult(group, res.statusCode));
+  }
+  next();
+});
 
 // ============================================================================
 // 1. TEST-ENVIRONMENT ORIGIN GUARD & IN-MEMORY RATE LIMITER

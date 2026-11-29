@@ -574,6 +574,16 @@ export interface SystemHealthSnapshot {
     widgetRoute: string;
     authRoute: string;
   };
+  routeActivity: Record<
+    'chat' | 'widget' | 'auth',
+    {
+      status: 'operational' | 'degraded' | 'no_recent_use';
+      requestsLast15Min: number;
+      failuresLast15Min: number;
+      lastRequestAt: string | null;
+      lastStatusCode: number | null;
+    }
+  >;
   database: {
     status: string;
     provider: string;

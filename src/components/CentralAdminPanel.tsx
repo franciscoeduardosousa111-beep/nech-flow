@@ -51,6 +51,18 @@ const SUBSCRIPTION_LABELS: Record<string, string> = {
   cancelled: 'Cancelado',
 };
 
+const ROUTE_ROWS: Array<{ key: 'chat' | 'widget' | 'auth'; label: string }> = [
+  { key: 'chat', label: 'Chat com a IA' },
+  { key: 'widget', label: 'Widget do site' },
+  { key: 'auth', label: 'Acesso (login)' },
+];
+
+const ROUTE_STATUS_META: Record<'operational' | 'degraded' | 'no_recent_use', { label: string; className: string }> = {
+  operational: { label: 'Funcionando', className: 'text-emerald-700' },
+  degraded: { label: 'Com falhas recentes', className: 'text-red-700' },
+  no_recent_use: { label: 'Sem uso recente', className: 'text-gray-500' },
+};
+
 type CentralSubTab = 'companies' | 'monitoring' | 'commercial' | 'health' | 'support';
 
 function buildDemoCentralOverview(): CentralDashboardOverview {
@@ -786,7 +798,28 @@ export function CentralAdminPanel({
                   <div className="rounded-2xl border border-gray-200 bg-gray-50/70 p-4">
                     <p className="text-gray-500 font-medium">Servidor e rotas principais</p>
                     <p className="font-bold text-emerald-700 mt-1">Servidor respondendo</p>
-                    <p className="text-[11px] text-gray-500 mt-1">Rotas: chat, widget e acesso</p>
+                    <ul className="mt-2 space-y-1.5">
+                      {ROUTE_ROWS.map((row) => {
+                        const info = systemHealth.routeActivity?.[row.key];
+                        const meta = ROUTE_STATUS_META[info?.status ?? 'no_recent_use'];
+                        return (
+                          <li key={row.key} className="flex items-start justify-between gap-2">
+                            <span className="text-gray-700">{row.label}</span>
+                            <span className="text-right">
+                              <span className={`font-semibold ${meta.className}`}>{meta.label}</span>
+                              {info && info.requestsLast15Min > 0 && (
+                                <span className="block text-[11px] text-gray-500">
+                                  {info.requestsLast15Min} pedido(s), {info.failuresLast15Min} com falha
+                                </span>
+                              )}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    <p className="text-[11px] text-gray-500 mt-2">
+                      Últimos 15 minutos, medido pelo uso real. Zera quando o servidor reinicia.
+                    </p>
                   </div>
 
                   <div className="rounded-2xl border border-gray-200 bg-gray-50/70 p-4">

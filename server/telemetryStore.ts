@@ -284,6 +284,60 @@ export function recordRuntimeWebhookError(params: {
   });
 }
 
+// ----------------------------------------------------------------------------
+// Observed route health (in memory, resets when the server restarts).
+// Stores only the route group, HTTP status code and time. Never paths with ids,
+// bodies, headers, IPs or any personal data.
+// ----------------------------------------------------------------------------
+export type RuntimeRouteGroup = 'chat' | 'widget' | 'auth';
+
+const ROUTE_ACTIVITY_WINDOW_MS = 15 * 60 * 1000;
+const ROUTE_ACTIVITY_MAX_HITS = 500;
+
+const RUNTIME_ROUTE_HITS: Record<RuntimeRouteGroup, Array<{ at: number; statusCode: number }>> = {
+  chat: [],
+  widget: [],
+  auth: [],
+};
+const RUNTIME_ROUTE_LAST: Record<RuntimeRouteGroup, { at: number; statusCode: number } | null> = {
+  chat: null,
+  widget: null,
+  auth: null,
+};
+
+export function resolveRuntimeRouteGroup(method: string, path: string): RuntimeRouteGroup | null {
+  const m = method.toUpperCase();
+  if (m === 'POST' && path === '/api/chat') return 'chat';
+  if (m === 'POST' && /^\/api\/companies\/[^/]+\/inbox\/conversations\/[^/]+\/messages$/.test(path)) return 'chat';
+  if (path.startsWith('/api/widget/')) return 'widget';
+  if (path.startsWith('/api/auth/')) return 'auth';
+  return null;
+}
+
+export function recordRuntimeRouteResult(group: RuntimeRouteGroup, statusCode: number): void {
+  const now = Date.now();
+  const hits = RUNTIME_ROUTE_HITS[group];
+  hits.push({ at: now, statusCode });
+  while (hits.length > ROUTE_ACTIVITY_MAX_HITS || (hits.length > 0 && now - hits[0].at > ROUTE_ACTIVITY_WINDOW_MS)) {
+    hits.shift();
+  }
+  RUNTIME_ROUTE_LAST[group] = { at: now, statusCode };
+}
+
+function summarizeRuntimeRoute(group: RuntimeRouteGroup): SystemHealthSnapshot['routeActivity'][RuntimeRouteGroup] {
+  const now = Date.now();
+  const recent = RUNTIME_ROUTE_HITS[group].filter((h) => now - h.at <= ROUTE_ACTIVITY_WINDOW_MS);
+  const failures = recent.filter((h) => h.statusCode >= 500).length;
+  const last = RUNTIME_ROUTE_LAST[group];
+  return {
+    status: recent.length === 0 ? 'no_recent_use' : failures > 0 ? 'degraded' : 'operational',
+    requestsLast15Min: recent.length,
+    failuresLast15Min: failures,
+    lastRequestAt: last ? new Date(last.at).toISOString() : null,
+    lastStatusCode: last ? last.statusCode : null,
+  };
+}
+
 export function getRuntimeSystemHealthSnapshot(params: {
   dbStatus: DatabaseStatus;
   aiConfigured: boolean;
@@ -299,9 +353,14 @@ export function getRuntimeSystemHealthSnapshot(params: {
     uptimeSeconds,
     apis: {
       status: 'operational',
-      chatRoute: 'operational',
-      widgetRoute: 'operational',
-      authRoute: params.dbStatus.configured ? 'operational' : 'awaiting_external_config',
+      chatRoute: summarizeRuntimeRoute('chat').status,
+      widgetRoute: summarizeRuntimeRoute('widget').status,
+      authRoute: params.dbStatus.configured ? summarizeRuntimeRoute('auth').status : 'awaiting_external_config',
+    },
+    routeActivity: {
+      chat: summarizeRuntimeRoute('chat'),
+      widget: summarizeRuntimeRoute('widget'),
+      auth: summarizeRuntimeRoute('auth'),
     },
     database: {
       status: params.dbStatus.configured ? 'connected' : 'unconfigured',
