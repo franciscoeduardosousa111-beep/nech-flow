@@ -17,6 +17,7 @@
     "test:f3": "tsx tests/f3.test.ts",
     "test:f6": "tsx tests/f6.test.ts",
     "test:f6b": "tsx tests/f6b.test.ts",
+    "test:help": "tsx tests/help.test.ts",
     "test:f8": "tsx tests/f8.test.ts",
     "test:f10": "tsx tests/f10.test.ts"
   },

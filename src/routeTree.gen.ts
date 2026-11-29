@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as SplatRouteImport } from './routes/$'
 import { Route as AgendaRouteImport } from './routes/agenda'
+import { Route as AjudaRouteImport } from './routes/ajuda'
 import { Route as AjustesRouteImport } from './routes/ajustes'
 import { Route as EquipeRouteImport } from './routes/equipe'
 import { Route as FinanceiroRouteImport } from './routes/financeiro'
@@ -40,6 +41,11 @@ const SplatRoute = SplatRouteImport.update({
 const AgendaRoute = AgendaRouteImport.update({
   id: '/agenda',
   path: '/agenda',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AjudaRoute = AjudaRouteImport.update({
+  id: '/ajuda',
+  path: '/ajuda',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AjustesRoute = AjustesRouteImport.update({
@@ -117,6 +123,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
   '/agenda': typeof AgendaRoute
+  '/ajuda': typeof AjudaRoute
   '/ajustes': typeof AjustesRoute
   '/equipe': typeof EquipeRoute
   '/financeiro': typeof FinanceiroRoute
@@ -136,6 +143,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
   '/agenda': typeof AgendaRoute
+  '/ajuda': typeof AjudaRoute
   '/ajustes': typeof AjustesRoute
   '/equipe': typeof EquipeRoute
   '/financeiro': typeof FinanceiroRoute
@@ -156,6 +164,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
   '/agenda': typeof AgendaRoute
+  '/ajuda': typeof AjudaRoute
   '/ajustes': typeof AjustesRoute
   '/equipe': typeof EquipeRoute
   '/financeiro': typeof FinanceiroRoute
@@ -177,6 +186,7 @@ export interface FileRouteTypes {
     | '/'
     | '/$'
     | '/agenda'
+    | '/ajuda'
     | '/ajustes'
     | '/equipe'
     | '/financeiro'
@@ -196,6 +206,7 @@ export interface FileRouteTypes {
     | '/'
     | '/$'
     | '/agenda'
+    | '/ajuda'
     | '/ajustes'
     | '/equipe'
     | '/financeiro'
@@ -215,6 +226,7 @@ export interface FileRouteTypes {
     | '/'
     | '/$'
     | '/agenda'
+    | '/ajuda'
     | '/ajustes'
     | '/equipe'
     | '/financeiro'
@@ -235,6 +247,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   SplatRoute: typeof SplatRoute
   AgendaRoute: typeof AgendaRoute
+  AjudaRoute: typeof AjudaRoute
   AjustesRoute: typeof AjustesRoute
   EquipeRoute: typeof EquipeRoute
   FinanceiroRoute: typeof FinanceiroRoute
@@ -272,6 +285,13 @@ declare module '@tanstack/react-router' {
       path: '/agenda'
       fullPath: '/agenda'
       preLoaderRoute: typeof AgendaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ajuda': {
+      id: '/ajuda'
+      path: '/ajuda'
+      fullPath: '/ajuda'
+      preLoaderRoute: typeof AjudaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ajustes': {
@@ -379,6 +399,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SplatRoute: SplatRoute,
   AgendaRoute: AgendaRoute,
+  AjudaRoute: AjudaRoute,
   AjustesRoute: AjustesRoute,
   EquipeRoute: EquipeRoute,
   FinanceiroRoute: FinanceiroRoute,

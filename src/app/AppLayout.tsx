@@ -16,6 +16,7 @@ import {
   Users,
   CalendarDays,
   Wallet,
+  LifeBuoy,
 } from 'lucide-react';
 import { NICHE_PRESETS } from '../data/presets';
 import { useSession } from './SessionProvider';
@@ -83,6 +84,7 @@ export function AppLayout() {
       icon: <Settings className={iconClass} />,
     },
     { label: 'Acesso e perfis', to: '/login', group: 'Conta', icon: <UserCog className={iconClass} /> },
+    { label: 'Ajuda', to: '/ajuda', group: 'Conta', icon: <LifeBuoy className={iconClass} /> },
   ];
 
   const selectClass =
