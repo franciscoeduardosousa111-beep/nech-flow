@@ -861,3 +861,17 @@ export interface TeamListResult {
   /** Limite de membros ativos do plano; null quando desconhecido. */
   maxTeamMembers: number | null;
 }
+
+// ---------------------------------------------------------------------------
+// F6: meta de vendas do mês. Valores sempre em centavos inteiros.
+// ---------------------------------------------------------------------------
+export interface SalesGoalProgress {
+  /** Primeiro dia do mês (AAAA-MM-01). */
+  month: string;
+  /** Meta do mês; null = ainda não definida. */
+  target_cents: number | null;
+  /** Receitas PAGAS no mês (pelo dia do pagamento). É o que conta para a meta. */
+  paid_cents: number;
+  /** Receitas previstas no mês (pelo vencimento). Não entram na meta. */
+  planned_cents: number;
+}

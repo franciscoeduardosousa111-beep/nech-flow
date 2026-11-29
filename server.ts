@@ -95,6 +95,7 @@ import {
   listFinancialAccounts,
   setFinancialAccountActive,
 } from './server/financialAccountsRepository';
+import { getSalesGoalProgress, setSalesGoal } from './server/salesGoalsRepository';
 import {
   normalizeAllowedOrigins,
   sanitizeWidgetText,
@@ -2061,6 +2062,34 @@ app.patch('/api/companies/:companyId/financial-accounts/:accountId', sameOriginT
     return res.json(result);
   } catch (err: any) {
     return handleTenantRouteError(res, err, 'Erro ao atualizar a conta.');
+  }
+});
+
+app.get('/api/companies/:companyId/sales-goal', sameOriginTestGuard, requireAuth, async (req, res) => {
+  try {
+    const result = await getSalesGoalProgress(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.query as Record<string, unknown>
+    );
+    return res.json(result);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao consultar a meta de vendas.');
+  }
+});
+
+app.put('/api/companies/:companyId/sales-goal', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  try {
+    const result = await setSalesGoal(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.body
+    );
+    return res.json(result);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao salvar a meta de vendas.');
   }
 });
 

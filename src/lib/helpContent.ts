@@ -96,6 +96,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       'Cada lançamento é uma receita (verde) ou uma despesa (vermelha), com a situação Previsto, Pago ou Cancelado.',
       'O botão ✓ marca o lançamento como pago, usando a data de hoje.',
       'Transações: resumo do mês com as receitas pagas, as despesas pagas e o saldo, separados por meio de pagamento.',
+      'Meta de vendas: o cartão logo abaixo dos totais mostra a meta do mês, quanto já foi recebido e quanto falta. Só o administrador define ou altera a meta, e cada mês tem a sua.',
       'Lançamento errado não se exclui: cancele e registre um novo.',
     ],
     audience: 'finance',
@@ -133,6 +134,13 @@ export const HELP_FAQS: HelpFaq[] = [
     id: 'faq-lancamento-errado',
     question: 'Lancei um valor errado. E agora?',
     answer: 'Lançamentos não são excluídos. Cancele o lançamento errado e registre um novo com os dados corretos.',
+    audience: 'finance',
+  },
+  {
+    id: 'faq-meta-vendas',
+    question: 'O que conta para a meta de vendas?',
+    answer:
+      'Só as receitas já pagas no mês, pelo dia do pagamento. Receitas ainda previstas aparecem em separado e não entram na barra. Lançamentos cancelados e despesas nunca contam. Se um lançamento for cancelado ou corrigido, a barra se ajusta sozinha.',
     audience: 'finance',
   },
   {

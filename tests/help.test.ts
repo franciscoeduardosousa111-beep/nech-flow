@@ -56,7 +56,7 @@ async function main() {
 
   await runTest('4. Ajuda não promete o que não existe', () => {
     const all = JSON.stringify([HELP_TOPICS, HELP_FAQS]).toLowerCase();
-    for (const banned of ['comiss', 'aniversari', 'estoque', 'meta de vendas', 'whatsapp de suporte', '@']) {
+    for (const banned of ['comiss', 'aniversari', 'estoque', 'whatsapp de suporte', '@']) {
       assert.equal(all.includes(banned), false, `não deve citar "${banned}"`);
     }
     return 'sem comissões, aniversariantes, estoque nem canal de contato inventado';

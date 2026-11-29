@@ -18,6 +18,7 @@ import { CashFlowTable } from './CashFlowTable';
 import { CashRegisterTab } from './CashRegisterTab';
 import { fetchCashRegisters } from './cashApi';
 import { EntryForm } from './EntryForm';
+import { SalesGoalCard } from './SalesGoalCard';
 import { TransactionsTab } from './TransactionsTab';
 import {
   createFinancialEntryRequest,
@@ -367,6 +368,16 @@ export function FinancePanel() {
           tone="warning"
         />
       </div>
+
+      {monthRef && authAccessToken && activeCompanyId && (
+        <SalesGoalCard
+          token={authAccessToken}
+          companyId={activeCompanyId}
+          month={monthRef}
+          canWrite={canWrite}
+          reloadKey={reloadKey}
+        />
+      )}
 
       {truncated && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
