@@ -18,6 +18,10 @@ import {
   DollarSign
 } from 'lucide-react';
 import { LeadItem, LeadTemperature, BusinessConfig } from '../types';
+import { Avatar } from './ui/Avatar';
+
+const formatMoney = (value: number) =>
+  new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
 
 interface LeadPipelineProps {
   leads: LeadItem[];
@@ -114,56 +118,52 @@ export function LeadPipeline({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Top Header & Metrics */}
-      <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200 pb-4 mb-4">
-          <div>
-            <h3 className="font-bold text-gray-900 text-lg flex items-center gap-2">
-              <Users className="w-5 h-5 text-indigo-600" />
-              <span>CRM & Pipeline de Qualificação de Leads (Regra 18)</span>
-            </h3>
-            <p className="text-xs text-gray-500 mt-0.5">
-              Acompanhe a temperatura de compra e feche vendas diretamente no WhatsApp.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {!isReadOnlyRole && (
-              <button
-                onClick={onAddSampleLeads}
-                className="px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold flex items-center gap-1.5 border border-gray-300 transition-colors"
-              >
-                <Plus className="w-3.5 h-3.5" /> Adicionar Leads Demo
-              </button>
-            )}
-            <button
-              onClick={exportLeadsCsv}
-              className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-sm"
-            >
-              <Download className="w-3.5 h-3.5" /> Exportar CSV
-            </button>
-          </div>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-xs font-medium text-gray-500">Cada oportunidade, no seu tempo</p>
+          <h2 className="font-display text-3xl font-bold text-gray-900">Vendas</h2>
+          <p className="mt-1 text-xs text-gray-500">
+            Acompanhe a temperatura de compra e feche vendas diretamente no WhatsApp.
+          </p>
         </div>
 
-        {/* Search and Summary Counters */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Buscar por nome, telefone ou produto..."
-              className="w-full bg-white border border-gray-300 rounded-lg pl-9 pr-4 py-2 text-xs text-gray-900 placeholder-gray-400 focus:outline-none focus:border-indigo-600"
-            />
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {!isReadOnlyRole && (
+            <button
+              onClick={onAddSampleLeads}
+              className="px-4 py-2.5 rounded-xl bg-white hover:bg-gray-50 text-gray-700 text-sm font-semibold flex items-center gap-1.5 border border-gray-200 transition-colors"
+            >
+              <Plus className="w-4 h-4" /> Adicionar Leads Demo
+            </button>
+          )}
+          <button
+            onClick={exportLeadsCsv}
+            className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold flex items-center gap-1.5 transition-colors shadow-sm"
+          >
+            <Download className="w-4 h-4" /> Exportar CSV
+          </button>
+        </div>
+      </div>
 
-          <div className="flex items-center gap-3 text-xs text-gray-500">
-            <span>Total de Leads: <strong className="text-gray-900">{leads.length}</strong></span>
-            <span>•</span>
-            <span className="text-rose-600">Quentes/Prontos: <strong className="text-gray-900">{leads.filter((l) => l.temperatura === 'QUENTE' || l.temperatura === 'PRONTO').length}</strong></span>
-          </div>
+      {/* Search and Summary Counters */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm">
+        <div className="relative flex-1 max-w-md">
+          <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Buscar por nome, telefone ou produto..."
+            className="w-full bg-white border border-gray-200 rounded-xl pl-9 pr-4 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:border-indigo-600"
+          />
+        </div>
+
+        <div className="flex items-center gap-3 text-xs text-gray-500">
+          <span>Total de Leads: <strong className="text-gray-900">{leads.length}</strong></span>
+          <span>•</span>
+          <span className="text-rose-600">Quentes/Prontos: <strong className="text-gray-900">{leads.filter((l) => l.temperatura === 'QUENTE' || l.temperatura === 'PRONTO').length}</strong></span>
         </div>
       </div>
 
@@ -172,17 +172,23 @@ export function LeadPipeline({
         {columns.map((col) => {
           const Icon = col.icon;
           const colLeads = filteredLeads.filter((l) => l.temperatura === col.id);
+          const colTotal = colLeads.reduce((sum, l) => sum + (l.valorEstimado || 0), 0);
 
           return (
             <div
               key={col.id}
-              className="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm flex flex-col min-h-[420px]"
+              className="bg-white border border-gray-200 rounded-3xl overflow-hidden shadow-sm flex flex-col min-h-[420px]"
             >
               {/* Column Header */}
-              <div className={`p-3.5 ${col.bgHeader} flex items-center justify-between`}>
-                <div className="flex items-center gap-2">
-                  <Icon className={`w-4 h-4 ${col.color}`} />
-                  <h4 className="font-bold text-gray-900 text-xs">{col.title}</h4>
+              <div className={`p-4 ${col.bgHeader} flex items-center justify-between`}>
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/80">
+                    <Icon className={`w-4 h-4 ${col.color}`} />
+                  </span>
+                  <div>
+                    <h4 className="font-display font-bold text-gray-900 text-sm">{col.title}</h4>
+                    {colTotal > 0 && <p className="text-[11px] font-semibold text-gray-600">{formatMoney(colTotal)}</p>}
+                  </div>
                 </div>
                 <span className="text-xs px-2 py-0.5 rounded-full bg-white text-gray-700 font-bold border border-gray-200 shadow-xs">
                   {colLeads.length}
@@ -192,7 +198,7 @@ export function LeadPipeline({
               {/* Column Leads List */}
               <div className="p-3 space-y-2.5 flex-1 overflow-y-auto max-h-[560px] bg-gray-50/50">
                 {colLeads.length === 0 ? (
-                  <div className="py-8 text-center text-[11px] text-gray-400 italic">
+                  <div className="py-10 text-center text-xs text-gray-400">
                     Nenhum lead nesta etapa.
                   </div>
                 ) : (
@@ -200,13 +206,21 @@ export function LeadPipeline({
                     <div
                       key={lead.id}
                       onClick={() => setSelectedLead(lead)}
-                      className="p-3.5 rounded-xl bg-white border border-gray-200 hover:border-indigo-300 hover:shadow-sm cursor-pointer transition-all space-y-2 group"
+                      className="p-4 rounded-2xl bg-white border border-gray-200 hover:border-indigo-300 hover:shadow-sm cursor-pointer transition-all space-y-2 group"
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="font-bold text-xs text-gray-900 group-hover:text-indigo-600 transition-colors truncate">
-                          {lead.nome}
+                      <div className="flex items-start gap-2.5">
+                        <Avatar name={lead.nome} />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="font-bold text-sm text-gray-900 group-hover:text-indigo-600 transition-colors truncate">
+                              {lead.nome}
+                            </div>
+                            <span className="text-[10px] text-gray-400 shrink-0">{lead.dataCriacao}</span>
+                          </div>
+                          {(lead.valorEstimado || 0) > 0 && (
+                            <p className="text-xs font-bold text-emerald-700">{formatMoney(lead.valorEstimado || 0)}</p>
+                          )}
                         </div>
-                        <span className="text-[10px] text-gray-400 shrink-0">{lead.dataCriacao}</span>
                       </div>
 
                       <div className="text-[11px] text-gray-700">
@@ -224,7 +238,7 @@ export function LeadPipeline({
                         <span className="text-gray-500 flex items-center gap-1.5">
                           <span>{lead.telefone ? lead.telefone : 'Sem telefone'}</span>
                           {(lead.origem === 'web_widget' || lead.id.startsWith('lead_w_')) && (
-                            <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold">
+                            <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold">
                               Widget
                             </span>
                           )}
@@ -266,15 +280,18 @@ export function LeadPipeline({
       {/* Lead Detail Modal */}
       {selectedLead && (
         <div className="fixed inset-0 z-50 bg-gray-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border border-gray-200 rounded-2xl max-w-lg w-full p-6 shadow-xl space-y-4">
+          <div className="bg-white border border-gray-200 rounded-3xl max-w-lg w-full p-6 shadow-xl space-y-4">
             <div className="flex items-center justify-between border-b border-gray-200 pb-3">
-              <div>
-                <h3 className="font-bold text-gray-900 text-base">{selectedLead.nome}</h3>
-                <span className="text-xs text-gray-500">Criado em {selectedLead.dataCriacao}</span>
+              <div className="flex items-center gap-3">
+                <Avatar name={selectedLead.nome} size="lg" />
+                <div>
+                  <h3 className="font-display font-bold text-gray-900 text-xl">{selectedLead.nome}</h3>
+                  <span className="text-xs text-gray-500">Criado em {selectedLead.dataCriacao}</span>
+                </div>
               </div>
               <button
                 onClick={() => setSelectedLead(null)}
-                className="text-gray-500 hover:text-gray-800 text-xs px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 transition-colors"
+                className="text-gray-500 hover:text-gray-800 text-xs px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 transition-colors"
               >
                 ✕ Fechar
               </button>
@@ -282,27 +299,27 @@ export function LeadPipeline({
 
             <div className="space-y-3 text-xs">
               <div className="grid grid-cols-2 gap-2">
-                <div className="p-3 rounded-xl bg-gray-50 border border-gray-200">
+                <div className="p-3 rounded-2xl bg-gray-50 border border-gray-200">
                   <span className="text-gray-500 block text-[10px]">WhatsApp:</span>
                   <span className="text-gray-900 font-medium">{selectedLead.telefone || 'Não informado'}</span>
                 </div>
-                <div className="p-3 rounded-xl bg-gray-50 border border-gray-200">
+                <div className="p-3 rounded-2xl bg-gray-50 border border-gray-200">
                   <span className="text-gray-500 block text-[10px]">Temperatura:</span>
                   <span className="text-indigo-600 font-bold">{selectedLead.temperatura}</span>
                 </div>
               </div>
 
-              <div className="p-3 rounded-xl bg-gray-50 border border-gray-200">
+              <div className="p-3 rounded-2xl bg-gray-50 border border-gray-200">
                 <span className="text-gray-500 block text-[10px]">Produto de Interesse:</span>
                 <span className="text-gray-900 font-semibold">{selectedLead.produtoInteresse}</span>
               </div>
 
-              <div className="p-3 rounded-xl bg-gray-50 border border-gray-200">
+              <div className="p-3 rounded-2xl bg-gray-50 border border-gray-200">
                 <span className="text-gray-500 block text-[10px]">Dor / Necessidade Identificada:</span>
                 <p className="text-gray-700 mt-0.5">{selectedLead.necessidade || 'Não registrada'}</p>
               </div>
 
-              <div className="p-3 rounded-xl bg-gray-50 border border-gray-200">
+              <div className="p-3 rounded-2xl bg-gray-50 border border-gray-200">
                 <span className="text-gray-500 block text-[10px]">Última Interação:</span>
                 <p className="text-gray-600 italic mt-0.5">"{selectedLead.ultimaMensagem}"</p>
               </div>
@@ -325,7 +342,7 @@ export function LeadPipeline({
                 )}`}
                 target="_blank"
                 rel="noreferrer"
-                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-lg flex items-center gap-1.5 shadow-sm"
+                className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl flex items-center gap-1.5 shadow-sm"
               >
                 <PhoneCall className="w-3.5 h-3.5" /> Abrir Conversa no WhatsApp
               </a>
