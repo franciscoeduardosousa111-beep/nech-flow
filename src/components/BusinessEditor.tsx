@@ -125,7 +125,7 @@ export function BusinessEditor({
   const [showImportModal, setShowImportModal] = useState(false);
   const [importJsonText, setImportJsonText] = useState('');
   const [importError, setImportError] = useState<string | null>(null);
-  const [editorNotice, setEditorNotice] = useState<{ type: 'warning' | 'error'; text: string } | null>(null);
+  const [editorNotice, setEditorNotice] = useState<{ type: 'warning' | 'error'; text: string; source: 'save' | 'ai' } | null>(null);
 
   useEffect(() => {
     setFormData(currentConfig);
@@ -160,6 +160,7 @@ export function BusinessEditor({
       setEditorNotice({
         type: 'error',
         text: 'Seu perfil atual nesta empresa não possui permissão de edição da base de conhecimento.',
+        source: 'save',
       });
       return;
     }
@@ -175,11 +176,13 @@ export function BusinessEditor({
       setEditorNotice({
         type: 'error',
         text: err?.message || 'Erro ao salvar configuração no servidor.',
+        source: 'save',
       });
     }
   };
 
   const handleSelectPreset = (preset: BusinessConfig) => {
+    if (isConfigReadOnly) return;
     setEditorNotice(null);
     setFormData(preset);
     onUpdateConfig(preset);
@@ -188,7 +191,7 @@ export function BusinessEditor({
   };
 
   const handleAiGenerate = async () => {
-    if (!aiPromptInput.trim() || isGeneratingAi) return;
+    if (isConfigReadOnly || !aiPromptInput.trim() || isGeneratingAi) return;
     setIsGeneratingAi(true);
     setEditorNotice(null);
 
@@ -213,6 +216,7 @@ export function BusinessEditor({
         setEditorNotice({
           type: 'warning',
           text: 'A IA Gemini está indisponível no momento. Foi gerado um modelo básico de contingência local para você editar.',
+          source: 'ai',
         });
       }
     } catch (err: any) {
@@ -220,6 +224,7 @@ export function BusinessEditor({
       setEditorNotice({
         type: 'error',
         text: err?.message || 'Houve um erro ao gerar a configuração com IA. Tente novamente.',
+        source: 'ai',
       });
     } finally {
       setIsGeneratingAi(false);
@@ -268,8 +273,36 @@ export function BusinessEditor({
     reader.readAsText(file);
   };
 
+  const renderNotice = (source: 'save' | 'ai') => {
+    if (!editorNotice || editorNotice.source !== source) return null;
+    return (
+      <div
+        role={editorNotice.type === 'error' ? 'alert' : 'status'}
+        className={`mt-3 p-3 rounded-2xl border text-xs flex items-center justify-between gap-2 ${
+          editorNotice.type === 'warning'
+            ? 'bg-amber-50 border-amber-200 text-amber-900'
+            : 'bg-rose-50 border-rose-200 text-rose-800'
+        }`}
+      >
+        <div className="flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          <span>{editorNotice.text}</span>
+        </div>
+        <button onClick={() => setEditorNotice(null)} aria-label="Fechar aviso" className="font-bold opacity-70 hover:opacity-100">
+          ✕
+        </button>
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-6">
+      {isConfigReadOnly && (
+        <div className="rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 text-xs text-gray-700">
+          Seu perfil só pode consultar a base de conhecimento. Para alterar, peça a um administrador da empresa.
+        </div>
+      )}
+
       {/* Top Bar: 1-Click Niche Presets */}
       <div className="bg-white border border-gray-200 rounded-3xl p-6 shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200 pb-4 mb-4">
@@ -289,7 +322,8 @@ export function BusinessEditor({
                 setImportError(null);
                 setShowImportModal(true);
               }}
-              className="px-4 py-2.5 rounded-xl bg-white hover:bg-gray-50 text-gray-700 text-sm font-semibold flex items-center gap-2 border border-gray-200 transition-colors"
+              disabled={isConfigReadOnly}
+              className="disabled:cursor-not-allowed disabled:opacity-50 px-4 py-2.5 rounded-xl bg-white hover:bg-gray-50 text-gray-700 text-sm font-semibold flex items-center gap-2 border border-gray-200 transition-colors"
             >
               <Upload className="w-4 h-4" /> Importar JSON
             </button>
@@ -301,7 +335,8 @@ export function BusinessEditor({
             </button>
             <button
               onClick={handleSave}
-              className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold flex items-center gap-2 transition-colors"
+              disabled={isConfigReadOnly}
+              className="disabled:cursor-not-allowed disabled:opacity-50 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold flex items-center gap-2 transition-colors"
             >
               {savedFeedback ? (
                 <>
@@ -316,6 +351,8 @@ export function BusinessEditor({
           </div>
         </div>
 
+        {renderNotice('save')}
+
         {/* Niche Presets Buttons */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-9 gap-2">
           {NICHE_PRESETS.map((preset) => {
@@ -324,7 +361,8 @@ export function BusinessEditor({
               <button
                 key={preset.id}
                 onClick={() => handleSelectPreset(preset)}
-                className={`p-3 rounded-2xl border flex flex-col items-center justify-center text-center gap-1.5 transition-all text-xs font-medium ${
+                disabled={isConfigReadOnly}
+                className={`disabled:cursor-not-allowed disabled:opacity-60 p-3 rounded-2xl border flex flex-col items-center justify-center text-center gap-1.5 transition-all text-xs font-medium ${
                   isSelected
                     ? 'bg-indigo-50 border-indigo-500 text-indigo-700 shadow-xs font-bold'
                     : 'bg-gray-50 border-gray-200 text-gray-600 hover:text-gray-900 hover:border-indigo-200 hover:bg-indigo-50/50'
@@ -349,6 +387,7 @@ export function BusinessEditor({
             <input
               type="text"
               value={aiPromptInput}
+              disabled={isConfigReadOnly}
               onChange={(e) => setAiPromptInput(e.target.value)}
               placeholder="Ex: Pet Shop & Hotelzinho Canino 24h, Fotógrafo de Casamento, Energia Solar Residencial..."
               className="flex-1 bg-white border border-gray-200 rounded-xl px-4 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:border-indigo-500"
@@ -358,7 +397,7 @@ export function BusinessEditor({
             />
             <button
               onClick={handleAiGenerate}
-              disabled={isGeneratingAi || !aiPromptInput.trim()}
+              disabled={isConfigReadOnly || isGeneratingAi || !aiPromptInput.trim()}
               className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm flex items-center justify-center gap-2 disabled:opacity-50 transition-all shrink-0"
             >
               {isGeneratingAi ? (
@@ -373,23 +412,7 @@ export function BusinessEditor({
             </button>
           </div>
 
-          {editorNotice && (
-            <div
-              className={`mt-3 p-3 rounded-2xl border text-xs flex items-center justify-between gap-2 ${
-                editorNotice.type === 'warning'
-                  ? 'bg-amber-50 border-amber-200 text-amber-900'
-                  : 'bg-rose-50 border-rose-200 text-rose-800'
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 shrink-0" />
-                <span>{editorNotice.text}</span>
-              </div>
-              <button onClick={() => setEditorNotice(null)} className="font-bold opacity-70 hover:opacity-100">
-                ✕
-              </button>
-            </div>
-          )}
+          {renderNotice('ai')}
         </div>
       </div>
 
@@ -439,7 +462,8 @@ export function BusinessEditor({
                 type="text"
                 value={formData.nomeEmpresa}
                 onChange={(e) => handleFieldChange('nomeEmpresa', e.target.value)}
-                className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                disabled={isConfigReadOnly}
+                className="w-full disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
               />
             </div>
 
@@ -451,7 +475,8 @@ export function BusinessEditor({
                 type="text"
                 value={formData.nicho}
                 onChange={(e) => handleFieldChange('nicho', e.target.value)}
-                className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                disabled={isConfigReadOnly}
+                className="w-full disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
               />
             </div>
 
@@ -464,7 +489,8 @@ export function BusinessEditor({
                 value={formData.slogan || ''}
                 onChange={(e) => handleFieldChange('slogan', e.target.value)}
                 placeholder="Ex: Seu melhor sorriso com tecnologia de ponta..."
-                className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                disabled={isConfigReadOnly}
+                className="w-full disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
               />
             </div>
 
@@ -477,7 +503,8 @@ export function BusinessEditor({
                 value={formData.tomDeVoz || ''}
                 onChange={(e) => handleFieldChange('tomDeVoz', e.target.value)}
                 placeholder="Ex: Consultivo, empático, acolhedor, elegante, formal..."
-                className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                disabled={isConfigReadOnly}
+                className="w-full disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
               />
             </div>
           </div>
@@ -498,7 +525,8 @@ export function BusinessEditor({
                 rows={5}
                 value={formData.produtosServicos}
                 onChange={(e) => handleFieldChange('produtosServicos', e.target.value)}
-                className="w-full bg-white border border-gray-200 rounded-xl p-3.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500 font-mono leading-relaxed"
+                disabled={isConfigReadOnly}
+                className="w-full disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 bg-white border border-gray-200 rounded-xl p-3.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500 font-mono leading-relaxed"
               />
             </div>
 
@@ -511,7 +539,8 @@ export function BusinessEditor({
                   rows={4}
                   value={formData.precos}
                   onChange={(e) => handleFieldChange('precos', e.target.value)}
-                  className="w-full bg-white border border-gray-200 rounded-xl p-3.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500 font-mono"
+                  disabled={isConfigReadOnly}
+                  className="w-full disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 bg-white border border-gray-200 rounded-xl p-3.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500 font-mono"
                 />
               </div>
 
@@ -523,7 +552,8 @@ export function BusinessEditor({
                   rows={4}
                   value={formData.promocoes}
                   onChange={(e) => handleFieldChange('promocoes', e.target.value)}
-                  className="w-full bg-white border border-gray-200 rounded-xl p-3.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500"
+                  disabled={isConfigReadOnly}
+                  className="w-full disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 bg-white border border-gray-200 rounded-xl p-3.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500"
                 />
               </div>
             </div>
@@ -536,7 +566,8 @@ export function BusinessEditor({
                 type="text"
                 value={formData.formasPagamento}
                 onChange={(e) => handleFieldChange('formasPagamento', e.target.value)}
-                className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500"
+                disabled={isConfigReadOnly}
+                className="w-full disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500"
               />
             </div>
           </div>
@@ -557,7 +588,8 @@ export function BusinessEditor({
                 type="text"
                 value={formData.horarios}
                 onChange={(e) => handleFieldChange('horarios', e.target.value)}
-                className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500"
+                disabled={isConfigReadOnly}
+                className="w-full disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500"
               />
             </div>
 
@@ -569,7 +601,8 @@ export function BusinessEditor({
                 type="text"
                 value={formData.endereco}
                 onChange={(e) => handleFieldChange('endereco', e.target.value)}
-                className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500"
+                disabled={isConfigReadOnly}
+                className="w-full disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500"
               />
             </div>
 
@@ -581,7 +614,8 @@ export function BusinessEditor({
                 type="text"
                 value={formData.prazos}
                 onChange={(e) => handleFieldChange('prazos', e.target.value)}
-                className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500"
+                disabled={isConfigReadOnly}
+                className="w-full disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500"
               />
             </div>
 
@@ -593,7 +627,8 @@ export function BusinessEditor({
                 type="text"
                 value={formData.garantias}
                 onChange={(e) => handleFieldChange('garantias', e.target.value)}
-                className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500"
+                disabled={isConfigReadOnly}
+                className="w-full disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500"
               />
             </div>
 
@@ -605,7 +640,8 @@ export function BusinessEditor({
                 rows={2}
                 value={formData.politicaTroca}
                 onChange={(e) => handleFieldChange('politicaTroca', e.target.value)}
-                className="w-full bg-white border border-gray-200 rounded-xl p-3 text-sm text-gray-900 focus:outline-none focus:border-indigo-500"
+                disabled={isConfigReadOnly}
+                className="w-full disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 bg-white border border-gray-200 rounded-xl p-3 text-sm text-gray-900 focus:outline-none focus:border-indigo-500"
               />
             </div>
           </div>
@@ -627,7 +663,8 @@ export function BusinessEditor({
                   type="text"
                   value={formData.whatsapp}
                   onChange={(e) => handleFieldChange('whatsapp', e.target.value)}
-                  className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500"
+                  disabled={isConfigReadOnly}
+                  className="w-full disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500"
                 />
               </div>
 
@@ -639,7 +676,8 @@ export function BusinessEditor({
                   type="text"
                   value={formData.instagram || ''}
                   onChange={(e) => handleFieldChange('instagram', e.target.value)}
-                  className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500"
+                  disabled={isConfigReadOnly}
+                  className="w-full disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500"
                 />
               </div>
 
@@ -651,7 +689,8 @@ export function BusinessEditor({
                   type="text"
                   value={formData.linkPagamento || ''}
                   onChange={(e) => handleFieldChange('linkPagamento', e.target.value)}
-                  className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500"
+                  disabled={isConfigReadOnly}
+                  className="w-full disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500"
                 />
               </div>
 
@@ -663,7 +702,8 @@ export function BusinessEditor({
                   type="text"
                   value={formData.atendimentoHumano}
                   onChange={(e) => handleFieldChange('atendimentoHumano', e.target.value)}
-                  className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500"
+                  disabled={isConfigReadOnly}
+                  className="w-full disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500"
                 />
               </div>
             </div>
@@ -676,20 +716,23 @@ export function BusinessEditor({
                 rows={4}
                 value={formData.perguntasFrequentes}
                 onChange={(e) => handleFieldChange('perguntasFrequentes', e.target.value)}
-                className="w-full bg-white border border-gray-200 rounded-xl p-3.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500 font-mono leading-relaxed"
+                disabled={isConfigReadOnly}
+                className="w-full disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 bg-white border border-gray-200 rounded-xl p-3.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500 font-mono leading-relaxed"
               />
             </div>
           </div>
         )}
 
         {/* Save Footer */}
-        <div className="mt-6 pt-4 border-t border-gray-200 flex items-center justify-between">
+        {renderNotice('save')}
+        <div className="mt-6 pt-4 border-t border-gray-200 flex items-center justify-between gap-3">
           <div className="text-xs text-gray-500">
-            Todas as alterações são aplicadas instantaneamente ao robô comercial.
+            Depois de editar, clique em Salvar para o atendente usar as mudanças.
           </div>
           <button
             onClick={handleSave}
-            className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm flex items-center gap-2 transition-all"
+            disabled={isConfigReadOnly}
+            className="disabled:cursor-not-allowed disabled:opacity-50 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm flex items-center gap-2 transition-all"
           >
             {savedFeedback ? (
               <>
