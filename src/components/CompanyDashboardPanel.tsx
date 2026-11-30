@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { StatCard } from './ui/StatCard';
 import { BusinessIndicators } from './dashboard/BusinessIndicators';
+import { PendingList } from './dashboard/PendingList';
 import {
   BusinessConfig,
   CompanyIndicatorsPayload,
@@ -713,7 +714,10 @@ export function CompanyDashboardPanel({
 
       {/* Indicadores REAIS de financeiro, agenda e clientes: empresa logada, administrador e atendente */}
       {isAuthenticatedCompany && !isReadOnlyRole && authAccessToken && activeCompanyId && (
-        <BusinessIndicators token={authAccessToken} companyId={activeCompanyId} />
+        <>
+          <PendingList token={authAccessToken} companyId={activeCompanyId} />
+          <BusinessIndicators token={authAccessToken} companyId={activeCompanyId} />
+        </>
       )}
 
       {/* Prévia de módulos ainda não disponíveis: somente no Sandbox, sempre marcada como exemplo */}

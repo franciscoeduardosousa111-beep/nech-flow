@@ -99,6 +99,7 @@ import {
   setFinancialAccountActive,
 } from './server/financialAccountsRepository';
 import { getBusinessIndicators } from './server/businessIndicatorsRepository';
+import { getPendingItems } from './server/pendingItemsRepository';
 import {
   createCatalogItem,
   createPriceTable,
@@ -133,6 +134,13 @@ import {
   updateDocumentTemplate,
 } from './server/documentTemplatesRepository';
 import { validateDocumentTemplateInput } from './server/documentTemplates';
+import {
+  createPhoto,
+  deletePhoto,
+  listPhotosForCustomer,
+  updatePhoto,
+} from './server/photosRepository';
+import { PHOTO_MAX_BYTES, validatePhotoMeta, validatePhotoUpdate } from './server/photos';
 import {
   createQuestionnaire,
   createTemplate,
@@ -1636,6 +1644,19 @@ app.get('/api/companies/:companyId/indicators/business', sameOriginTestGuard, re
   }
 });
 
+app.get('/api/companies/:companyId/indicators/pending', sameOriginTestGuard, requireAuth, async (req, res) => {
+  try {
+    const result = await getPendingItems(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId
+    );
+    return res.json(result);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao consultar as pendências.');
+  }
+});
+
 app.get('/api/companies/:companyId/indicators', sameOriginTestGuard, requireAuth, async (req, res) => {
   try {
     const indicators = await getCompanyIndicators(
@@ -2515,6 +2536,52 @@ app.patch('/api/companies/:companyId/questionnaires/:questionnaireId', sameOrigi
   }
 });
 // ▲▲▲ FIM QUESTIONÁRIOS — PREENCHIMENTOS ▲▲▲
+
+// ▼▼▼ FOTOS ANTES/DEPOIS (ficha) ▼▼▼
+app.get('/api/companies/:companyId/customers/:customerId/photos', sameOriginTestGuard, requireAuth, async (req, res) => {
+  try {
+    const photos = await listPhotosForCustomer(req.authContext!.actor, req.authContext!.accessToken, req.params.companyId, req.params.customerId);
+    return res.json({ photos });
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao listar fotos.');
+  }
+});
+
+// O corpo é a própria imagem (image/jpeg, image/png ou image/webp); os dados vão na URL.
+app.post('/api/companies/:companyId/customers/:customerId/photos', sameOriginTestGuard, configRateLimiter, requireAuth, express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: PHOTO_MAX_BYTES + 1024 }), async (req, res) => {
+  const v = validatePhotoMeta(req.query);
+  if (v.ok === false) return res.status(400).json({ code: 'INVALID_PHOTO', error: v.error });
+  if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+    return res.status(400).json({ code: 'INVALID_PHOTO', error: 'Envie uma imagem JPG, PNG ou WebP.' });
+  }
+  try {
+    const photo = await createPhoto(req.authContext!.actor, req.authContext!.accessToken, req.params.companyId, req.params.customerId, req.body, v.value);
+    return res.status(201).json({ photo });
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao salvar foto.');
+  }
+});
+
+app.patch('/api/companies/:companyId/photos/:photoId', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  const v = validatePhotoUpdate(req.body);
+  if (v.ok === false) return res.status(400).json({ code: 'INVALID_PHOTO', error: v.error });
+  try {
+    const photo = await updatePhoto(req.authContext!.actor, req.authContext!.accessToken, req.params.companyId, req.params.photoId, v.value);
+    return res.json({ photo });
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao atualizar foto.');
+  }
+});
+
+app.delete('/api/companies/:companyId/photos/:photoId', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  try {
+    await deletePhoto(req.authContext!.actor, req.authContext!.accessToken, req.params.companyId, req.params.photoId);
+    return res.status(204).end();
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao excluir foto.');
+  }
+});
+// ▲▲▲ FIM FOTOS ANTES/DEPOIS ▲▲▲
 
 // ▼▼▼ DOCUMENTOS — MODELOS (Ajustes) ▼▼▼
 app.get('/api/companies/:companyId/document-templates', sameOriginTestGuard, requireAuth, async (req, res) => {

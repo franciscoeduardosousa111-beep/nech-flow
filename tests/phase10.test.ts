@@ -263,6 +263,7 @@ async function main() {
       '024_quote_item_regions.sql',
       '025_documents_signed_lock.sql',
       '026_document_templates.sql',
+      '027_customer_photos.sql',
     ]);
 
     assert.deepEqual(verificationFiles, [

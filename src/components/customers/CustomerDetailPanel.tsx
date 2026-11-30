@@ -16,6 +16,7 @@ import { fetchCustomer, updateCustomerRequest, type CustomerWritePayload } from 
 import { CustomerQuotes } from './CustomerQuotes';
 import { CustomerQuestionnaires } from './CustomerQuestionnaires';
 import { CustomerDocuments } from './CustomerDocuments';
+import { CustomerPhotos } from './CustomerPhotos';
 
 type TabKey =
   | 'sobre'
@@ -391,11 +392,10 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
             />
           )}
           {tab === 'imagens' && activeCompanyId && authAccessToken && (
-            <CustomerDocuments
+            <CustomerPhotos
               authToken={authAccessToken}
               companyId={activeCompanyId}
               customerId={customer.id}
-              customerName={customer.name}
               readOnly={readOnly}
             />
           )}

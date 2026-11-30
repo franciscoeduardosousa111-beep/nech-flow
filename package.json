@@ -34,7 +34,9 @@
     "test:documents": "vitest run tests/documents.test.ts",
     "test:whatsapp": "vitest run tests/whatsapp.test.ts",
     "test:kanban": "vitest run tests/kanban.test.ts",
-    "test:doc-templates": "vitest run tests/documentTemplates.test.ts"
+    "test:doc-templates": "vitest run tests/documentTemplates.test.ts",
+    "test:photos": "vitest run tests/photos.test.ts",
+    "test:pending": "vitest run tests/pendingItems.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
