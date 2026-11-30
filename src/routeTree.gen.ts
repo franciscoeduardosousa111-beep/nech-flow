@@ -16,6 +16,7 @@ import { Route as AjudaRouteImport } from './routes/ajuda'
 import { Route as AjustesRouteImport } from './routes/ajustes'
 import { Route as CatalogoRouteImport } from './routes/catalogo'
 import { Route as ContasRouteImport } from './routes/contas'
+import { Route as DemonstracaoRouteImport } from './routes/demonstracao'
 import { Route as EquipeRouteImport } from './routes/equipe'
 import { Route as EstoqueRouteImport } from './routes/estoque'
 import { Route as FinanceiroRouteImport } from './routes/financeiro'
@@ -66,6 +67,11 @@ const CatalogoRoute = CatalogoRouteImport.update({
 const ContasRoute = ContasRouteImport.update({
   id: '/contas',
   path: '/contas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DemonstracaoRoute = DemonstracaoRouteImport.update({
+  id: '/demonstracao',
+  path: '/demonstracao',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EquipeRoute = EquipeRouteImport.update({
@@ -157,6 +163,7 @@ export interface FileRoutesByFullPath {
   '/ajustes': typeof AjustesRoute
   '/catalogo': typeof CatalogoRoute
   '/contas': typeof ContasRoute
+  '/demonstracao': typeof DemonstracaoRoute
   '/equipe': typeof EquipeRoute
   '/estoque': typeof EstoqueRoute
   '/financeiro': typeof FinanceiroRoute
@@ -182,6 +189,7 @@ export interface FileRoutesByTo {
   '/ajustes': typeof AjustesRoute
   '/catalogo': typeof CatalogoRoute
   '/contas': typeof ContasRoute
+  '/demonstracao': typeof DemonstracaoRoute
   '/equipe': typeof EquipeRoute
   '/estoque': typeof EstoqueRoute
   '/financeiro': typeof FinanceiroRoute
@@ -208,6 +216,7 @@ export interface FileRoutesById {
   '/ajustes': typeof AjustesRoute
   '/catalogo': typeof CatalogoRoute
   '/contas': typeof ContasRoute
+  '/demonstracao': typeof DemonstracaoRoute
   '/equipe': typeof EquipeRoute
   '/estoque': typeof EstoqueRoute
   '/financeiro': typeof FinanceiroRoute
@@ -235,6 +244,7 @@ export interface FileRouteTypes {
     | '/ajustes'
     | '/catalogo'
     | '/contas'
+    | '/demonstracao'
     | '/equipe'
     | '/estoque'
     | '/financeiro'
@@ -260,6 +270,7 @@ export interface FileRouteTypes {
     | '/ajustes'
     | '/catalogo'
     | '/contas'
+    | '/demonstracao'
     | '/equipe'
     | '/estoque'
     | '/financeiro'
@@ -285,6 +296,7 @@ export interface FileRouteTypes {
     | '/ajustes'
     | '/catalogo'
     | '/contas'
+    | '/demonstracao'
     | '/equipe'
     | '/estoque'
     | '/financeiro'
@@ -311,6 +323,7 @@ export interface RootRouteChildren {
   AjustesRoute: typeof AjustesRoute
   CatalogoRoute: typeof CatalogoRoute
   ContasRoute: typeof ContasRoute
+  DemonstracaoRoute: typeof DemonstracaoRoute
   EquipeRoute: typeof EquipeRoute
   EstoqueRoute: typeof EstoqueRoute
   FinanceiroRoute: typeof FinanceiroRoute
@@ -378,6 +391,13 @@ declare module '@tanstack/react-router' {
       path: '/contas'
       fullPath: '/contas'
       preLoaderRoute: typeof ContasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/demonstracao': {
+      id: '/demonstracao'
+      path: '/demonstracao'
+      fullPath: '/demonstracao'
+      preLoaderRoute: typeof DemonstracaoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/equipe': {
@@ -503,6 +523,7 @@ const rootRouteChildren: RootRouteChildren = {
   AjustesRoute: AjustesRoute,
   CatalogoRoute: CatalogoRoute,
   ContasRoute: ContasRoute,
+  DemonstracaoRoute: DemonstracaoRoute,
   EquipeRoute: EquipeRoute,
   EstoqueRoute: EstoqueRoute,
   FinanceiroRoute: FinanceiroRoute,

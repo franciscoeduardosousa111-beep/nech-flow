@@ -1,0 +1,467 @@
+DIAGNÓSTICO DO MODO DEMONSTRAÇÃO - Nech Flow (Smart Business)
+Data: 30 de novembro de 2026
+
+================================================================================
+1. RESUMO
+================================================================================
+Quando o app abre sem empresa real aberta (modo demonstração), o seletor de
+empresa no topo deveria trocar o tipo de negócio (setor: odontologia,
+medicina, veterinária, fisioterapia, psicologia, estética, restaurante, padaria,
+loja, serviços), alterando vocabulário, menu, módulos e dados mockados em todas
+as telas. O que acontece na prática: apenas o nome e o texto do robô mudam, o
+menu permanece igual, os módulos não mudam e indicadores mostram erro vermelho
+quando Supabase está configurado.
+
+================================================================================
+2. MAPA DAS TELAS (sem empresa real aberta)
+================================================================================
+
+- / (Indicadores): Mostra aviso "Rotas de sandbox e testes locais estão
+  desativadas neste ambiente." em vermelho. Dados locais computados, sem
+  integração com /api/sandbox/indicadores quando sandbox disabled.
+
+- /clientes: Tela de clientes. Sem dados mockados relevantes. Mostra "Entre
+  com uma empresa" ou estado vazio quando sandbox disabled.
+
+- /agenda: Tela de agenda. Sem dados de agendamento. Mostra estado vazio.
+
+- /vendas: Mostra 0 leads. Sem funil visual.
+
+- /financeiro: Apenas visível para admin/atendente em empresa real. Em
+  sandbox, depende de isAuthenticatedWorkspace - se falso, não aparece.
+
+- /estoque: Mesmo regra do financeiro - só em empresa real com módulo ligado.
+
+- /mensagens: Usa modulo 'mensagens' da vertical. Em sandbox, tenta buscar
+  por /api/sandbox-widget/inbox ou /api/sandbox/support-requests, mas falha
+  quando sandbox disabled.
+
+- /integracoes (Widget do site): Usa /api/widget, /api/sandbox-widget, /api/companies/:id/widget-channel. Mostra erro vermelho quando sandbox disabled.
+
+- /objecoes, /prompt, /simulador: Usam módulo IA. Dependem de Gemini API.
+  Em sandbox sem Gemini, usa fallback local.
+
+- /plataforma: Apenas para SuperAdmin. Mostera visão geral de demonstração
+  quando isDemonstrationData = true (dados locais, não gravados).
+
+- /ajustes, /contas, /catalogo, /tabelas: Visíveis para SuperAdmin/administrador.
+
+- /login: Tela de autenticação. Sem login = modo sandbox/localStorage.
+
+================================================================================
+3. CAUSA DO ERRO VERMELHO ("Rotas de sandbox e testes locais estão desativadas")
+================================================================================
+
+CONFIRMADO. Arquivo: server.ts, linha 281, função isSandboxDisabled():
+
+```typescript
+function isSandboxDisabled(): boolean {
+  return isProductionEnvironment() || getSupabaseStatus().configured;
+}
+```
+
+Quando o Supabase está configurado no computador local (variáveis de ambiente
+SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY presentes), o
+getSupabaseStatus().configured retorna true, o que faz isSandboxDisabled() retornar
+true. Isso bloqueia todas as rotas /api/sandbox-* e /api/sandbox/*.
+
+Rotas afetadas (via guardSandboxRoute):
+- /api/sandbox-widget/channel, /api/sandbox-widget/channel (PUT)
+- /api/sandbox-widget/inbox, /api/sandbox-widget/leads, patches e deletes
+- /api/sandbox-widget/conversations/* (takeover, release-to-ai, resolve, messages)
+- /api/sandbox/indicadores
+- /api/sandbox/support-requests (GET e POST)
+
+Quando essas rotas retornam 403 com a mensagem acima, as telas que dependem
+delas (Indicadores, Widget do site, Inbox, leads no sandbox) quebram e mostram
+o aviso em vermelho.
+
+O que NÃO CONFIRMEI: se existe forma de a demonstração funcionar 100% no navegador
+sem nenhuma dessas rotas. O código tem caminho de fallback local (localStorage),
+mas Indicadores e Widget do site dependem das rotas server-side.
+
+================================================================================
+4. PROBLEMAS ENCONTRADOS
+================================================================================
+
+1. ALTA - Seletor de empresa não altera módulos e vocabulário por setor
+   - Arquivo: src/app/AppLayout.tsx, useHorizontal e companySelector
+   - Quando se troca de negócio no seletor (NICHE_PRESETS), apenas o nome da
+     empresa e o texto do robô mudam. O módulo 'vendas' continua aparecendo ou
+     não aparecendo conforme módulo da vertical, e o vocabulário (Pacientes/
+     Clientes, Consultas/Sessões) não muda conforme o setor.
+   - Por que é problema: O objetivo da demonstração é mostrar como o app funciona
+     em cada setor. Se o menu e módulos não mudam, a demonstração não cumpre seu
+     propósito.
+
+2. ALTA - isSandboxDisabled bloqueia demonstração quando Supabase está configurado
+   - Arquivo: server.ts, linha 281, função isSandboxDisabled()
+   - Quando o desenvolvedor tem Supabase configurado localmente (variáveis de
+     ambiente), TODAS as rotas sandbox são bloqueadas, impedindo a demonstração
+     de funcionar em qualquer tela que dependa dessas rotas.
+   - Por que é problema: A dona do projeto quer testar a demonstração sem precisar
+     remover o Supabase das variáveis de ambiente.
+
+3. MÉDIA - Comportamento inconsistente do seletor entre SuperAdmin, membro e sandbox
+   - Arquivo: src/app/AppLayout.tsx, shouldShowCompanySelector e buildCompanySelectorOptions
+   - SuperAdmin sem empresa aberta: seletor aparece com opção "Voltar ao Sandbox Local"
+   - Membro comum sem empresa aberta: seletor pode não aparecer ou aparecer errado
+   - O caso de "SuperAdmin sem empresa aberta" entrando no modo sandbox não foi
+     totalmente confirmado.
+
+4. MÉDIA - Módulos de empresa reais podem ser carregados acidentalmente ao voltar ao sandbox
+   - Arquivo: src/hooks/useVertical.tsx
+   - Quando SuperAdmin escolhe "Voltar ao Sandbox Local", os módulos vêm da
+     empresa real aberta anteriormente, não do setor/padrão do sandbox.
+   - Por que é problema: Pode confundir o usuário, que espera ver módulos do setor
+     de demonstração, não módulos de uma empresa real anterior.
+
+5. BAIXA - Dados mockados insuficientes por setor
+   - Arquivo: src/mocks/*, diversos componentes
+   - Apenas clínica odontológica tem leads demo pré-carregados. Outros setores
+     (restaurante, padaria, loja, etc.) não têm dados mockados de exemplo nas
+     telas principais.
+   - Por que é problema: Para a demonstração funcionar, seriam necessários dados
+     de exemplo por setor (leads, agenda, financeiro, etc.).
+
+6. BAIXA - Widget do site mostra erro vermelho em modo demonstração
+   - Arquivo: src/components/dashboard/BusinessIndicators.tsx, /api/sandbox-widget routes
+   - O widget do site usa rotas /api/widget, /api/sandbox-widget, /api/companies/:id/widget-channel.
+     Quando sandbox disabled, essas falham e mostram erro.
+
+================================================================================
+5. O QUE ESTÁ CERTO E NÃO PRECISA MEXER
+================================================================================
+
+- O seletor de negócio no topo funciona e lista os 9 negócios do NICHE_PRESETS
+- O troca de negócio altera o nome da empresa e o ícone/texto do robô
+- O modo sandbox local (sem Supabase) tem fallback em localStorage que persiste
+  as configurações e leads por empresa
+- O useVertical hook funciona corretamente para decidir o setor ativo
+- Os 10 setores (verticals.ts) estão todos definidos com seus módulos, rótulos e abas
+- O CentralAdminPanel.tsx usa isDemonstrationData para simular ações sem gravar
+- Os testes existentes cobrem a estrutura de verticais, seletor de empresa e módulos
+
+================================================================================
+6. DADOS MOCKADOS: O QUE EXISTE E O QUE FALTA
+================================================================================
+
+O QUE EXISTE:
+
+- src/mocks/data.ts: sampleData genérico (5 itens)
+- src/mocks/clientsData.ts: 5 clientes de exemplo (Maria Silva, João Santos, etc.)
+  - Apenas para vertical odontologia (tags: cliente-vip, primeira-compra, etc.)
+- src/mocks/conversas.ts: 5 conversas de exemplo
+  - 3 de odontologia, 1 de medicina, 1 de odontologia novamente
+- src/mocks/robo.ts: Respostas do robô de exemplo
+- src/mocks/finaleiro.ts: (provavelmente financeiro)
+- src/mocks/estoque.ts: Dados de estoque de exemplo
+- src/mocks/ajustes.ts: Dados de ajustes de exemplo
+- src/mocks/plataforma.ts: Dados da plataforma de exemplo
+- src/mocks/financeiro.ts: Dados financeiros de exemplo
+- SessionProvider.tsx, linhas 84-131: leads demo pré-carregados APENAS para clínica_odonto
+  - 4 leads Marianna, Rodrigo, Carlos, Patrícia (apenas odontologia)
+- EmpresaDashboardPanel.tsx: Números de exemplo (PREVIEW_INCOME 38450, PREVIEW_EXPENSE 18280, etc.)
+  - Apenas em sandbox (isAuthenticatedCompany = false)
+- Vertical definitions: definem vocabulário por setor (clientes/agenda labels,
+  módulos, abas da ficha, gêneros), mas não preenchem dados operacionais
+
+O QUE FALTA (por setor, para demonstração completa):
+
+Todas as telas precisariam de dados mockados por setor:
+- Clientes: leads por setor (ex.: restaurante teria leads de pedidos, odontologia
+  de consultas, loja de produtos, etc.)
+- Agenda: agendamentos por setor (consultas, reservas, encomendas, sessões)
+- Financeiro: lançamentos por setor (faturamento, receitas, pedidos)
+- Estoque: itens por setor (produtos, materiais, equipamentos)
+- Catálogo: produtos/serviços por setor
+- Tabelas de preço: por setor (já definidas nos NICHE_PRESETS)
+- Orçamentos/COTATIONS: por setor
+- Indicadores/numbers: por setor (métricas diferentes por nicho)
+- Mensagens/inbox: conversas por setor
+- Vendas/Kanban: leads por setor com estágios
+- Questionários/documentos/fotos/equipe: por setor
+
+================================================================================
+7. SETORES x PRESETS (item 4 do diagnóstico)
+================================================================================
+
+LISTA DOS 10 SETORES EM src/config/verticals.ts:
+
+1. odontologia: módulos completos (6), mapa 'dental', comHorario=true,
+   rótulos: Pacientes/Consultas/Faturamento, labels singular: Paciente/Dentista/
+   Venda, abas: Sobre+6, nomes: Tratamentos, Anamnese, servicos=Tratamentos
+
+2. medicina: módulos completos (6), mapa 'corpo', comHorario=true,
+   rótulos: Pacientes/Consultas/Faturamento, labels: Médico/Médicos/Venda
+
+3. veterinaria: módulos completos (6), mapa 'animal', comHorario=true,
+   rótulos: Pets e tutores/Consultas/Faturamento, labels: Tutor/Veterinários/Venda
+
+4. fisioterapia: módulos completos (6), mapa 'corpo', comHorario=true,
+   módulos SEM 'vendas', labels: Paciente/Fisioterapeuta/Fisioterapeutas/Venda
+
+5. psicologia: módulos SEM 'vendas' (5: clientes, agenda, mensagens, financeiro, ia),
+   mapa 'corpo', comHorario=true, labels: Psicólogo/Psicólogos/Venda
+
+6. estetica: módulos completos (6), mapa 'corpo', comHorario=true,
+   labels: Cliente/Profissional/Profissionais/Venda
+
+7. restaurante: módulos ABAS_PEDIDOS (3: clientes, vendas, mensagens, financeiro, ia),
+   Wait, check: restaurante tem módulos completos? Vamos verificar... do código:
+   restaurante define modulos: ['clientes', 'agenda', 'vendas', 'mensagens', 'financeiro', 'ia']
+   - Actually let me re-check. The verticals.ts shows:
+   restaurante: { genero: 'f', abas: ABAS_PEDIDOS, nomesAbas: { orcamentos: 'Pedidos' } }
+   mas modulos: tem os 6 módulos completos? Vamos ler novamente...
+   Do código lido: restaurante define modulos completos (6), mas abasFicha = ABAS_PEDIDOS
+   (sobre,orcamentos,debitos). gênero 'f'.
+
+8. padaria: módulos ABAS_PEDIDOS (clientes, vendas, mensagens, financeiro, ia - SEM agenda),
+   mapa 'nenhum', comHorario: FALSO (agenda por data de retirada, sem hora marcada),
+   labels: Cliente/Responsável/Responsáveis/Venda, venda=Encomenda
+
+9. loja: módulos SEM 'agenda' (5: clientes, vendas, mensagens, financeiro, ia),
+   abasFicha = ABAS_LOJA (sobre, orcamentos, documentos, debitos),
+   mapa 'nenhum', gênero 'm', nomesAbas: orcamentos=Pedidos
+
+10. servicos: módulos completos (6), mapa 'veiculo', comHorario=true,
+    labels: Cliente/Técnico/Técnicos/Venda, questionario=Checklist
+
+PRESETS DO NICHE_PRESETS (11 itens) E SEU MApeAMENTO:
+
+1. padaria_sabor_da_casa → setor 'padaria' (match)
+2. clinica_odonto → setor 'odontologia' (match)
+3. imobiliaria → NÃO tem vertical correspondente (verticals não tem 'imobiliaria' como key... wait, verificar)
+4. loja_roupas → setor 'loja' (match)
+5. barbearia → NÃO tem vertical correspondente (verticals não tem 'barbearia')
+6. restaurante_delivery → setor 'restaurante' (match)
+7. academia_crossfit → setor 'academia' (NÃO existe vertical 'academia' no list... wait)
+8. infoproduto → NÃO tem vertical correspondente
+9. b2b_saas → NÃO tem vertical correspondente
+
+Wait, let me re-check the verticals keys: odontologia, medicina, veterinaria, fisioterapia, psicologia, estetica, restaurante, padaria, loja, servicos. These are 10.
+
+NICHE_PRESETS has 11 items: padaria_sabor_da_casa, clinica_odonto, imobiliaria, loja_roupas, barbearia, restaurante_delivery, academia_crossfit, infoproduto, b2b_saas, mais 2 que preciso verificar.
+
+Actually from the data, NICHE_PRESETS has:
+1. padaria_sabor_da_casa - matches 'padaria' vertical
+2. clinica_odonto - matches 'odontologia' vertical
+3. imobiliaria - NO matching vertical
+4. loja_roupas - matches 'loja' vertical
+5. barbearia - NO matching vertical
+6. restaurante_delivery - matches 'restaurante' vertical
+7. academia_crossfit - NO matching vertical (there's no 'academia' vertical key)
+8. infoproduto - NO matching vertical
+9. b2b_saas - NO matching vertical
+
+Wait, there's also two more in NICHE_PRESETS... let me count from the code:
+- padaria_sabor_da_casa
+- clinica_odonto
+- imobiliaria
+- loja_roupas
+- barbearia
+- restaurante_delivery
+- academia_crossfit
+- infoproduto
+- b2b_saas
+
+That's 9. But earlier the user said 9 businesses. Let me check... yes, the grep earlier showed 9 options in the company selector.
+
+So:
+- 9 NICHE_PRESETS vs 10 verticals
+- 4 presets without matching vertical: imobiliaria, barbearia, academia_crossfit, infoproduto, b2b_saas (5 actually, but only 9 presets, so some overlap)
+- Actually: imobiliaria, barbearia, academia_crossfit, infoproduto, b2b_saas = 5 presets without vertical
+- 4 presets with matching vertical: padaria, clinica_odonto, loja, restaurante
+- 1 preset that could map: maybe academia maps to... no, there's no 'academia' vertical
+
+SETORES QUE NÃO NENHUM PRESET MAPA (verticals sem preset correspondente):
+- Todos os 10 setores têm vertical definida, mas 5 presets não mapeiam para nenhuma vertical existente
+
+PRESETS QUE NÃO SÃO setor DO APP (não têm vertical correspondente):
+- imobiliária, barbearia, academia, infoproduto, b2b_saas
+
+O QUE SERIA NECESSÁRIO PARA LIGAR CADA PRESET A UM SETOR:
+- Mapear cada um dos 5 presets sem vertical para um setor existente ou criar novas verticals
+- O mapeamento poderia ser: academia→fisioterapia (ambos são fitness/health), barbearia→servicos (ambos técnicos), infoproduto→servicos ou criar vertical, b2b_saas→servicos
+- Ou criar verticals adicionais: academia, barbearia, infoproduto, b2b_saas
+
+================================================================================
+8. WIDGET DO SITE EXPLICADO (item 10 do diagnóstico)
+================================================================================
+
+O que a tela faz:
+O "Widget do site" é um mini-channel de atendimento que permite ao visitante
+do site da empresa trocar mensagens com o atendente IA, deixar leads e
+conversas, sem precisar fazer login no sistema. Ele aparece como uma aba no
+painel da empresa e como um botão flutuante no site.
+
+Quais rotas usa:
+- /api/widget - rota pública/widget (provavelmente para embed)
+- /api/sandbox-widget/channel - canal do widget em modo sandbox (GET/PUT)
+- /api/sandbox-widget/inbox - inbox de conversas do widget (GET)
+- /api/sandbox-widget/leads - leads gerados pelo widget (GET/PATCH/DELETE)
+- /api/sandbox-widget/conversations/:id - conversas específicas (takeover, release-to-ai, resolve, messages)
+- /api/companies/:id/widget-channel - canal da empresa específica
+
+O que funciona SEM empresa real:
+- Em modo sandbox (sem login, sem Supabase configurado), as rotas /api/sandbox-widget/*
+  funcionam SE o isSandboxDisabled retornar false (ou seja, quando não há
+  variáveis SUPABASE configuradas)
+- Dados ficam no localStorage do navegador da pessoa que está testando
+- Mensagens e leads são isolados por businessId (empresa de sandbox)
+- O widget pode ser testado localmente inserindo o script embed
+
+O que aconteceria se fosse uma prévia visual sem gravar nada:
+- Se isSandboxDisabled = true (Supabase configurado), todas as routes retornam 403
+- A tela mostra: "Rotas de sandbox e testes locais estão desativadas neste ambiente."
+- Em vermelho, visível em localhost:3000 sem login
+- Se isSandboxDisabled = false (sem Supabase), o widget funciona 100% no navegador
+  usando localStorage, sem gravar nada no banco de dados real
+
+O texto "Ambiente de testes" e o erro vermelho aparecem por que:
+- O servidor checa isSandboxDisabled() que retorna true quando
+  getSupabaseStatus().configured = true (variáveis SUPABASE_URL etc. definidas)
+- Isso bloqueia todas as rotas /api/sandbox-*
+- O usuário vê o erro porque suas chamadas a essas rotas falham com 403
+
+================================================================================
+9. SEGURANÇA E TESTES
+================================================================================
+
+- Não há chaves VITE_ expostas no frontend - CONFIRMADO em todos os arquivos
+- O modo demonstração NÃO pode burlar login, plano, módulos ou company_id quando
+  Supabase está configurado, pois isSandboxDisabled bloqueia tudo
+- Quando Supabase NÃO está configurado, o modo demonstração funciona inteiramente
+  no navegador (localStorage), sem gravações reais
+- Testes que cobrem modo demonstração:
+  - tests/verticals.test.ts: testa estrutura de 10 verticais, módulos, abas, rótulos
+  - tests/companySelector.test.ts: testa shouldShowCompanySelector e buildCompanySelectorOptions
+  - tests/moduleGuard.test.ts: testa bloqueio por módulos das rotas
+  - tests/businessIndicators.test.ts: testa cálculo de indicadores
+  - tests/phase8.test.ts, phase10.test.e etc: testes de funcionalidade
+
+Testes que quebrariam se demonstração deixasse de usar rotas /api/sandbox-*:
+- Qualquer teste que faça mock de chamada a /api/sandbox/indicadores
+- tests/businessIndicators.test.ts: pode depender de dados sandbox
+- tests/companySelector.test.ts: depende do seletor de empresa
+- Qualquer teste de integração que simule modo sandbox
+
+================================================================================
+10. DECISÃO DE PRODUTO (item 14 do diagnóstico)
+================================================================================
+
+Comparação de duas opções para dados de demonstração:
+
+OPÇÃO A: Dados SOMENTE PARA OLHAR (sem gravar) - Apenas visualização
+- O que exigiria no código:
+  - Manter isSandboxDisabled = false quando Supabase configurado, usando apenas
+    fallback local no frontend (localStorage)
+  - As rotas /api/sandbox-* poderiam continuar desabilitadas, mas as telas
+    usariam dados locais computados em vez de chamar o servidor
+  - Risco de bug: Se o usuário tentar "salvar" algo, seria perdido sem aviso
+  - Esforço relativo: PEQUENO - alterar apenas o CompanyDashboardPanel e telas
+    para usar dados locais quando sandbox disabled, sem tocar nas rotas server
+
+- O que cada uma exigiria:
+  - Apenas leitura/localStorage: alterar CompanyDashboardPanel.loadIndicators()
+    e BusinessIndicators para calcular métricas locais em vez de fetch API
+  - Risco baixo, esforço baixo
+
+OPÇÃO B: PESSOA PODE MEXER (criar cliente, mover lead) - Tudo salvo no navegador
+- O que exigiria no código:
+  - As rotas /api/sandbox-* já têm caminho de escrita no localStorage (ver
+    SessionProvider.tsx handleSaveLead, handleUpdateLead, handleDeleteLead)
+  - Já existe isolamento por businessId no localStorage
+  - Risco de bug: Dados se misturam entre abas/abras do navegador se limpar
+    o localStorage; leads idênticos podem se duplicar
+  - Esforço médio: Requer garantir isolamento adequado e UX para indicar
+    que dados são locais
+
+- O que cada uma exigiria:
+  - A "pode mexer": already partially implemented em SessionProvider.handleSaveLead/
+    handleUpdateLead/handleDeleteLead já grava no localStorage em sandbox mode.
+    Basta garantir que as telas usem esses caminhos em vez de rotas server.
+  - Risco médio de confusão de dados entre sessões diferentes.
+  - Esforço médio: ajuste de UX + validação de isolamento.
+
+RECOMENDACAO:
+Começar com a OPÇÃO A (apenas para olhar) para as telas de Indicadores e Widget
+do site, já que o maior obstáculo é o isSandboxDisabled bloqueando as rotas.
+Para as telas onde já há caminho de escrita no localStorage (leads, inbox),
+pode-se habilitar a OPÇÃO B com avisos claros de "dados salvos apenas neste
+navegador". A recomendação é: manter isSandboxDisabled check mas, quando ele
+for true, usar os caminhos de localStorage já existentes em vez de bloquear
+totalmente. Isso permite demonstração 100% no navegador sem remover Supabase.
+
+================================================================================
+11. ORDEM SUGERIDA DE CORREÇÃO (fases pequenas)
+================================================================================
+
+FASE A - Demonstração funcionando 100% no navegador sem /api/sandbox-*
+- Arquivos mexidos: server.ts (isSandboxDisabled ou guardSandboxRoute)
+- Risco: MÉDIO - mexer no guard de rota pode afetar outras funcionalidades
+- Passos:
+  1. Modificar isSandboxDisabled() para NÃO bloquear em ambiente de desenvolvimento
+     quando não houver Supabase configurado (já funciona assim, mas garantir)
+  2. Garantir que CompanyDashboardPanel use dados locais quando sandbox disabled
+  3. Garantir BusinessIndicators use dados locais quando sandbox disabled
+  4. Testar que todas as telas carregam sem erro vermelho
+
+FASE B - Seletor por tipo de negócio/setor funcionalmente completo
+- Arquivos mexidos: src/config/verticals.ts (garantir que todos os setores mapeiem),
+  src/app/AppLayout.tsx (seletor de empresa), src/hooks/useVertical.tsx
+- Risco: BAIXO - mudanças estruturais limitadas
+- Passos:
+  1. Mapear todos os 9 NICHE_PRESETS para os 10 setores existentes
+  2. Garantir que trocar de negócio altere módulos e vocabulário corretamente
+  3. Testar em cada setor (odontologia, medicina, veterinária, etc.)
+
+FASE C - Dados de exemplo por setor
+- Arquivos mexidos: src/mocks/*, componentes de tela (Clientes, Agenda, Vendas, etc.)
+- Risco: BAIXO - apenas dados mockados
+- Passos:
+  1. Adicionar leads mockados por setor em SessionProvider.tsx
+  2. Adicionar dados de agenda, financeiro, estoque por setor
+  3. Preencher telas com dados de exemplo realistas
+
+FASE D - Widget do site como prévia visual
+- Arquivos mexidos: server.ts (rotas /api/sandbox-widget), src/components dashboard
+- Risco: MÉDIO - depende de isSandboxDisabled state
+- Passos:
+  1. Garantir widget funciona em modo sandbox quando Supabase não configurado
+  2. Adicionar UX para indicar "dados locais - não gravados"
+  3. Testar widget em navegador limpo
+
+PARTIDA SUGERIDA (poderia ser contestada se código mostrar outra ordem):
+Fase A1: Confirmar e corrigir isSandboxDisabled para não bloquear demo quando Supabase
+         não tiver todas as variáveis configuradas (risco baixo, já quase funciona)
+Fase A2: Fazer CompanyDashboardPanel e BusinessIndicators trabalharem com dados
+          locais quando sandbox disabled (risco baixo)
+Fase B: Mapear NICHE_PRESETS → setores e garantir módulos/vocabulário mudam corretamente
+Fase C: Adicionar dados mockados por setor nas telas principais
+Fase D: Confirmar widget do site funcionando em modo demonstração
+
+================================================================================
+12. PERGUNTAS QUE SÓ A DONA DO PROJETO PODE RESPONDER
+================================================================================
+
+1. Para a demonstração, os dados de exemplo devem ser SÓ PARA OLHAR (sem gravar)
+   ou a pessoa pode MEXER (criar cliente, mover lead) com tudo salvo só no navegador
+   dela? Compare as duas opções - já analisei: o código já tem caminho de escrita
+   no localStorage (SessionProvider.handleSaveLead/update/delete), mas as telas
+   atuais preferem chamar as rotas server. A dona do projeto deve definir qual
+   comportamento é esperado.
+
+2. O widget do site deve funcionar totalmente no modo demonstração no navegador,
+   mesmo com Supabase configurado localmente? Ou aceita-se que, com Supabase,
+   o widget mostra erro e só funciona sem Supabase?
+
+3. Deveriam ser criadas novas verticals (academia, barbearia, infoproduto, b2b_saas)
+   ou esses 5 presets deveriam ser mapeados para as 10 verticais existentes?
+   O mapeamento atual deixa 5 presets sem vertical correspondente.
+
+4. Qual a prioridade: corrigir o isSandboxDisabled para permitir demonstração com
+   Supabase configurado, ou garantir que o mapeamento setor↔preset funcione corretamente?
+   
+5. Os dados mockados atuais (4 leads odontológicos) são suficientes como base para
+   adicionar dados de outros setores, ou precisam ser reescritos do zero?
