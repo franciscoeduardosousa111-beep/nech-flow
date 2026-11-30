@@ -24,6 +24,7 @@ import { useSession } from './SessionProvider';
 import { useVertical } from '../hooks/useVertical';
 import { ROTULOS_DOS_MODULOS, temModulo } from '../config/verticals';
 import { moduloDaRota } from '../lib/moduleRoutes';
+import { buildCompanySelectorOptions, shouldShowCompanySelector } from '../lib/companySelector';
 import { AppShell, type NavItem } from '../components/AppShell';
 
 const iconClass = 'h-4 w-4 shrink-0';
@@ -135,7 +136,12 @@ export function AppLayout() {
         </span>
       )}
 
-      {isAuthenticatedWorkspace && sessionProfile && sessionProfile.memberships.length > 0 ? (
+      {shouldShowCompanySelector({
+        isAuthenticatedWorkspace,
+        hasSession: Boolean(sessionProfile),
+        membershipsCount: sessionProfile?.memberships.length ?? 0,
+        hasActiveWorkspace: Boolean(activeWorkspace),
+      }) && sessionProfile ? (
         <div className="relative min-w-0">
           <select
             value={activeCompanyId || ''}
@@ -143,18 +149,24 @@ export function AppLayout() {
               if (e.target.value === '__sandbox__') {
                 setActiveCompanyId(null);
                 setActiveWorkspace(null);
-              } else if (e.target.value) {
+              } else if (e.target.value === '__plataforma__') {
+                setActiveTab('central');
+              } else if (e.target.value && e.target.value !== activeCompanyId) {
                 handleOpenCompanyWorkspace(e.target.value);
               }
             }}
             className={selectClass}
             aria-label="Empresa ativa"
           >
-            {sessionProfile.memberships.map((m) => (
-              <option key={m.companyId} value={m.companyId}>
-                {m.companyName} ({roleDisplayName(m.role)})
+            {buildCompanySelectorOptions(
+              sessionProfile.memberships,
+              activeWorkspace ? { id: activeWorkspace.company.id, name: activeWorkspace.company.name } : null
+            ).map((option) => (
+              <option key={option.companyId} value={option.companyId}>
+                {option.companyName} ({roleDisplayName(option.role ?? currentWorkspaceRole)})
               </option>
             ))}
+            {isSuperadmin && <option value="__plataforma__">Trocar de empresa na Plataforma…</option>}
             <option value="__sandbox__">
               Voltar ao Sandbox Local
             </option>
