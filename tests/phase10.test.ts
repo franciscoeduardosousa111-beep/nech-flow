@@ -261,6 +261,8 @@ async function main() {
       '022_questionnaires_documents.sql',
       '023_agenda_rescheduled_and_all_day.sql',
       '024_quote_item_regions.sql',
+      '025_documents_signed_lock.sql',
+      '026_document_templates.sql',
     ]);
 
     assert.deepEqual(verificationFiles, [
@@ -277,6 +279,7 @@ async function main() {
       '022_verification.sql',
       '023_verification.sql',
       '024_quote_item_regions_verification.sql',
+      '025_documents_signed_lock_verification.sql',
     ]);
     
     for (const file of migrationFiles) {

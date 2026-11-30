@@ -333,6 +333,7 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
                 authToken={authAccessToken}
                 companyId={activeCompanyId}
                 customerId={customer.id}
+                customerName={customer.name}
                 readOnly={readOnly}
               />
             )}
@@ -394,6 +395,7 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
               authToken={authAccessToken}
               companyId={activeCompanyId}
               customerId={customer.id}
+              customerName={customer.name}
               readOnly={readOnly}
             />
           )}

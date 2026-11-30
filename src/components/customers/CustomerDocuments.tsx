@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 import { documentsApi } from '../../lib/documentsApi';
+import { documentTemplatesApi, type DocumentTemplate } from '../../lib/documentTemplatesApi';
+import { fillTemplateText } from '../../lib/documentTemplateFill';
+import { printDocument } from '../../lib/documentPrint';
 import {
   DOCUMENT_STATUS_LABELS, DOCUMENT_TYPE_LABELS,
   type DocumentRow, type DocumentType,
@@ -11,10 +14,11 @@ type Props = {
   authToken: string;
   companyId: string;
   customerId: string;
+  customerName?: string;
   readOnly?: boolean;
 };
 
-export function CustomerDocuments({ authToken, companyId, customerId, readOnly }: Props) {
+export function CustomerDocuments({ authToken, companyId, customerId, customerName, readOnly }: Props) {
   const [docs, setDocs] = useState<DocumentRow[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const [creating, setCreating] = useState<DocumentType | null>(null);
@@ -36,6 +40,7 @@ export function CustomerDocuments({ authToken, companyId, customerId, readOnly }
         authToken={authToken}
         companyId={companyId}
         customerId={customerId}
+        customerName={customerName}
         doc={editing}
         onBack={() => { setEditing(null); void reload(); }}
         readOnly={readOnly}
@@ -73,6 +78,7 @@ export function CustomerDocuments({ authToken, companyId, customerId, readOnly }
         authToken={authToken}
         companyId={companyId}
         customerId={customerId}
+        customerName={customerName}
         type={creating}
         onBack={() => { setCreating(null); void reload(); }}
         readOnly={readOnly}
@@ -110,6 +116,7 @@ function DocumentEditor({
   authToken,
   companyId,
   customerId,
+  customerName,
   doc,
   type,
   onBack,
@@ -118,6 +125,7 @@ function DocumentEditor({
   authToken: string;
   companyId: string;
   customerId: string;
+  customerName?: string;
   doc?: DocumentRow;
   type?: DocumentType;
   onBack: () => void;
@@ -131,6 +139,27 @@ function DocumentEditor({
   const [status, setStatus] = useState(doc?.status ?? 'draft');
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [templates, setTemplates] = useState<DocumentTemplate[]>([]);
+
+  useEffect(() => {
+    if (!isNew) return;
+    documentTemplatesApi.list(authToken, companyId)
+      .then(all => setTemplates(all.filter(t => t.type === theType)))
+      .catch(() => setTemplates([]));
+  }, [authToken, companyId, isNew, theType]);
+
+  const applyTemplate = (id: string) => {
+    const t = templates.find(x => x.id === id);
+    if (!t) return;
+    if ((title.trim() || content.trim()) && !window.confirm('Isso substitui o título e o texto atuais. Continuar?')) return;
+    const values = {
+      cliente: customerName ?? '',
+      data: new Date().toLocaleDateString('pt-BR'),
+      emitido_por: issuedBy.trim(),
+    };
+    setTitle(fillTemplateText(t.title, values));
+    setContent(fillTemplateText(t.content, values));
+  };
 
   // Um documento assinado não pode ser editado
   const locked = readOnly || doc?.status === 'signed';
@@ -176,6 +205,12 @@ function DocumentEditor({
       <button onClick={onBack} className="text-sm text-indigo-600">← voltar</button>
       <h3 className="font-semibold">{isNew ? 'Novo' : 'Editar'} · {DOCUMENT_TYPE_LABELS[theType]}</h3>
       {err && <div className="rounded border border-red-300 bg-red-50 p-2 text-sm text-red-700">{err}</div>}
+      {isNew && !locked && templates.length > 0 && (
+        <select className="w-full rounded border p-2" defaultValue="" onChange={e => { applyTemplate(e.target.value); e.target.value = ''; }}>
+          <option value="">Usar um modelo…</option>
+          {templates.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+        </select>
+      )}
       <input className="w-full rounded border p-2" placeholder="Título"
         value={title} onChange={e => setTitle(e.target.value)} disabled={locked} />
       <textarea className="w-full rounded border p-2 font-mono text-sm" rows={12}
@@ -190,11 +225,19 @@ function DocumentEditor({
         </select>
       )}
       {warningMessage && <div className="rounded border border-red-300 bg-red-50 p-2 text-sm text-red-700">{warningMessage}</div>}
-      {!locked && (
-        <button disabled={busy} onClick={save} className="rounded bg-slate-900 px-4 py-2 text-white disabled:opacity-50">
-          {busy ? 'Salvando…' : 'Salvar'}
-        </button>
-      )}
+      <div className="flex gap-2">
+        {!locked && (
+          <button disabled={busy} onClick={save} className="rounded bg-slate-900 px-4 py-2 text-white disabled:opacity-50">
+            {busy ? 'Salvando…' : 'Salvar'}
+          </button>
+        )}
+        {!isNew && (
+          <button type="button" className="rounded border px-4 py-2"
+            onClick={() => printDocument({ type: theType, title, content, issued_by: issuedBy.trim() || null, created_at: doc!.created_at }, customerName)}>
+            Imprimir / PDF
+          </button>
+        )}
+      </div>
     </div>
   );
 }

@@ -127,6 +127,13 @@ import {
 } from './server/documentsRepository';
 import { validateDocumentCreate, validateDocumentUpdate } from './server/documents';
 import {
+  createDocumentTemplate,
+  deleteDocumentTemplate,
+  listDocumentTemplates,
+  updateDocumentTemplate,
+} from './server/documentTemplatesRepository';
+import { validateDocumentTemplateInput } from './server/documentTemplates';
+import {
   createQuestionnaire,
   createTemplate,
   deleteTemplate,
@@ -2508,6 +2515,48 @@ app.patch('/api/companies/:companyId/questionnaires/:questionnaireId', sameOrigi
   }
 });
 // ▲▲▲ FIM QUESTIONÁRIOS — PREENCHIMENTOS ▲▲▲
+
+// ▼▼▼ DOCUMENTOS — MODELOS (Ajustes) ▼▼▼
+app.get('/api/companies/:companyId/document-templates', sameOriginTestGuard, requireAuth, async (req, res) => {
+  try {
+    const templates = await listDocumentTemplates(req.authContext!.actor, req.authContext!.accessToken, req.params.companyId);
+    return res.json({ templates });
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao listar modelos de documento.');
+  }
+});
+
+app.post('/api/companies/:companyId/document-templates', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  const v = validateDocumentTemplateInput(req.body);
+  if (v.ok === false) return res.status(400).json({ code: 'INVALID_DOCUMENT_TEMPLATE', error: v.error });
+  try {
+    const template = await createDocumentTemplate(req.authContext!.actor, req.authContext!.accessToken, req.params.companyId, v.value);
+    return res.status(201).json({ template });
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao criar modelo de documento.');
+  }
+});
+
+app.patch('/api/companies/:companyId/document-templates/:templateId', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  const v = validateDocumentTemplateInput(req.body);
+  if (v.ok === false) return res.status(400).json({ code: 'INVALID_DOCUMENT_TEMPLATE', error: v.error });
+  try {
+    const template = await updateDocumentTemplate(req.authContext!.actor, req.authContext!.accessToken, req.params.companyId, req.params.templateId, v.value);
+    return res.json({ template });
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao atualizar modelo de documento.');
+  }
+});
+
+app.delete('/api/companies/:companyId/document-templates/:templateId', sameOriginTestGuard, configRateLimiter, requireAuth, async (req, res) => {
+  try {
+    await deleteDocumentTemplate(req.authContext!.actor, req.authContext!.accessToken, req.params.companyId, req.params.templateId);
+    return res.status(204).end();
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao remover modelo de documento.');
+  }
+});
+// ▲▲▲ FIM DOCUMENTOS — MODELOS ▲▲▲
 
 // ▼▼▼ DOCUMENTOS ▼▼▼
 app.get('/api/companies/:companyId/customers/:customerId/documents', sameOriginTestGuard, requireAuth, async (req, res) => {
