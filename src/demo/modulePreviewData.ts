@@ -93,18 +93,19 @@ const TITULOS_ETAPAS: Record<EtapaFunilVendas, string> = {
   PRONTO: 'Prontos para Comprar',
 };
 
-/** Gera 2 cards de exemplo por etapa do funil. */
+/** Gera 2 cards de exemplo por etapa do funil.
+ * Títulos usam construções neutras sem adjetivos/particípios flexionados em gênero. */
 function buildVendaCards(v: VerticalDefinition, etapa: EtapaFunilVendas): VendaCard[] {
   const clienteLabel = v.rotulos.cliente;
   const vendaLabel = v.rotulos.venda;
 
   const cardsPorEtapa: Record<EtapaFunilVendas, VendaCard[]> = {
     FRIO: [
-      { titulo: `Novo ${clienteLabel.toLowerCase()} interessado`, cliente: 'Ana Costa', valorCentavos: 15000 },
+      { titulo: `Novo interesse — ${clienteLabel}`, cliente: 'Ana Costa', valorCentavos: 15000 },
       { titulo: `Contato inicial — ${vendaLabel}`, cliente: 'Carlos Oliveira', valorCentavos: 8000 },
     ],
     MORNO: [
-      { titulo: `${clienteLabel} pediu orçamento`, cliente: 'Maria Silva', valorCentavos: 25000 },
+      { titulo: `Solicitação de orçamento — ${vendaLabel}`, cliente: 'Maria Silva', valorCentavos: 25000 },
       { titulo: `Aguardando resposta — ${vendaLabel}`, cliente: 'João Santos', valorCentavos: 18000 },
     ],
     QUENTE: [
@@ -112,7 +113,7 @@ function buildVendaCards(v: VerticalDefinition, etapa: EtapaFunilVendas): VendaC
       { titulo: `Negociação final — ${vendaLabel}`, cliente: 'Paulo Mendes', valorCentavos: 38000 },
     ],
     PRONTO: [
-      { titulo: `${vendaLabel} fechada`, cliente: 'Roberto Lima', valorCentavos: 52000 },
+      { titulo: `Fechamento — ${vendaLabel}`, cliente: 'Roberto Lima', valorCentavos: 52000 },
       { titulo: `Pagamento confirmado — ${vendaLabel}`, cliente: 'Juliana Alves', valorCentavos: 30000 },
     ],
   };

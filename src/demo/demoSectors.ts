@@ -107,8 +107,9 @@ function buildItensClientes(v: VerticalDefinition): string[] {
 
   for (const [chave, { aba, itemBase }] of Object.entries(ITENS_CLIENTES_POR_ABA)) {
     if (abas.has(aba)) {
-      // Usa o nome customizado da aba se existir (ex.: "Pedidos" em vez de "Orçamentos")
-      const nomeAba = v.nomesAbas[aba];
+      // Só o item de orçamentos usa o nome customizado da aba (ex.: "Pedidos" em Restaurante/Padaria)
+      // Os demais itens (imagens, questionario, documentos) mantêm o texto base
+      const nomeAba = chave === 'orcamentos' ? v.nomesAbas[aba] : undefined;
       itens.push(nomeAba || itemBase);
     }
   }
