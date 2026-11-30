@@ -26,12 +26,18 @@ import {
   ExternalLink,
   Pill,
   Smile,
+  ArrowRight,
+  RotateCcw,
 } from 'lucide-react';
 import { listDemoSectors, buildSectorOverview, parseDemoSector, MODULOS_EXTRA_NA_VENDA } from '../demo/demoSectors';
 import { MODULO_DESCRICOES, MODULOS_ORDEM, ModuloChave } from '../demo/moduleDescriptions';
 import { verticals } from '../config/verticals';
 import { DemoPreview } from '../demo/DemoPreview';
 import { DemoModulePreviews } from '../demo/DemoModulePreviews';
+import { QuizDiagnostico } from '../demo/QuizDiagnosticoUI';
+import { ResultadoDiagnostico } from '../demo/ResultadoDiagnostico';
+import { diagnosticar } from '../demo/quizDiagnostico';
+import type { RespostasQuiz, ResultadoDiagnostico as ResultadoDiagnosticoType } from '../demo/quizDiagnostico';
 
 /** URL de contato — string vazia para não exibir o botão até ser preenchida. */
 const DEMO_CONTACT_URL = '';
@@ -233,6 +239,92 @@ function ContactButton() {
   );
 }
 
+/** Tela de Boas-vindas inicial. */
+function BoasVindasDemo({ onComecar }: { onComecar: () => void }) {
+  return (
+    <div className="text-center py-12 sm:py-16">
+      <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-100 mx-auto mb-6">
+        <Activity className="h-8 w-8 text-indigo-600" strokeWidth={2.5} />
+      </div>
+      <h1 className="font-display text-3xl sm:text-4xl font-bold text-gray-900">Nech Flow</h1>
+      <h2 className="mt-2 text-lg sm:text-xl font-medium text-gray-700">Descubra quais módulos são ideais para o seu negócio</h2>
+      <p className="mt-4 text-base sm:text-lg text-gray-500 max-w-2xl mx-auto">
+        Responda 4 perguntas rápidas e receba um diagnóstico personalizado com os módulos recomendados,
+        explicação aba por aba e um botão para entrar direto na demonstração interativa com dados de exemplo.
+      </p>
+      <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
+        <button
+          type="button"
+          onClick={onComecar}
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-700 px-8 py-4 text-base font-semibold text-white hover:bg-indigo-800 transition-colors shadow-lg shadow-indigo-700/25"
+        >
+          <span>Começar diagnóstico</span>
+          <ArrowRight className="h-5 w-5" strokeWidth={2.5} />
+        </button>
+        <p className="text-sm text-gray-500 whitespace-nowrap">Leva menos de 1 minuto • 100% gratuito • Sem cadastro</p>
+      </div>
+    </div>
+  );
+}
+
+/** Seção de setores e prévias (reutilizada do layout original). */
+function SecaoSetoresEPrevias({ selectedSector, onSectorChange }: { selectedSector: string; onSectorChange: (chave: string) => void }) {
+  const sectors = listDemoSectors();
+  const overview = buildSectorOverview(selectedSector as any);
+  const modulosInclusos = overview.modulos.filter((m) => m.incluido);
+  const modulosNaoInclusos = overview.modulos.filter((m) => !m.incluido);
+
+  return (
+    <section aria-labelledby={overview.nome}>
+      {/* Vocabulário, mapa, abas */}
+      <VocabularioSection
+        vocabulario={overview.vocabulario}
+        mapaRegioes={overview.mapaRegioes}
+        abasDaFicha={overview.abasDaFicha}
+      />
+
+      {/* Prévia prática — dados de exemplo do setor */}
+      <DemoPreview setor={selectedSector as any} />
+
+      {/* Prévias dos módulos Vendas, Mensagens e IA */}
+      <DemoModulePreviews setor={selectedSector as any} />
+
+      {/* Módulos incluídos */}
+      {modulosInclusos.length > 0 && (
+        <div className="mt-8">
+          <h3 className="flex items-center gap-2 text-lg font-semibold text-gray-900">
+            <CheckCircle2 className="h-5 w-5 text-indigo-600" strokeWidth={2.5} />
+            Módulos incluídos
+          </h3>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {modulosInclusos.map((modulo) => (
+              <ModuloInclusoCard key={modulo.chave} modulo={modulo} />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Módulos não incluídos */}
+      {modulosNaoInclusos.length > 0 && (
+        <div className="mt-8">
+          <h3 className="flex items-center gap-2 text-lg font-semibold text-gray-900">
+            <XCircle className="h-5 w-5 text-gray-500" strokeWidth={2.5} />
+            Não vêm neste setor
+          </h3>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {modulosNaoInclusos.map((modulo) => (
+              <ModuloNaoInclusoCard key={modulo.chave} modulo={modulo} />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Botão de contato */}
+      <ContactButton />
+    </section>
+  );
+}
+
 export const Route = createFileRoute('/demonstracao')({
   validateSearch: (search) => ({
     setor: search.setor ?? '',
@@ -244,14 +336,42 @@ export const Route = createFileRoute('/demonstracao')({
     const initialSector = parseDemoSector(setorUrl);
     const [selectedSector, setSelectedSector] = React.useState(initialSector);
 
+    // Estados do fluxo de 3 telas
+    type EstadoFluxo = 'boasvindas' | 'quiz' | 'resultado';
+    const [estadoFluxo, setEstadoFluxo] = React.useState<EstadoFluxo>('boasvindas');
+    const [resultadoQuiz, setResultadoQuiz] = React.useState<ResultadoDiagnosticoType | null>(null);
+    const [respostasQuiz, setRespostasQuiz] = React.useState<RespostasQuiz | null>(null);
+
     // Atualiza a URL quando o setor muda (sem recarregar)
     React.useEffect(() => {
       navigate({ to: `/demonstracao?setor=${selectedSector}` as never, replace: true });
     }, [selectedSector, navigate]);
 
-    const overview = buildSectorOverview(selectedSector);
-    const modulosInclusos = overview.modulos.filter((m) => m.incluido);
-    const modulosNaoInclusos = overview.modulos.filter((m) => !m.incluido);
+    const handleComecarQuiz = () => {
+      setEstadoFluxo('quiz');
+    };
+
+    const handleResultadoQuiz = (resultado: ResultadoDiagnosticoType, respostas: RespostasQuiz) => {
+      setResultadoQuiz(resultado);
+      setRespostasQuiz(respostas);
+      setEstadoFluxo('resultado');
+    };
+
+    const handleRefazerQuiz = () => {
+      setResultadoQuiz(null);
+      setRespostasQuiz(null);
+      setEstadoFluxo('quiz');
+    };
+
+    const handleVoltarInicio = () => {
+      setEstadoFluxo('boasvindas');
+      setResultadoQuiz(null);
+      setRespostasQuiz(null);
+    };
+
+    const handleMudarSetorNoQuiz = (setor: string) => {
+      setSelectedSector(setor);
+    };
 
     return (
       <div className="min-h-screen bg-gray-50 font-sans text-gray-900">
@@ -268,75 +388,97 @@ export const Route = createFileRoute('/demonstracao')({
               <Activity className="h-7 w-7 text-highlight-foreground" strokeWidth={2.5} />
             </div>
             <h1 className="font-display text-3xl sm:text-4xl font-bold text-gray-900">Nech Flow</h1>
-            <h2 className="mt-2 text-lg sm:text-xl font-medium text-gray-700">Veja o Nech Flow funcionando no seu tipo de negócio</h2>
+            <h2 className="mt-2 text-lg sm:text-xl font-medium text-gray-700">
+              {estadoFluxo === 'boasvindas' ? 'Veja o Nech Flow funcionando no seu tipo de negócio' : 'Diagnóstico personalizado'}
+            </h2>
             <p className="mt-2 text-sm sm:text-base text-gray-500 max-w-2xl mx-auto">
-              Escolha o setor abaixo e descubra quais módulos vêm incluídos, quais não vêm e o que cada um faz.
+              {estadoFluxo === 'boasvindas'
+                ? 'Escolha o setor abaixo e descubra quais módulos vêm incluídos, quais não vêm e o que cada um faz.'
+                : estadoFluxo === 'quiz'
+                ? 'Responda 4 perguntas rápidas para receber sua recomendação personalizada.'
+                : 'Seus módulos ideais e como cada aba resolve suas dores.'}
             </p>
           </header>
 
-          {/* Seleção de setor */}
-          <section className="mb-8" aria-labelledby="setor-heading">
-            <h3 id="setor-heading" className="sr-only">Escolha o tipo de negócio</h3>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-              {sectors.map((sector) => (
-                <SectorCard
-                  key={sector.chave}
-                  sector={sector}
-                  isSelected={selectedSector === sector.chave}
-                  onClick={() => setSelectedSector(sector.chave)}
-                />
-              ))}
+          {/* Renderização condicional baseada no estado do fluxo */}
+          {estadoFluxo === 'boasvindas' && (
+            <>
+              <BoasVindasDemo onComecar={handleComecarQuiz} />
+
+              {/* Seleção de setor (acessível mesmo no fluxo de boas-vindas) */}
+              <section className="mt-12 mb-8" aria-labelledby="setor-heading">
+                <h3 id="setor-heading" className="sr-only">Escolha o tipo de negócio</h3>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                  {sectors.map((sector) => (
+                    <SectorCard
+                      key={sector.chave}
+                      sector={sector}
+                      isSelected={selectedSector === sector.chave}
+                      onClick={() => setSelectedSector(sector.chave)}
+                    />
+                  ))}
+                </div>
+              </section>
+
+              {/* Seção de setores e prévias completa */}
+              <SecaoSetoresEPrevias selectedSector={selectedSector} onSectorChange={handleMudarSetorNoQuiz} />
+            </>
+          )}
+
+          {estadoFluxo === 'quiz' && (
+            <div className="max-w-3xl mx-auto">
+              <QuizDiagnostico
+                onResultado={handleResultadoQuiz}
+                onVoltarInicio={handleVoltarInicio}
+              />
             </div>
-          </section>
+          )}
 
-          {/* Painel do setor selecionado */}
-          <section aria-labelledby={overview.nome}>
-            {/* Vocabulário, mapa, abas */}
-            <VocabularioSection
-              vocabulario={overview.vocabulario}
-              mapaRegioes={overview.mapaRegioes}
-              abasDaFicha={overview.abasDaFicha}
-            />
+          {estadoFluxo === 'resultado' && resultadoQuiz && respostasQuiz && (
+            <div className="max-w-4xl mx-auto">
+              <ResultadoDiagnostico
+                resultado={resultadoQuiz}
+                respostas={respostasQuiz}
+                onRefazer={handleRefazerQuiz}
+              />
+            </div>
+          )}
 
-            {/* Prévia prática — dados de exemplo do setor */}
-            <DemoPreview setor={selectedSector} />
+          {/* Se estiver no quiz ou resultado, ainda mostra seletor de setor compacto no topo */}
+          {(estadoFluxo === 'quiz' || estadoFluxo === 'resultado') && (
+            <div className="mb-6 flex items-center justify-between">
+              <h3 className="text-sm font-medium text-gray-700">Setor do diagnóstico:</h3>
+              <select
+                value={selectedSector}
+                onChange={(e) => {
+                  const novoSetor = e.target.value;
+                  setSelectedSector(novoSetor);
+                  // Se estiver no quiz, a seleção de setor já é a P1 - mas mantemos sincronizado
+                }}
+                className="rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-900 focus:outline-none focus:border-indigo-500"
+              >
+                {sectors.map((sector) => (
+                  <option key={sector.chave} value={sector.chave}>
+                    {sector.nome}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
-            {/* Prévias dos módulos Vendas, Mensagens e IA */}
-            <DemoModulePreviews setor={selectedSector} />
-
-            {/* Módulos incluídos */}
-            {modulosInclusos.length > 0 && (
-              <div className="mt-8">
-                <h3 className="flex items-center gap-2 text-lg font-semibold text-gray-900">
-                  <CheckCircle2 className="h-5 w-5 text-indigo-600" strokeWidth={2.5} />
-                  Módulos incluídos
-                </h3>
-                <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {modulosInclusos.map((modulo) => (
-                    <ModuloInclusoCard key={modulo.chave} modulo={modulo} />
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Módulos não incluídos */}
-            {modulosNaoInclusos.length > 0 && (
-              <div className="mt-8">
-                <h3 className="flex items-center gap-2 text-lg font-semibold text-gray-900">
-                  <XCircle className="h-5 w-5 text-gray-500" strokeWidth={2.5} />
-                  Não vêm neste setor
-                </h3>
-                <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {modulosNaoInclusos.map((modulo) => (
-                    <ModuloNaoInclusoCard key={modulo.chave} modulo={modulo} />
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Botão de contato */}
-            <ContactButton />
-          </section>
+          {/* Botão para voltar ao início (quando no quiz ou resultado) */}
+          {(estadoFluxo === 'quiz' || estadoFluxo === 'resultado') && (
+            <div className="mt-8 text-center">
+              <button
+                type="button"
+                onClick={handleVoltarInicio}
+                className="inline-flex items-center gap-2 rounded-xl border border-gray-300 bg-white px-6 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+              >
+                <RotateCcw className="h-4 w-4" strokeWidth={2.5} />
+                Voltar à página inicial da demonstração
+              </button>
+            </div>
+          )}
         </main>
 
         {/* Footer simples */}
