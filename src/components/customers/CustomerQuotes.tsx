@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { quotesApi } from '../../lib/quotesApi';
 import type { Quote, QuoteItem, QuoteStatus } from '../../lib/quoteTypes';
+import { useVertical } from '../../hooks/useVertical';
+import { RegionMap } from '../regions/RegionMap';
+import { describeRegions } from '../../lib/regionMaps';
+import { effectivePriceCents } from '../../lib/catalogFormat';
+import { centsToInput, parseMoneyAllowZero } from '../../lib/financeFormat';
+import type { CatalogItem } from '../../lib/catalogTypes';
+import { fetchCatalogItems, fetchCustomerPriceTable, fetchPriceTablePrices } from '../settings/catalogApi';
 
 type Props = {
   authToken: string;
@@ -181,12 +188,21 @@ function QuoteItems({
   readOnly?: boolean;
   onChange: () => Promise<void>;
 }) {
+  const { data: vertical } = useVertical();
+  const mapKind = vertical.mapaRegioes;
+  const usesMap = mapKind !== 'nenhum';
+
   const [items, setItems] = useState<QuoteItem[]>([]);
+  const [catalog, setCatalog] = useState<CatalogItem[]>([]);
+  // Preço de cada item na tabela de preço do cliente (se ele tiver uma). Item fora do mapa = preço base.
+  const [tablePrices, setTablePrices] = useState<Record<string, number | null>>({});
   const [form, setForm] = useState({
+    catalog_item_id: '',
     description: '',
     quantity: 1,
-    unit_price_cents: 0,
-    cost_cents: 0,
+    price: '',
+    cost: '',
+    regions: [] as string[],
   });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -204,27 +220,85 @@ function QuoteItems({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quote.id]);
 
+  // Catálogo e tabela de preço do cliente: só ajudam a preencher. Se falharem, o item continua podendo ser digitado.
+  useEffect(() => {
+    if (readOnly) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const [cat, customerTable] = await Promise.all([
+          fetchCatalogItems(authToken, companyId),
+          fetchCustomerPriceTable(authToken, companyId, quote.customer_id),
+        ]);
+        let prices: Record<string, number | null> = {};
+        if (customerTable.price_table_id) {
+          const rows = await fetchPriceTablePrices(authToken, companyId, customerTable.price_table_id);
+          prices = Object.fromEntries(rows.rows.map((r) => [r.item_id, r.price_cents]));
+        }
+        if (!cancelled) {
+          setCatalog(cat.items.filter((i) => i.is_active));
+          setTablePrices(prices);
+        }
+      } catch {
+        if (!cancelled) {
+          setCatalog([]);
+          setTablePrices({});
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [authToken, companyId, quote.customer_id, readOnly]);
+
   const subtotal = useMemo(
     () => items.reduce((s, i) => s + i.quantity * i.unit_price_cents, 0),
     [items],
   );
 
+  const pickCatalog = (id: string) => {
+    if (!id) {
+      setForm((f) => ({ ...f, catalog_item_id: '' }));
+      return;
+    }
+    const item = catalog.find((c) => c.id === id);
+    if (!item) return;
+    setForm((f) => ({
+      ...f,
+      catalog_item_id: item.id,
+      description: item.name,
+      price: centsToInput(effectivePriceCents(item.base_price_cents, tablePrices[item.id])),
+      cost: centsToInput(item.cost_cents),
+    }));
+  };
+
   const add = async () => {
+    setErr(null);
     if (!form.description.trim()) {
       setErr('Descrição do item obrigatória');
       return;
     }
+    const price = parseMoneyAllowZero(form.price);
+    if (price === null) {
+      setErr('Informe um valor válido, por exemplo 80,00.');
+      return;
+    }
+    const cost = form.cost.trim() === '' ? 0 : parseMoneyAllowZero(form.cost);
+    if (cost === null) {
+      setErr('Informe um custo válido, por exemplo 25,00, ou deixe em branco.');
+      return;
+    }
     setBusy(true);
-    setErr(null);
     try {
       await quotesApi.addItem(authToken, companyId, quote.id, {
         description: form.description.trim(),
-        catalog_item_id: null,
+        catalog_item_id: form.catalog_item_id || null,
         quantity: form.quantity,
-        unit_price_cents: form.unit_price_cents,
-        cost_cents: form.cost_cents,
+        unit_price_cents: price,
+        cost_cents: cost,
+        regions: form.regions,
       });
-      setForm({ description: '', quantity: 1, unit_price_cents: 0, cost_cents: 0 });
+      setForm({ catalog_item_id: '', description: '', quantity: 1, price: '', cost: '', regions: [] });
       await load();
       await onChange();
     } catch (e: any) {
@@ -258,21 +332,27 @@ function QuoteItems({
           </tr>
         </thead>
         <tbody>
-          {items.map((i) => (
-            <tr key={i.id} className="border-t">
-              <td className="py-1">{i.description}</td>
-              <td>{i.quantity}</td>
-              <td>{brl(i.unit_price_cents)}</td>
-              <td>{brl(i.quantity * i.unit_price_cents)}</td>
-              <td>
-                {!readOnly && (
-                  <button onClick={() => remove(i.id)} className="text-xs text-rose-600">
-                    remover
-                  </button>
-                )}
-              </td>
-            </tr>
-          ))}
+          {items.map((i) => {
+            const regionsText = describeRegions(i.regions ?? []);
+            return (
+              <tr key={i.id} className="border-t align-top">
+                <td className="py-1">
+                  {i.description}
+                  {regionsText && <div className="text-xs text-indigo-700">{regionsText}</div>}
+                </td>
+                <td>{i.quantity}</td>
+                <td>{brl(i.unit_price_cents)}</td>
+                <td>{brl(i.quantity * i.unit_price_cents)}</td>
+                <td>
+                  {!readOnly && (
+                    <button onClick={() => remove(i.id)} className="text-xs text-rose-600">
+                      remover
+                    </button>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
           {items.length === 0 && (
             <tr>
               <td colSpan={5} className="py-2 text-xs text-slate-500">
@@ -293,41 +373,70 @@ function QuoteItems({
       </table>
 
       {!readOnly && (
-        <div className="grid gap-2 pt-2 md:grid-cols-6">
-          <input
-            className="rounded border p-2 md:col-span-3"
-            placeholder="Item (descrição)"
-            value={form.description}
-            onChange={(e) => setForm({ ...form, description: e.target.value })}
-          />
-          <input
-            type="number"
-            min={1}
-            max={999}
-            className="rounded border p-2"
-            value={form.quantity}
-            onChange={(e) => setForm({ ...form, quantity: Number(e.target.value) })}
-          />
-          <input
-            type="number"
-            min={0}
-            className="rounded border p-2"
-            placeholder="Unitário (centavos)"
-            value={form.unit_price_cents}
-            onChange={(e) => setForm({ ...form, unit_price_cents: Number(e.target.value) })}
-          />
-          <input
-            type="number"
-            min={0}
-            className="rounded border p-2"
-            placeholder="Custo (centavos)"
-            value={form.cost_cents}
-            onChange={(e) => setForm({ ...form, cost_cents: Number(e.target.value) })}
-          />
+        <div className="space-y-3 pt-2">
+          {catalog.length > 0 && (
+            <label className="block text-xs font-semibold text-slate-600">
+              Escolher do catálogo
+              <select
+                className="mt-1 w-full rounded border p-2 text-sm font-normal"
+                value={form.catalog_item_id}
+                onChange={(e) => pickCatalog(e.target.value)}
+              >
+                <option value="">Item avulso (digitar)</option>
+                {catalog.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} — {brl(effectivePriceCents(c.base_price_cents, tablePrices[c.id]))}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          <div className="grid gap-2 md:grid-cols-6">
+            <input
+              className="rounded border p-2 md:col-span-3"
+              placeholder="Item (descrição)"
+              maxLength={200}
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+            />
+            <input
+              type="number"
+              min={1}
+              max={999}
+              aria-label="Quantidade"
+              className="rounded border p-2"
+              value={form.quantity}
+              onChange={(e) => setForm({ ...form, quantity: Number(e.target.value) })}
+            />
+            <input
+              className="rounded border p-2"
+              inputMode="decimal"
+              placeholder="Valor (R$)"
+              value={form.price}
+              onChange={(e) => setForm({ ...form, price: e.target.value })}
+            />
+            <input
+              className="rounded border p-2"
+              inputMode="decimal"
+              placeholder="Custo (R$)"
+              value={form.cost}
+              onChange={(e) => setForm({ ...form, cost: e.target.value })}
+            />
+          </div>
+
+          {usesMap && (
+            <RegionMap
+              kind={mapKind}
+              selected={form.regions}
+              onChange={(regions) => setForm((f) => ({ ...f, regions }))}
+            />
+          )}
+
           <button
             disabled={busy}
             onClick={add}
-            className="md:col-span-6 rounded bg-slate-900 px-3 py-2 text-white disabled:opacity-50"
+            className="w-full rounded bg-slate-900 px-3 py-2 text-white disabled:opacity-50"
           >
             {busy ? 'Adicionando…' : 'Adicionar item'}
           </button>

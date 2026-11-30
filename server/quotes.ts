@@ -1,3 +1,5 @@
+import { normalizeRegionIds } from '../src/lib/regionMaps';
+
 export const QUOTE_STATUSES = ['open', 'approved', 'rejected'] as const;
 export type QuoteStatus = (typeof QUOTE_STATUSES)[number];
 
@@ -13,6 +15,8 @@ export type QuoteItemInput = {
   quantity: number;
   unit_price_cents: number;
   cost_cents: number;
+  /** Códigos das regiões marcadas no mapa visual (ex.: 'dente-18'). Vazia = nenhuma. */
+  regions: string[];
 };
 
 const MAX_CENTS = 10_000_000_000;
@@ -56,6 +60,8 @@ export function validateQuoteItem(
   if (!isInt(cost) || cost < 0 || cost > MAX_CENTS) return { ok: false, error: 'custo inteiro em centavos' };
   const catalog =
     b.catalog_item_id == null ? null : typeof b.catalog_item_id === 'string' ? b.catalog_item_id : null;
+  const regions = normalizeRegionIds(b.regions);
+  if ('error' in regions) return { ok: false, error: regions.error };
   return {
     ok: true,
     value: {
@@ -64,6 +70,7 @@ export function validateQuoteItem(
       quantity: b.quantity,
       unit_price_cents: b.unit_price_cents,
       cost_cents: cost,
+      regions: regions.value,
     },
   };
 }

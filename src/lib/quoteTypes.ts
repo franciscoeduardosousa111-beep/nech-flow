@@ -8,6 +8,8 @@ export type QuoteItem = {
   quantity: number;
   unit_price_cents: number;
   cost_cents: number;
+  /** Códigos das regiões marcadas no mapa visual. */
+  regions: string[];
   created_at: string;
 };
 

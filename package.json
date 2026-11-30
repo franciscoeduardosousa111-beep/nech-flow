@@ -27,6 +27,7 @@
     "test:indicators": "tsx tests/businessIndicators.test.ts",
     "test:quotes": "vitest run tests/quotes.test.ts",
     "test:catalog": "tsx tests/catalog.test.ts",
+    "test:regions": "vitest run tests/regionMaps.test.ts",
     "test:f8": "tsx tests/f8.test.ts",
     "test:f10": "tsx tests/f10.test.ts",
     "test:questionnaires": "vitest run tests/questionnaires.test.ts",

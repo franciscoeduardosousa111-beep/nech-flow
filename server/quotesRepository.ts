@@ -113,6 +113,7 @@ export async function addQuoteItem(
     quantity: number;
     unit_price_cents: number;
     cost_cents: number;
+    regions: string[];
   },
 ) {
   assertCompanyScope(actor, companyId, ['company_admin', 'company_agent']);

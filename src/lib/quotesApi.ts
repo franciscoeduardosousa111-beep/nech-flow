@@ -57,6 +57,7 @@ export const quotesApi = {
       quantity: number;
       unit_price_cents: number;
       cost_cents: number;
+      regions: string[];
     },
   ) =>
     request<{ item: QuoteItem }>(`/api/companies/${companyId}/quotes/${quoteId}/items`, token, {
