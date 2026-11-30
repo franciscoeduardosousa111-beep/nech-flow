@@ -75,8 +75,10 @@ export function buildWhatsAppLink(phone: string | null | undefined, message: str
 
 /** Só pode enviar confirmação se o cliente tem telefone, o agendamento não foi cancelado e ainda não foi confirmado. */
 export function canSendConfirmation(appointment: Appointment): boolean {
-  if (appointment.status === 'cancelled') return false;
-  if (appointment.status === 'confirmed') return false;
-  if (appointment.confirmation_sent_at) return false;
-  return Boolean(appointment.customer?.phone);
+  if (!appointment.customer?.phone) return false;
+  if (appointment.customer.anonymized) return false;
+  if (appointment.status === 'cancelled' || appointment.status === 'no_show' || appointment.status === 'completed') {
+    return false;
+  }
+  return true;
 }

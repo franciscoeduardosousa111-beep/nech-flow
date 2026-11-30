@@ -38,6 +38,19 @@ interface InboxPanelProps {
   isAdminRole?: boolean;
   onSaveLead: (lead: LeadItem) => void;
   onRefreshLeads?: () => void;
+  txt?: {
+    singular: string;
+    plural: string;
+    artigo: 'a' | 'o';
+    deArtigo: 'da' | 'do';
+    novo: string;
+    nenhum: string;
+    proximo: string;
+    futuro: string;
+    cliente: string;
+    clienteMin: string;
+    profissional: string;
+  };
 }
 
 interface SandboxInboxStore {

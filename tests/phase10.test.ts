@@ -257,6 +257,9 @@ async function main() {
       '018_f6_sales_goals.sql',
       '019_stock.sql',
       '020_catalog_price_tables.sql',
+      '021_quotes.sql',
+      '022_questionnaires_documents.sql',
+      '023_agenda_rescheduled_and_all_day.sql',
     ]);
 
     assert.deepEqual(verificationFiles, [
@@ -269,8 +272,11 @@ async function main() {
       '018_f6_sales_goals_verification.sql',
       '019_stock_verification.sql',
       '020_catalog_price_tables_verification.sql',
+      '021_quotes_verification.sql',
+      '022_verification.sql',
+      '023_verification.sql',
     ]);
-
+    
     for (const file of migrationFiles) {
       const content = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
       assert.equal(

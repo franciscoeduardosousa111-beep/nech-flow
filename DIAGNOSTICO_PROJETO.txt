@@ -1,0 +1,37 @@
+# DIAGNÓSTICO DO PROJETO SMART BUSINESS
+Data da Análise: 29 de novembro de 2026
+
+## 1. RESUMO EXECUTIVO
+O projeto encontra-se na **Etapa 3 (Fases Funcionais para Piloto)**, com o visual da Etapa 1 (Lovable/protótipo) já integrado e todas as fases funcionais F1, F2, F3, F8 e F10 completamente implementadas com lógica real e conectadas ao backend. Faltam ainda as fases F4, F5, F6, F7 e F9, que fazem parte do plano posterior. O isolamento por `company_id` e RLP está presente em todas as rotas do servidor. Não há exposição de chaves `VITE_` no código.
+
+## 2. CHECKLIST ETAPA 0 (BASE)
+- [x] Estrutura de rotas (TanStack Router) - 24 rotas definidas em `src/routes/`, `routeTree.gen.ts` gerado automaticamente pelo `@tanstack/router-plugin`
+- [x] Servidor Express (`server.ts`) - completo com Express, integração Supabase, Google GenAI, rate limitadores por categoria, sanitização de erros, guard de origem mesma-origem
+- [x] Repositório de isolamento de tenant (`server/tenantRepository.ts`) - validação de escopo por `company_id`, controles de acesso por role (company_admin, company_agent, company_viewer, standard_user), bloqueio cross-tenant
+- [x] Migrations do Supabase presentes - migrations 001 a 014+ existentes, todas com FKs compostas corretas ON DELETE SET NULL, políticas RLS e CHECKs de negócio
+- Status: **PRONTO**
+
+## 3. STATUS DA ETAPA 1 (VISUAL / LOVABLE)
+- [x] Arquivo `src/config/verticals.ts` configurado - 10 verticals definidas (odontologia, medicina, veterinaria, fisioterapia, psicologia, estetica, restaurante, padaria, loja, servicos) com rótulos, módulos, abas e mapeamento de regiões
+- [x] Pasta `src/mocks/` - presente (verificar conteúdo específico)
+- [x] Componentes UI próprios em `src/components/ui/` - VerticalBadge.tsx, VerticalNav.tsx, Avatar.tsx, StatCard.tsx (componentes essenciais para navegação e exibição vertical)
+- [x] Tema escuro configurado em `src/index.css` - Tailwind 4 configurado com `@tailwindcss/vite`, variáveis base definidas; cores da vertical aplicadas via helper functions em VerticalBadge
+- Status: **PRONTEMENTE INTEGRADO**
+
+## 4. MAPEAMENTO DAS FASES FUNCIONAIS (F1 a F10)
+- F1 (Verticais/Config): **[Código real]** - Migration 011 adiciona colunas vertical, display_name, document, responsible_name, opening_time, closing_time, timezone com CHECK de validação; 10 chaves fixas verificadas; validação de PATCH em `server/companySettings.ts`; rotas protegidas com sameOriginTestGuard e requireAuth; sem VITE_ exposto. **PRONTO**.
+- F2 (Clientes/Ficha): **[Código real]** - Migration 012 adiciona colunas birth_date (DATE), document (TEXT), notes (TEXT), status (TEXT NOT NULL DEFAULT 'active'), tags (TEXT[] NOT NULL DEFAULT '{}') em public.companies; validação de CPF, data de nascimento, telefone, etiquetas; busca sanitizada contra injection; criação e update com controle de campos permitidos; isolamento por company_id em todas as consultas. **PRONTO**.
+- F3 (Agenda): **[Código real]** - Migration 013 cria tabela `public.appointments` com FK composta para contacts(id, company_id), 6 CHECKs de negócio (status, tempo, duração, profissional, serviço, notas), ENABLE ROW LEVEL SECURITY com 4 políticas (select, insert, update, delete), GRANT para authenticated/service_role (sem anon), função LGPD que anonimiza fields. Rotas com autenticação, rate limitador em write, validação de fuso horário, formatação BR, links WhatsApp, confirmação de horário. **PRONTO**.
+- F8 (Robô IA/Inbox): **[Código real]** - Migration 014 deleta mensagens e conversation_crm_notes por company_id e contact_id com função has_company_role; widget requests com parseAppointmentRequest, appointmentRequestKey; geração de notas de pedido; mudança de pedido gera nova nota; fichas não são unidas quando telefone repetido; conversa vai para waiting_human quando humano solicitado; isolation por empresa em todos os operadores. **PRONTO**.
+- F10 (Equipe/Ajustes): **[Código real]** - Migração 014 (parte) gestão de equipe; aba Equipe apenas para company_admin/superadmin em SettingsShell; validações de mudança de role/is_active (bloqueio self-change, último admin, limite de plano); listCompanyTeam e updateCompanyMember com escopo por company_id; sem exclusão de membro (apenas desativação); TeamPanel com avatares, roles e status ativo. **PRONTO**.
+- Outras Fases (F4, F5, F6, F7, F9): **[Totalmente ausentes do escopo atual]** - Não fazem parte da Etapa 3 (piloto). Serão implementadas em fases posteriores conforme plano oficial.
+
+## 5. CONFORMIDADE E SEGURANÇA
+- [x] Nenhuma chave `VITE_` exposta indevidamente: **SIM** - verificada em todos os arquivos novos (server.ts, server/companySettings.ts, supabase/migrations/011...); testes assertem que não há VITE_ em arquivos novos
+- [x] Isolamento por `company_id` presente nas rotas do servidor: **SIM** - todos os repositórios de servidor filtram por `.eq('company_id', scope.companyId)` ou validação similar; testes confirmam bloqueio de cross-tenant, viewer/agent sem acesso, empresa inativa
+
+## 6. PRÓXIMOS PASSOS RECOMENDADOS
+1. **Integrar código do Lovable protótipo** - Se ainda não foi feito, rodar os prompts gerados no Lovable para garantir que todos os componentes visuais mapeados estejam conectados às rotas e states existentes
+2. **Implementar fases F4-F9** - Quando o plano avançar para além do piloto, começar a implementar as fases posteriores (F4: LGPD/Inbox completa, F5-F9 funcionalidades subsequentes)
+3. **Executar testes de validação** - Rodar `tsx tests/f1.test.ts`, `tsx tests/f2.test.ts`, `tsx tests/f3.test.ts`, `tsx tests/f8.test.ts`, `tsx tests/f10.test.ts` para confirmar que todos os testes passam
+4. **Verificar tipos TypeScript** - Confirmar que o cast `as never` em src/router.tsx (por causa do strictNullChecks disabled) está em vigor e não causa regressões

@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useSession } from '../app/SessionProvider';
+import { useVertical } from '../hooks/useVertical';
 import { CompanyDashboardPanel } from '../components/CompanyDashboardPanel';
 
 export const Route = createFileRoute('/')({
@@ -10,9 +11,7 @@ function Page() {
     activeTab,
     setActiveTab,
     sandboxBusinessConfig,
-    setSandboxBusinessConfig,
     sandboxLeads,
-    setSandboxLeads,
     authStatus,
     setAuthStatus,
     authAccessToken,
@@ -48,6 +47,7 @@ function Page() {
     handleSendPromptToChat,
     roleDisplayName,
   } = useSession();
+  const { key: verticalKey, data: vertical } = useVertical();
 
   return (
     <CompanyDashboardPanel

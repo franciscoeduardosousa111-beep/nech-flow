@@ -1,10 +1,13 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useSession } from '../app/SessionProvider';
 import { InboxPanel } from '../components/InboxPanel';
+import { useVertical } from '../hooks/useVertical';
+import { textosVertical } from '../lib/verticalText';
 
 export const Route = createFileRoute('/mensagens')({
   component: Page,
 });
+
 function Page() {
   const {
     activeTab,
@@ -49,6 +52,9 @@ function Page() {
     roleDisplayName,
   } = useSession();
 
+  const { key: verticalKey, data: vertical } = useVertical();
+  const txt = textosVertical(vertical);
+
   return (
     <InboxPanel
       businessConfig={activeBusinessConfig}
@@ -59,6 +65,7 @@ function Page() {
       isAdminRole={canEditAgentConfig}
       onSaveLead={handleSaveLead}
       onRefreshLeads={refreshActiveLeads}
+      txt={txt}
     />
   );
 }

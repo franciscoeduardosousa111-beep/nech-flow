@@ -18,11 +18,14 @@ import { CustomerQuestionnaires } from './CustomerQuestionnaires';
 import { CustomerDocuments } from './CustomerDocuments';
 
 type TabKey =
+  | 'sobre'
   | 'dados'
   | 'agendamentos'
   | 'debitos'
   | 'orcamentos'
-  | 'questionarios'
+  | 'servicos'
+  | 'questionario'
+  | 'imagens'
   | 'documentos';
 
 export function CustomerDetailPanel({ customerId }: { customerId: string }) {
@@ -40,7 +43,7 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  const [tab, setTab] = useState<TabKey>('dados');
+  const [tab, setTab] = useState<TabKey>('sobre');
   const appointments = useCustomerAppointments(customerId);
 
   useEffect(() => {
@@ -112,7 +115,7 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
     vertical.abasFicha.includes('debitos') &&
     temModulo(vertical, 'financeiro');
 
-  const canSeePriceTable =
+  const canSeeServices =
     currentWorkspaceRole === 'company_admin' ||
     currentWorkspaceRole === 'company_agent' ||
     currentWorkspaceRole === 'superadmin_nech';
@@ -122,19 +125,68 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
     currentWorkspaceRole === 'company_agent' ||
     currentWorkspaceRole === 'superadmin_nech';
 
-  const nomeAbaOrcamentos =
-    ((vertical.nomesAbas as any).pedidos as string | undefined) ??
-    ((vertical.nomesAbas as any).orcamentos as string | undefined) ??
-    'Orçamentos';
+  const canSeeQuestionnaires =
+    currentWorkspaceRole === 'company_admin' ||
+    currentWorkspaceRole === 'company_agent' ||
+    currentWorkspaceRole === 'superadmin_nech';
 
-  const tabs: Array<readonly [TabKey, string]> = [
-    ['dados', 'Dados'],
-    ['agendamentos', vertical.rotulos.agenda],
-    ...(canSeeDebits ? [['debitos', vertical.nomesAbas.debitos] as const] : []),
-    ...(canSeeQuotes ? [['orcamentos', nomeAbaOrcamentos] as const] : []),
-    ['questionarios', 'Questionário'],
-    ['documentos', 'Documentos'],
-  ];
+  const canSeeDocuments =
+    currentWorkspaceRole === 'company_admin' ||
+    currentWorkspaceRole === 'company_agent' ||
+    currentWorkspaceRole === 'superadmin_nech';
+
+  const canSeePriceTable =
+    currentWorkspaceRole === 'company_admin' ||
+    currentWorkspaceRole === 'company_agent' ||
+    currentWorkspaceRole === 'superadmin_nech';
+
+  // Build visible tabs based on vertical's abasFicha configuration and role permissions
+  const visibleTabsList: [TabKey, string][] = [];
+  vertical.abasFicha.forEach((aba: any) => {
+    if (aba === 'sobre') {
+      visibleTabsList.push(['sobre', vertical.nomesAbas['sobre'] || 'Sobre']);
+    } else if (aba === 'dados') {
+      visibleTabsList.push(['dados', vertical.nomesAbas['dados'] || 'Dados']);
+    } else {
+      // Filter based on role and module permissions
+      let show = true;
+      switch (aba) {
+        case 'debitos':
+          show = canSeeDebits;
+          break;
+        case 'servicos':
+          show = canSeeServices;
+          break;
+        case 'questionario':
+          show = canSeeQuestionnaires;
+          break;
+        case 'imagens':
+          show = canSeeDocuments;
+          break;
+        case 'orcamentos':
+          show = canSeeQuotes;
+          break;
+        case 'documentos':
+          show = canSeeDocuments;
+          break;
+        default:
+          show = true;
+      }
+      if (show) {
+        visibleTabsList.push([aba as TabKey, vertical.nomesAbas[aba] || aba]);
+      }
+    }
+  });
+
+  // Ensure 'sobre' and 'dados' are always first
+  const aboutIndex = visibleTabsList.findIndex(([key]) => key === 'sobre');
+  const dadosIndex = visibleTabsList.findIndex(([key]) => key === 'dados');
+  const sortedTabs: [TabKey, string][] = [['sobre', 'Sobre'], ['dados', 'Dados']];
+  visibleTabsList.forEach(([key]) => {
+    if (key !== 'sobre' && key !== 'dados') {
+      sortedTabs.push([key, vertical.nomesAbas[key] || key]);
+    }
+  });
 
   return (
     <section className="space-y-5">
@@ -221,7 +273,7 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
           )}
 
           <div role="tablist" aria-label="Seções da ficha" className="flex gap-1 border-b border-gray-200">
-            {tabs.map(([key, label]) => (
+            {sortedTabs.map(([key, label]) => (
               <button
                 key={key}
                 type="button"
@@ -239,6 +291,53 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
             ))}
           </div>
 
+          {tab === 'sobre' && (
+            <>
+            <div className="space-y-4 rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
+              {saved && (
+                <div className="flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-xs font-medium text-green-700">
+                  <Check className="h-4 w-4" /> Alterações salvas.
+                </div>
+              )}
+              <CustomerForm
+                initial={customer}
+                disabled={readOnly}
+                saving={saving}
+                submitLabel="Salvar alterações"
+                onValidationError={(message) => {
+                  setSaved(false);
+                  setError(message);
+                }}
+                onSubmit={save}
+              />
+            </div>
+            {canSeePriceTable && <CustomerPriceTable customerId={customer.id} disabled={readOnly} />}
+            {canSeeQuotes && activeCompanyId && authAccessToken && (
+              <CustomerQuotes
+                authToken={authAccessToken}
+                companyId={activeCompanyId}
+                customerId={customer.id}
+                readOnly={readOnly}
+              />
+            )}
+            {canSeeQuestionnaires && activeCompanyId && authAccessToken && (
+              <CustomerQuestionnaires
+                authToken={authAccessToken}
+                companyId={activeCompanyId}
+                customerId={customer.id}
+                readOnly={readOnly}
+              />
+            )}
+            {canSeeDocuments && activeCompanyId && authAccessToken && (
+              <CustomerDocuments
+                authToken={authAccessToken}
+                companyId={activeCompanyId}
+                customerId={customer.id}
+                readOnly={readOnly}
+              />
+            )}
+            </>
+          )}
           {tab === 'dados' && (
             <>
             <div className="space-y-4 rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
@@ -274,7 +373,15 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
               readOnly={readOnly}
             />
           )}
-          {tab === 'questionarios' && activeCompanyId && authAccessToken && (
+          {tab === 'servicos' && canSeeServices && activeCompanyId && authAccessToken && (
+            <CustomerQuotes
+              authToken={authAccessToken}
+              companyId={activeCompanyId}
+              customerId={customer.id}
+              readOnly={readOnly}
+            />
+          )}
+          {tab === 'questionario' && activeCompanyId && authAccessToken && (
             <CustomerQuestionnaires
               authToken={authAccessToken}
               companyId={activeCompanyId}
@@ -282,7 +389,7 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
               readOnly={readOnly}
             />
           )}
-          {tab === 'documentos' && activeCompanyId && authAccessToken && (
+          {tab === 'imagens' && activeCompanyId && authAccessToken && (
             <CustomerDocuments
               authToken={authAccessToken}
               companyId={activeCompanyId}

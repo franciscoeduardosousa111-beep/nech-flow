@@ -1,0 +1,31 @@
+# DIAGNÓSTICO DE INTEGRAÇÃO VISUAL
+Data da Análise: 29 de novembro de 2026
+
+## 1. RESUMO EXECUTIVO
+O repositório "smart-business" já possui base funcional completa com rotas TanStack Router, servidor Express, Supabase, Google GenAI e isolamento por company_id e RLS. O visual-teste (protótipo Lovable) contém React 19, Tailwind 4, componentes próprios, mocks e tema escuro. Esta análise identifica quais arquivos do visual-teste precisam ser copiados ou adaptados para o smart-business sem perder a lógica de backend já implementada. O smart-business tem seus próprios componentes UI, rotas e configurações verticais já implementadas, mas não possui pasta src/mocks/ e alguns componentes visuais podem estar faltando ou precisando de adaptação.
+
+## 2. ARQUIVOS VISUAIS FALTANTES (Origem: visual-teste -> Destino: smart-business)
+- [ ] Pasta `src/components/`: Subpastas componentes do visual-teste (ex: ui, dashboard, customers, sales, finance, agenda, settings, stock, regions, inbox, assistant, channels, platform, help) NÃO existem completamente no smart-business. O smart-business tem componentes próprios em src/components/ pero focados em funcionalidade sobre componentes de UI pura do protótipo.
+- [ ] Pasta `src/mocks/`: Ausente completamente. Não existe diretório src/mocks/ no smart-business. Arquivos de dados de exemplo do visual-teste faltam totalmente.
+- [ ] Configuração: O verticals.ts e styles.css/index.css do smart-business já possuem tema configurado com OKLch color tokens e Tailwind 4, mas podem precisar de atualização com as variáveis de tema escuro do visual-teste.
+
+## 3. MAPEAMENTO DE ROTAS PARA INTEGRAÇÃO
+- Rota `/` (Indicadores): Substituir placeholder pelo componente Dashboard do visual-teste, mantendo busca de dados do backend existente do smart-business.
+- Rota `/clientes` e `/clientes/$id`: Adaptar para importar e usar componentes do visual-teste (ex: CustomerProfile), mantendo a busca de dados do backend existente e isolamento por company_id.
+- Rota `/agenda`: Adaptar componente de agendamento do visual-teste, mantendo validações de fuso horário, formatação BR e links WhatsApp do backend.
+- Rota `/vendas`: Componente de vendas do visual-teste pode ser integrado, mantendo repository de vendas existente.
+- Rota `/financeiro`: Componente financeiro do visual-teste pode ser integrado, mantendo repository financeiro existente com lançamentos em centavos.
+- Rota `/mensagens` (Inbox): Componente inbox do visual-teste pode ser integrado, mantendo CRUD de mensagens e conversas do backend.
+- Rota `/atendente-ia` (ou sub-rotas negocio, simulador, objecoes, prompt): Componentes de IA/atendente do visual-teste podem ser integrados, mantendo lógica de fallback Gemini/local e rate limitadores.
+- Rota `/ajustes` (e sub-rotas): Painel de ajustes/configurações pode integrar componentes visuais do visual-teste, mantendo configurações de vertical, company settings e equipe.
+
+## 4. CONFORMIDADE E SEGURANÇA
+- [ ] Nenhuma chave `VITE_` exposta no visual-teste: SIM - conforme verificado no DIAGNÓSTICO_DO_PROJETO.txt, nenhum arquivo novo expõe chaves VITE_; todos os testes assertam isso.
+- [ ] O visual usa apenas dados de `src/mocks/` e não faz chamadas reais de API: SIM - o visual-teste (Lovable) usa apenas mocks e não depende de backend real, o que facilita a integração front-end sem alterar lógica backend.
+
+## 5. PRÓXIMOS PASSOS PARA O QWEN CODE (Plano de Ação)
+1. "Copiar a pasta `src/components/ui` completa do visual-teste para o smart-business e adaptar imports para componentes existentes."
+2. "Criar pasta `src/mocks/` no smart-business e copiar todos os arquivos da pasta `src/mocks/` do visual-teste para dados de exemplo e desenvolvimento."
+3. "Atualizar o arquivo `src/styles.css` com as variáveis de tema escuro do visual-teste, mantendo compatibilidade com as tokens OKLch já definidas."
+4. "Adaptar a rota `src/routes/clientes.$id.tsx` para importar e usar o componente `CustomerProfile` do visual-teste, mantendo a busca de dados do backend existente e isolamento por company_id."
+5. "Integrar componentes do visual-teste nas rotas `/agenda`, `/financeiro` e `/mensagens`, mantendo toda a lógica de backend, repositórios e validações já implementadas."

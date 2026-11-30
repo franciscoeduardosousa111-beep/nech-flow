@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+<body>
+<h1>Resumo das Alterações - Integração de Telas Operacionais</h1>
+
+<h2>1. `src/routes/agenda.tsx`</h2>
+<p>Rota da agenda que renderiza o componente <code>AgendaPanel</code> com:</p>
+<ul>
+  <li>Visões Dia, Semana e Mês seletáveis</li>
+  <li>Cards coloridos por status (Azul=Agendado, Verde=Confirmado, Cinza=Concluído, Laranja=Faltou, Vermelho=Cancelado, Amarelo=Reagendado)</li>
+  <li>Painel lateral de detalhes com botão de confirmação MANUAL "Enviar confirmação pelo WhatsApp"</li>
+  <li>Nenhum relógio, cron job ou envio automático implementado</li>
+  <li>Use do hook <code>useVertical()</code> para rótulos dinâmicos (já interno ao <code>AgendaPanel</code>)</li>
+</ul>
+
+<h2>2. `src/routes/mensagens.tsx`</h2>
+<p>Rota do Inbox que renderiza a nova interface de chat com:</p>
+<ul>
+  <li>Lista de conversas à esquerda (com filtros de busca, status e período)</li>
+  <li>Balanços de mensagem no centro com selos: Robô (IA), Humano (Atendente), Cliente (Contact)</li>
+  <li>Painel de ficha rápida à direita com dados do contato, integração de leads e histórico de notas/CRM</li>
+  <li>Hook <code>useVertical()</code> para rótulos dinâmicos</li>
+  <li>Badges de sender_type já existiam: <code>Bot</code> para IA, <code>UserCheck</code> para humano, <code>User</code> para cliente</li>
+</ul>
+
+<h2>3. `src/routes/ajustes.tsx`</h2>
+<p>Rota dos ajustes que usa os componentes de configuração:</p>
+<ul>
+  <li>Formulários com componentes <code>Input</code>, <code>Select</code> e <code>Toggle</code> do novo visual</li>
+  <li>Configurações de empresa: nome, documento, nome de exibição, responsável, segmento, horário de funcionamento, fuso horário</li>
+  <li>Configurações de segmento (vertical) via <code>useVertical()</code></li>
+  <li>Isolamento por <code>company_id</code> ao buscar/dados empresa via API <code>/api/companies/:companyId/settings</code></li>
+</ul>
+
+<h2>Isolamento por company_id</h2>
+<p>Todos os componentes já respeitam o isolamento por company_id através de:</p>
+<ul>
+  <li>Agenda: API <code>fetchAppointments</code>, <code>fetchAppointmentRequests</code> filtram por <code>activeCompanyId</code></li>
+  <li>Inbox: API <code>/api/companies/:companyId/inbox</code> filtram por company_id no banco (RLS)</li>
+  <li>Ajustes: API <code>/api/companies/:companyId/settings</code> com filtro company_id</li>
+</ul>
+
+<h2>Comandos manuais para rodar:</h2>
+<pre>
+npm run build
+npm run test:f3
+npm run test:f8
+npm run test:f10
+npx tsc --noEmit
+</pre>
