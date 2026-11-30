@@ -386,6 +386,27 @@ export async function listLeadsForCompany(
   }));
 }
 
+export async function updateLeadTemperature(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  leadId: string,
+  temperature: 'FRIO' | 'MORNO' | 'QUENTE' | 'PRONTO'
+): Promise<void> {
+  const scope = assertCompanyScope(actor, companyId, ['company_admin', 'company_agent', 'company_viewer']);
+  const validLeadId = assertValidUuid(leadId, 'lead_id');
+  const db = getSupabaseUserClient(accessToken);
+  const { data, error } = await db
+    .from('leads')
+    .update({ temperature })
+    .eq('company_id', scope.companyId)
+    .eq('id', validLeadId)
+    .select('id')
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new TenantAccessError(404, 'LEAD_NOT_FOUND', 'Lead não encontrado.');
+}
+
 export async function listConversationsForCompany(
   actor: TenantActor,
   accessToken: string,

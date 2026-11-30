@@ -446,6 +446,38 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     triggerLeadWebhooks(updatedLead);
   };
 
+  const handleMoveLead = async (lead: LeadItem, temperatura: LeadItem['temperatura']): Promise<boolean> => {
+    const updated = { ...lead, temperatura };
+    if (isAuthenticatedWorkspace && authAccessToken && activeCompanyId) {
+      if (isViewerRole) return false;
+      const setTemp = (value: LeadItem['temperatura']) =>
+        setActiveWorkspace((prev) =>
+          prev
+            ? { ...prev, leads: prev.leads.map((l) => (l.id === lead.id ? { ...l, temperatura: value } : l)) }
+            : prev
+        );
+      setTemp(temperatura);
+      try {
+        const res = await fetch(
+          `/api/companies/${encodeURIComponent(activeCompanyId)}/leads/${encodeURIComponent(lead.id)}/temperature`,
+          {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authAccessToken}` },
+            body: JSON.stringify({ temperature: temperatura }),
+          }
+        );
+        if (!res.ok) throw new Error('falha');
+        triggerLeadWebhooks(updated);
+        return true;
+      } catch {
+        setTemp(lead.temperatura);
+        return false;
+      }
+    }
+    await handleUpdateLead(updated);
+    return true;
+  };
+
   const handleDeleteLead = async (leadId: string) => {
     if (isAuthenticatedWorkspace && authAccessToken && activeCompanyId) {
       if (isViewerRole || currentWorkspaceRole === 'company_agent') return;
@@ -580,6 +612,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     triggerLeadWebhooks,
     handleSaveLead,
     handleUpdateLead,
+    handleMoveLead,
     handleDeleteLead,
     handleAddSampleLeads,
     handleSaveCompanyConfig,

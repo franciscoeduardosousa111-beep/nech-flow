@@ -53,6 +53,7 @@ import {
   updateCompanyMember,
   listLeadsForCompany,
   listSupportRequestsAdmin,
+  updateLeadTemperature,
   recordAiUsageEventIfConfigured,
   recordCompanyWebhookDelivery,
   recordWidgetMessageAndLead,
@@ -90,7 +91,12 @@ import {
   upsertCompanyWebhookConfig,
   upsertCompanyWidgetChannel,
   writeSystemLogIfConfigured,
+  parseLeadTemperature,
 } from './server/tenantRepository';
+import {
+  parseLeadTemperature,
+  updateLeadTemperature,
+} from './server/leadTemperature';
 import {
   createFinancialAccount,
   listFinancialAccounts,
@@ -320,6 +326,7 @@ const webhookRateLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 10
 const configRateLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 15, name: 'config' });
 const authRateLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 15, name: 'auth' });
 const widgetIpRateLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 30, name: 'widget_ip' });
+const leadMoveRateLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 60, name: 'lead_move' });
 
 const MAX_WIDGET_MESSAGE_CHARS = 1000;
 const widgetSessionBuckets = new Map<string, RateBucket>();
@@ -1535,6 +1542,25 @@ app.post('/api/companies/:companyId/leads', sameOriginTestGuard, requireAuth, as
     return res.status(201).json({ lead: savedLead });
   } catch (err: any) {
     return handleTenantRouteError(res, err, 'Erro ao salvar lead da empresa.');
+  }
+});
+
+app.patch('/api/companies/:companyId/leads/:leadId/temperature', sameOriginTestGuard, leadMoveRateLimiter, requireAuth, async (req, res) => {
+  const temperature = parseLeadTemperature(req.body?.temperature);
+  if (!temperature) {
+    return res.status(400).json({ code: 'INVALID_TEMPERATURE', error: 'Temperatura inválida.' });
+  }
+  try {
+    await updateLeadTemperature(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.params.leadId,
+      temperature
+    );
+    return res.json({ success: true });
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao mover o lead.');
   }
 });
 

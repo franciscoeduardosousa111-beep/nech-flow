@@ -56,6 +56,7 @@ function Page() {
       onUpdateLead={handleUpdateLead}
       onDeleteLead={handleDeleteLead}
       onAddSampleLeads={handleAddSampleLeads}
+      onMoveLead={handleMoveLead}
       isReadOnlyRole={isViewerRole}
     />
   );
