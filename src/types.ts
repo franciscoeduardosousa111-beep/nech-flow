@@ -158,6 +158,8 @@ export interface CompanyRecord {
   monthly_ai_requests_limit?: number;
   monthly_tokens_limit?: number;
   vertical?: CompanyVertical;
+  /** null/ausente = módulos padrão do setor; lista = só esses módulos. */
+  enabled_modules?: string[] | null;
   display_name?: string | null;
   document?: string | null;
   responsible_name?: string | null;
@@ -344,6 +346,8 @@ export interface CentralCompanySummary {
   trial_ends_at: string | null;
   monthly_ai_requests_limit: number;
   monthly_tokens_limit: number;
+  vertical?: CompanyVertical;
+  enabled_modules?: string[] | null;
   created_at: string;
   updated_at: string;
   agentActive: boolean;

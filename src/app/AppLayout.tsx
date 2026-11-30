@@ -1,5 +1,5 @@
 import React from 'react';
-import { Outlet } from '@tanstack/react-router';
+import { Outlet, useRouterState } from '@tanstack/react-router';
 import {
   Bot,
   ChevronDown,
@@ -22,7 +22,8 @@ import {
 import { NICHE_PRESETS } from '../data/presets';
 import { useSession } from './SessionProvider';
 import { useVertical } from '../hooks/useVertical';
-import { temModulo } from '../config/verticals';
+import { ROTULOS_DOS_MODULOS, temModulo } from '../config/verticals';
+import { moduloDaRota } from '../lib/moduleRoutes';
 import { AppShell, type NavItem } from '../components/AppShell';
 
 const iconClass = 'h-4 w-4 shrink-0';
@@ -47,12 +48,24 @@ export function AppLayout() {
 
   const isSuperadmin = sessionProfile?.globalRole === 'superadmin_nech';
   const { data: verticalData } = useVertical();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  // Tela de um módulo desligado: só bloqueia em empresa real aberta.
+  const moduloBloqueado = (() => {
+    if (!isAuthenticatedWorkspace) return null;
+    const modulo = moduloDaRota(pathname);
+    return modulo && !temModulo(verticalData, modulo) ? modulo : null;
+  })();
 
   const nav: NavItem[] = [
     { label: 'Indicadores', to: '/', group: 'Visão geral', icon: <LayoutDashboard className={iconClass} /> },
-    { label: 'Mensagens', to: '/mensagens', group: 'Atendimento', icon: <Inbox className={iconClass} /> },
-    { label: verticalData.rotulos.clientes, to: '/clientes', group: 'Atendimento', icon: <Users className={iconClass} /> },
-    // Agenda e Vendas seguem os módulos da vertical (ex.: Loja sem Agenda, Psicologia sem Vendas).
+    // Cada item do menu segue os módulos da empresa (padrão do setor ou lista ligada pelo SuperAdmin).
+    ...(temModulo(verticalData, 'mensagens')
+      ? [{ label: 'Mensagens', to: '/mensagens', group: 'Atendimento', icon: <Inbox className={iconClass} /> }]
+      : []),
+    ...(temModulo(verticalData, 'clientes')
+      ? [{ label: verticalData.rotulos.clientes, to: '/clientes', group: 'Atendimento', icon: <Users className={iconClass} /> }]
+      : []),
+    // Ex.: Loja sem Agenda, Psicologia sem Vendas.
     ...(temModulo(verticalData, 'agenda')
       ? [{ label: verticalData.rotulos.agenda, to: '/agenda', group: 'Atendimento', icon: <CalendarDays className={iconClass} /> }]
       : []),
@@ -67,8 +80,9 @@ export function AppLayout() {
           },
         ]
       : []),
-    // Financeiro: só em empresa real e só para quem pode ler (administrador e atendente).
+    // Financeiro: só em empresa real, com o módulo ligado e só para quem pode ler (administrador e atendente).
     ...(isAuthenticatedWorkspace &&
+    temModulo(verticalData, 'financeiro') &&
     (currentWorkspaceRole === 'company_admin' ||
       currentWorkspaceRole === 'company_agent' ||
       currentWorkspaceRole === 'superadmin_nech')
@@ -76,19 +90,26 @@ export function AppLayout() {
       : []),
     // Estoque: mesma regra do Financeiro (administrador e atendente; visualizador não vê).
     ...(isAuthenticatedWorkspace &&
+    temModulo(verticalData, 'financeiro') &&
     (currentWorkspaceRole === 'company_admin' ||
       currentWorkspaceRole === 'company_agent' ||
       currentWorkspaceRole === 'superadmin_nech')
       ? [{ label: 'Estoque', to: '/estoque', group: 'Atendimento', icon: <Package className={iconClass} /> }]
       : []),
-    {
-      label: 'Atendente IA',
-      to: '/simulador',
-      match: ['/negocio', '/objecoes', '/prompt'],
-      group: 'Atendimento',
-      icon: <Bot className={iconClass} />,
-    },
-    { label: 'Widget do site', to: '/integracoes', group: 'Canais', icon: <Globe className={iconClass} /> },
+    ...(temModulo(verticalData, 'ia')
+      ? [
+          {
+            label: 'Atendente IA',
+            to: '/simulador',
+            match: ['/negocio', '/objecoes', '/prompt'],
+            group: 'Atendimento',
+            icon: <Bot className={iconClass} />,
+          },
+        ]
+      : []),
+    ...(temModulo(verticalData, 'mensagens')
+      ? [{ label: 'Widget do site', to: '/integracoes', group: 'Canais', icon: <Globe className={iconClass} /> }]
+      : []),
     ...(isSuperadmin
       ? [{ label: 'Plataforma', to: '/plataforma', group: 'Plataforma', icon: <Landmark className={iconClass} /> }]
       : []),
@@ -212,7 +233,18 @@ export function AppLayout() {
       )}
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
-        <Outlet />
+        {moduloBloqueado ? (
+          <div className="mx-auto max-w-xl rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center">
+            <h2 className="text-base font-bold text-amber-900">
+              {ROTULOS_DOS_MODULOS[moduloBloqueado]} não está disponível para esta empresa
+            </h2>
+            <p className="mt-2 text-sm text-amber-800">
+              Este módulo não está ligado no plano da empresa. Fale com o administrador da plataforma para ativá-lo.
+            </p>
+          </div>
+        ) : (
+          <Outlet />
+        )}
       </main>
 
       <footer className="border-t border-gray-200 bg-white md:rounded-b-[25px] py-4 text-center text-xs text-gray-500">

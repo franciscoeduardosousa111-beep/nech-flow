@@ -32,6 +32,14 @@ import {
   SystemHealthSnapshot,
 } from '../types';
 import { NICHE_PRESETS } from '../data/presets';
+import {
+  MODULOS_DISPONIVEIS,
+  ROTULOS_DOS_MODULOS,
+  isVerticalKey,
+  modulosEfetivos,
+  verticals,
+  type ModuloVertical,
+} from '../config/verticals';
 import { StatCard } from './ui/StatCard';
 
 interface CentralAdminPanelProps {
@@ -270,6 +278,8 @@ export function CentralAdminPanel({
   const [editSubscription, setEditSubscription] = useState<SubscriptionStatus>('trial');
   const [editReqLimit, setEditReqLimit] = useState(1000);
   const [editTokLimit, setEditTokLimit] = useState(500000);
+  // null = usa os módulos padrão do setor da empresa.
+  const [editModules, setEditModules] = useState<ModuloVertical[] | null>(null);
 
   // Individual company monitoring drawer
   const [selectedDetail, setSelectedDetail] = useState<CentralCompanyMonitoringDetail | null>(null);
@@ -479,6 +489,20 @@ export function CentralAdminPanel({
     setEditSubscription(company.subscription_status);
     setEditReqLimit(company.monthly_ai_requests_limit);
     setEditTokLimit(company.monthly_tokens_limit);
+    const custom = Array.isArray(company.enabled_modules)
+      ? MODULOS_DISPONIVEIS.filter((m) => company.enabled_modules!.includes(m))
+      : [];
+    setEditModules(custom.length > 0 ? custom : null);
+  };
+
+  const toggleEditModule = (modulo: ModuloVertical, defaults: ModuloVertical[]) => {
+    const current = editModules ?? defaults;
+    const next = current.includes(modulo)
+      ? current.filter((m) => m !== modulo)
+      : MODULOS_DISPONIVEIS.filter((m) => m === modulo || current.includes(m));
+    if (next.length === 0) return; // sempre fica ao menos um módulo ligado
+    const sameAsDefault = next.length === defaults.length && defaults.every((m) => next.includes(m));
+    setEditModules(sameAsDefault ? null : next);
   };
 
   const handleSaveEdit = async (e: React.FormEvent) => {
@@ -507,6 +531,7 @@ export function CentralAdminPanel({
           subscription_status: editSubscription,
           monthly_ai_requests_limit: Number(editReqLimit),
           monthly_tokens_limit: Number(editTokLimit),
+          enabled_modules: editModules,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -1139,6 +1164,47 @@ export function CentralAdminPanel({
                               className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                             />
                           </div>
+                          {(() => {
+                            const setorKey = isVerticalKey(company.vertical) ? company.vertical : 'servicos';
+                            const setor = verticals[setorKey];
+                            const padrao = setor.modulos;
+                            const ligados = editModules ?? modulosEfetivos(setor, null);
+                            return (
+                              <div className="sm:col-span-2 lg:col-span-4 space-y-2 rounded-xl border border-gray-200 bg-gray-50 p-3">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <div>
+                                    <p className="text-[11px] font-semibold text-gray-600">Módulos da empresa</p>
+                                    <p className="text-[11px] text-gray-500">
+                                      Setor: {setor.nome}.{' '}
+                                      {editModules === null
+                                        ? 'Usando os módulos padrão do setor.'
+                                        : 'Módulos personalizados para esta empresa.'}
+                                    </p>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    disabled={editModules === null}
+                                    onClick={() => setEditModules(null)}
+                                    className="cursor-pointer rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-gray-700 hover:bg-gray-50 disabled:cursor-default disabled:opacity-50"
+                                  >
+                                    Usar padrão do setor
+                                  </button>
+                                </div>
+                                <div className="flex flex-wrap gap-x-4 gap-y-2">
+                                  {MODULOS_DISPONIVEIS.map((modulo) => (
+                                    <label key={modulo} className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-gray-800">
+                                      <input
+                                        type="checkbox"
+                                        checked={ligados.includes(modulo)}
+                                        onChange={() => toggleEditModule(modulo, padrao)}
+                                      />
+                                      {ROTULOS_DOS_MODULOS[modulo]}
+                                    </label>
+                                  ))}
+                                </div>
+                              </div>
+                            );
+                          })()}
                           <div className="flex items-center gap-2">
                             <button
                               type="submit"

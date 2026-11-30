@@ -208,7 +208,7 @@ async function main() {
     assert.ok(menu.includes("rotulos.agenda, to: '/agenda'"), 'item Agenda com rótulo da vertical');
     assert.ok(menu.includes("temModulo(verticalData, 'agenda')"));
     assert.ok(menu.includes("temModulo(verticalData, 'vendas')"));
-    assert.ok(menu.includes("import { temModulo } from '../config/verticals';"));
+    assert.ok(menu.includes("import { ROTULOS_DOS_MODULOS, temModulo } from '../config/verticals';"));
     assert.ok(menu.includes("label: verticalData.rotulos.clientes, to: '/clientes'"));
     assert.ok(menu.includes("{ label: 'Financeiro', to: '/financeiro'"));
     assert.ok(menu.includes("{ label: 'Estoque', to: '/estoque'"));

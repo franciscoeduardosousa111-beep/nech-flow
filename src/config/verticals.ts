@@ -274,3 +274,31 @@ export function isVerticalKey(value: unknown): value is VerticalKey {
 export function temModulo(vertical: VerticalDefinition, modulo: ModuloVertical): boolean {
   return vertical.modulos.includes(modulo);
 }
+
+/** Todos os módulos que a plataforma pode ligar ou desligar por empresa. */
+export const MODULOS_DISPONIVEIS: ModuloVertical[] = [...TODOS_OS_MODULOS];
+
+export const ROTULOS_DOS_MODULOS: Record<ModuloVertical, string> = {
+  clientes: 'Clientes',
+  agenda: 'Agenda',
+  vendas: 'Vendas (funil)',
+  mensagens: 'Mensagens e canais',
+  financeiro: 'Financeiro e estoque',
+  ia: 'Atendente IA',
+};
+
+/**
+ * Módulos que a empresa realmente usa.
+ * Lista da empresa válida -> vale a lista dela. Vazia, ausente ou inválida -> padrão do setor.
+ */
+export function modulosEfetivos(vertical: VerticalDefinition, ativados: unknown): ModuloVertical[] {
+  if (!Array.isArray(ativados)) return vertical.modulos;
+  const validos = MODULOS_DISPONIVEIS.filter((modulo) => ativados.includes(modulo));
+  return validos.length > 0 ? validos : vertical.modulos;
+}
+
+/** A mesma vertical, com os módulos da empresa no lugar dos do setor. */
+export function comModulosDaEmpresa(vertical: VerticalDefinition, ativados: unknown): VerticalDefinition {
+  if (!Array.isArray(ativados)) return vertical;
+  return { ...vertical, modulos: modulosEfetivos(vertical, ativados) };
+}

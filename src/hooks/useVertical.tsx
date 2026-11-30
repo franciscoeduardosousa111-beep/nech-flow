@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useSession } from '../app/SessionProvider';
-import { DEFAULT_VERTICAL, isVerticalKey, verticals, type VerticalDefinition, type VerticalKey } from '../config/verticals';
+import { DEFAULT_VERTICAL, comModulosDaEmpresa, isVerticalKey, verticals, type VerticalDefinition, type VerticalKey } from '../config/verticals';
 
 const STORAGE_KEY = 'nech_flow_vertical';
 
@@ -42,5 +42,9 @@ export function useVertical(): {
     }
   };
 
-  return { key, data: verticals[key], isFromCompany, setDemoVertical };
+  // Módulos ligados pelo SuperAdmin para esta empresa (vazio = padrão do setor).
+  const companyModules = isAuthenticatedWorkspace ? activeWorkspace?.company?.enabled_modules : undefined;
+  const data = useMemo(() => comModulosDaEmpresa(verticals[key], companyModules), [key, companyModules]);
+
+  return { key, data, isFromCompany, setDemoVertical };
 }

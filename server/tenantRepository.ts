@@ -104,6 +104,7 @@ import {
   validateCompanySettingsPatch,
   type CompanySettingsUpdate,
 } from './companySettings';
+import { validateEnabledModules } from './companyModules';
 import {
   generatePublicWidgetId,
   normalizeAllowedOrigins,
@@ -840,6 +841,7 @@ export async function updateCompanyAdmin(
     trial_ends_at?: string | null;
     monthly_ai_requests_limit?: number;
     monthly_tokens_limit?: number;
+    enabled_modules?: unknown;
   }
 ): Promise<CompanyRecord> {
   assertSuperAdminActor(actor);
@@ -889,6 +891,12 @@ export async function updateCompanyAdmin(
     patch.monthly_tokens_limit >= 10000
   ) {
     updateFields.monthly_tokens_limit = Math.round(patch.monthly_tokens_limit);
+  }
+
+  if ('enabled_modules' in patch) {
+    const modules = validateEnabledModules(patch.enabled_modules);
+    if (modules.ok === false) throw new TenantAccessError(400, modules.code, modules.message);
+    updateFields.enabled_modules = modules.value;
   }
 
   if (Object.keys(updateFields).length === 0) {
