@@ -41,7 +41,8 @@
     "test:modules-guard": "vitest run tests/moduleGuard.test.ts",
     "test:module-prices": "vitest run tests/modulePrices.test.ts",
     "test:company-selector": "vitest run tests/companySelector.test.ts",
-    "test:demo": "vitest run tests/demoSectors.test.ts"
+    "test:demo": "vitest run tests/demoSectors.test.ts",
+    "test:demo-data": "vitest run tests/demoSampleData.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
