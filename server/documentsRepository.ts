@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
-import { assertCompanyScope } from './tenantRepository';
+import { assertCompanyScope, TenantAccessError } from './tenantRepository';
+import { canEditDocument, type DocumentStatus } from './documents';
 
 const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
 const SUPABASE_ANON = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '';
@@ -69,9 +70,39 @@ export async function updateDocument(
 ) {
   assertCompanyScope(actor, companyId, ['company_admin', 'company_agent']);
   const db = client(token);
+
+  // Busque o status atual do documento antes de atualizar
+  const { data: existingDoc, error: fetchError } = await db
+    .from('documents')
+    .select('status')
+    .eq('company_id', companyId)
+    .eq('id', documentId)
+    .maybeSingle();
+
+  if (fetchError) throw fetchError;
+  if (!existingDoc) {
+    throw new TenantAccessError(404, 'DOCUMENT_NOT_FOUND', 'Documento não encontrado.');
+  }
+
+  // Verifique se o documento pode ser editado
+  const canEdit = canEditDocument(existingDoc.status as DocumentStatus);
+  if (!canEdit) {
+    throw new TenantAccessError(409, 'DOCUMENT_SIGNED', 'Documento assinado não pode ser alterado.');
+  }
+
+  // Impedindo alteração do status para 'signed' no update via .neq
+  const updatedPatch = {
+    ...patch,
+    status: patch.status as any,
+  };
+  // Removemos o status patch se for 'signed' para o .neq na query
+  const patchToApply = updatedPatch.status === 'signed'
+    ? { ...updatedPatch, status: existingDoc.status }
+    : updatedPatch;
+
   const { data, error } = await db
     .from('documents')
-    .update(patch)
+    .update(patchToApply)
     .eq('company_id', companyId)
     .eq('id', documentId)
     .select('*')

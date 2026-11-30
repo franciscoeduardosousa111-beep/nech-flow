@@ -31,7 +31,8 @@
     "test:f8": "tsx tests/f8.test.ts",
     "test:f10": "tsx tests/f10.test.ts",
     "test:questionnaires": "vitest run tests/questionnaires.test.ts",
-    "test:documents": "vitest run tests/documents.test.ts"
+    "test:documents": "vitest run tests/documents.test.ts",
+    "test:whatsapp": "vitest run tests/whatsapp.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

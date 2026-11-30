@@ -22,6 +22,10 @@ function isStr(v: unknown): v is string {
   return typeof v === 'string';
 }
 
+export function canEditDocument(status: DocumentStatus): boolean {
+  return status !== 'signed';
+}
+
 export function validateDocumentCreate(
   body: unknown,
 ): { ok: true; value: DocumentInput } | { ok: false; error: string } {

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   validateDocumentCreate, validateDocumentUpdate,
-  DOCUMENT_TYPES, DOCUMENT_STATUSES,
+  DOCUMENT_TYPES, DOCUMENT_STATUSES, canEditDocument,
 } from '../server/documents.js';
 
 describe('validateDocumentCreate', () => {
@@ -17,6 +17,12 @@ describe('validateDocumentCreate', () => {
       expect(validateDocumentCreate({ ...base, type: t }).ok).toBe(true);
     }
   });
+});
+
+describe('canEditDocument', () => {
+  it('retorna true para rascunho', () => { expect(canEditDocument('draft')).toBe(true); });
+  it('retorna true para emitido', () => { expect(canEditDocument('issued')).toBe(true); });
+  it('retorna false para signed', () => { expect(canEditDocument('signed')).toBe(false); });
 });
 
 describe('validateDocumentUpdate', () => {

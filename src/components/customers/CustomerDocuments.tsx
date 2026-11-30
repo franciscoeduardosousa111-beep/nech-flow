@@ -132,6 +132,12 @@ function DocumentEditor({
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // Um documento assinado não pode ser editado
+  const locked = readOnly || doc?.status === 'signed';
+
+  // Mensagem de aviso para documentos assinados
+  const warningMessage = doc?.status === 'signed' ? 'Documento assinado: não pode mais ser alterado.' : '';
+
   const save = async () => {
     if (!title.trim()) { setErr('Título obrigatório'); return; }
     setBusy(true); setErr(null);
@@ -145,6 +151,11 @@ function DocumentEditor({
         });
         onBack();
         return;
+      }
+      // Confirmação antes de assinar
+      if (status === 'signed') {
+        const confirmed = window.confirm('Depois de assinado, o documento não poderá ser alterado. Continuar?');
+        if (!confirmed) return;
       }
       await documentsApi.update(authToken, companyId, doc!.id, {
         title,
@@ -166,19 +177,20 @@ function DocumentEditor({
       <h3 className="font-semibold">{isNew ? 'Novo' : 'Editar'} · {DOCUMENT_TYPE_LABELS[theType]}</h3>
       {err && <div className="rounded border border-red-300 bg-red-50 p-2 text-sm text-red-700">{err}</div>}
       <input className="w-full rounded border p-2" placeholder="Título"
-        value={title} onChange={e => setTitle(e.target.value)} disabled={readOnly} />
+        value={title} onChange={e => setTitle(e.target.value)} disabled={locked} />
       <textarea className="w-full rounded border p-2 font-mono text-sm" rows={12}
-        placeholder="Conteúdo" value={content} onChange={e => setContent(e.target.value)} disabled={readOnly} />
+        placeholder="Conteúdo" value={content} onChange={e => setContent(e.target.value)} disabled={locked} />
       <input className="w-full rounded border p-2" placeholder="Emitido por"
-        value={issuedBy} onChange={e => setIssuedBy(e.target.value)} disabled={readOnly} />
+        value={issuedBy} onChange={e => setIssuedBy(e.target.value)} disabled={locked} />
       {!isNew && (
-        <select className="rounded border p-2" value={status} onChange={e => setStatus(e.target.value as any)} disabled={readOnly}>
+        <select className="rounded border p-2" value={status} onChange={e => setStatus(e.target.value as any)} disabled={locked}>
           <option value="draft">Rascunho</option>
           <option value="issued">Emitido</option>
           <option value="signed">Assinado</option>
         </select>
       )}
-      {!readOnly && (
+      {warningMessage && <div className="rounded border border-red-300 bg-red-50 p-2 text-sm text-red-700">{warningMessage}</div>}
+      {!locked && (
         <button disabled={busy} onClick={save} className="rounded bg-slate-900 px-4 py-2 text-white disabled:opacity-50">
           {busy ? 'Salvando…' : 'Salvar'}
         </button>

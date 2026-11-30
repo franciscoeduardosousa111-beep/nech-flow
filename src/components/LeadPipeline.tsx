@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { LeadItem, LeadTemperature, BusinessConfig } from '../types';
 import { Avatar } from './ui/Avatar';
+import { buildLeadWhatsAppLink } from '../lib/leadWhatsApp';
 
 const formatMoney = (value: number) =>
   new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
@@ -244,6 +245,27 @@ export function LeadPipeline({
                           )}
                         </span>
                         <div className="flex items-center gap-1">
+                          {/* Link WhatsApp - usa buildLeadWhatsAppLink em vez de montar manualmente */}
+                          {lead.telefone && (
+                            <a
+                              href={
+                                (() => {
+                                  const link = buildLeadWhatsAppLink(
+                                    lead.telefone,
+                                    `Olá ${lead.nome}! Tudo bem? Vi que você estava conversando com nosso robô comercial sobre ${lead.produtoInteresse || businessConfig.nicho}. Podemos finalizar seu pedido?`
+                                  );
+                                  return link || '';
+                                })()
+                              }
+                              target="_blank"
+                              rel="noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              className="p-1 text-emerald-600 hover:text-emerald-700 transition-colors"
+                              title="Chamar no WhatsApp"
+                            >
+                              <PhoneCall className="w-3.5 h-3.5" />
+                            </a>
+                          )}
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
@@ -254,18 +276,6 @@ export function LeadPipeline({
                           >
                             <Trash2 className="w-3 h-3" />
                           </button>
-                          <a
-                            href={`https://wa.me/55${(lead.telefone || businessConfig.whatsapp).replace(/\D/g, '')}?text=${encodeURIComponent(
-                              `Olá ${lead.nome}! Tudo bem? Vi que você estava conversando com nosso robô comercial sobre ${lead.produtoInteresse || businessConfig.nicho}. Podemos finalizar seu pedido?`
-                            )}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            className="p-1 text-emerald-600 hover:text-emerald-700 transition-colors"
-                            title="Chamar no WhatsApp"
-                          >
-                            <PhoneCall className="w-3.5 h-3.5" />
-                          </a>
                         </div>
                       </div>
                     </div>
@@ -336,16 +346,28 @@ export function LeadPipeline({
                 <Trash2 className="w-3.5 h-3.5" /> Excluir Lead
               </button>
 
-              <a
-                href={`https://wa.me/55${(selectedLead.telefone || businessConfig.whatsapp).replace(/\D/g, '')}?text=${encodeURIComponent(
-                  `Olá ${selectedLead.nome}! Aqui é da ${businessConfig.nomeEmpresa}. Vi que você estava interessado em ${selectedLead.produtoInteresse}. Como posso te ajudar a concluir?`
-                )}`}
-                target="_blank"
-                rel="noreferrer"
-                className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl flex items-center gap-1.5 shadow-sm"
-              >
-                <PhoneCall className="w-3.5 h-3.5" /> Abrir Conversa no WhatsApp
-              </a>
+              {selectedLead.telefone ? (
+                <a
+                  href={
+                    (() => {
+                      const link = buildLeadWhatsAppLink(
+                        selectedLead.telefone,
+                        `Olá ${selectedLead.nome}! Aqui é da ${businessConfig.nomeEmpresa}. Vi que você estava interessado em ${selectedLead.produtoInteresse}. Como posso te ajudar a concluir?`
+                      );
+                      return link || '';
+                    })()
+                  }
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl flex items-center gap-1.5 shadow-sm"
+                >
+                  <PhoneCall className="w-3.5 h-3.5" /> Abrir Conversa no WhatsApp
+                </a>
+              ) : (
+                <span className="text-xs px-2 py-0.5 rounded-full bg-gray-200 text-gray-500 font-semibold">
+                  Lead sem telefone válido
+                </span>
+              )}
             </div>
           </div>
         </div>
