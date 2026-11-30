@@ -1227,32 +1227,18 @@ async function resolveTargetBusinessConfigForAi(
   return { config: sandboxConfig, isRealCompany: false };
 }
 
-// Health & safe AI + database status check (never exposes secrets)
-app.get('/api/health', (_req, res) => {
-  const dbStatus = getSupabaseStatus();
-  const aiConfigured = Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim());
-  if (isSandboxDisabled()) {
-    return res.json({
-      status: 'ok',
-      time: new Date().toISOString(),
-      environment: 'production_hardened',
-      authImplemented: true,
-      authConfigured: dbStatus.configured,
-      aiConfigured,
-    });
-  }
-  return res.json({
-    status: 'ok',
-    time: new Date().toISOString(),
-    environment: 'phase_8_hardened',
-    authImplemented: true,
-    authConfigured: dbStatus.configured,
-    aiConfigured,
-    models: [...CANDIDATE_GEMINI_MODELS],
-    recentAiErrorsCount: recentAiErrors.length,
-    recentAiErrors: recentAiErrors.slice(0, 5),
-    database: dbStatus,
+// Health check for Railway (no auth, no same-origin guard, rate limited)
+const healthRateLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 60, name: 'health' });
+
+app.get('/api/health', healthRateLimiter, (req, res) => {
+  const ip = getClientIp({
+    headers: req.headers as Record<string, string | string[] | undefined>,
+    remoteAddress: req.socket.remoteAddress,
+    reqIp: req.ip,
+    onVercel: Boolean(process.env.VERCEL),
+    trustedProxyHops: Number(process.env.TRUSTED_PROXY_HOPS) || 0,
   });
+  return res.json({ status: 'ok', ip });
 });
 
 // Sanitized technical health snapshot (requires SuperAdmin in production or configured Supabase)
