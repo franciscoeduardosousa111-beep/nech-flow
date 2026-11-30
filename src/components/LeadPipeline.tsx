@@ -246,26 +246,25 @@ export function LeadPipeline({
                         </span>
                         <div className="flex items-center gap-1">
                           {/* Link WhatsApp - usa buildLeadWhatsAppLink em vez de montar manualmente */}
-                          {lead.telefone && (
-                            <a
-                              href={
-                                (() => {
-                                  const link = buildLeadWhatsAppLink(
-                                    lead.telefone,
-                                    `Olá ${lead.nome}! Tudo bem? Vi que você estava conversando com nosso robô comercial sobre ${lead.produtoInteresse || businessConfig.nicho}. Podemos finalizar seu pedido?`
-                                  );
-                                  return link || '';
-                                })()
-                              }
-                              target="_blank"
-                              rel="noreferrer"
-                              onClick={(e) => e.stopPropagation()}
-                              className="p-1 text-emerald-600 hover:text-emerald-700 transition-colors"
-                              title="Chamar no WhatsApp"
-                            >
-                              <PhoneCall className="w-3.5 h-3.5" />
-                            </a>
-                          )}
+                          {(() => {
+  const link = buildLeadWhatsAppLink(
+    lead.telefone,
+    `Olá ${lead.nome}! Tudo bem? Vi que você estava conversando com nosso robô comercial sobre ${lead.produtoInteresse || businessConfig.nicho}. Podemos finalizar seu pedido?`
+  );
+  if (!link) return null;
+  return (
+    <a
+      href={link}
+      target="_blank"
+      rel="noreferrer"
+      onClick={(e) => e.stopPropagation()}
+      className="p-1 text-emerald-600 hover:text-emerald-700 transition-colors"
+      title="Chamar no WhatsApp"
+    >
+      <PhoneCall className="w-3.5 h-3.5" />
+    </a>
+  );
+})()}
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
@@ -346,28 +345,26 @@ export function LeadPipeline({
                 <Trash2 className="w-3.5 h-3.5" /> Excluir Lead
               </button>
 
-              {selectedLead.telefone ? (
-                <a
-                  href={
-                    (() => {
-                      const link = buildLeadWhatsAppLink(
-                        selectedLead.telefone,
-                        `Olá ${selectedLead.nome}! Aqui é da ${businessConfig.nomeEmpresa}. Vi que você estava interessado em ${selectedLead.produtoInteresse}. Como posso te ajudar a concluir?`
-                      );
-                      return link || '';
-                    })()
-                  }
-                  target="_blank"
-                  rel="noreferrer"
-                  className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl flex items-center gap-1.5 shadow-sm"
-                >
-                  <PhoneCall className="w-3.5 h-3.5" /> Abrir Conversa no WhatsApp
-                </a>
-              ) : (
-                <span className="text-xs px-2 py-0.5 rounded-full bg-gray-200 text-gray-500 font-semibold">
-                  Lead sem telefone válido
-                </span>
-              )}
+              {(() => {
+  const link = buildLeadWhatsAppLink(
+    selectedLead.telefone,
+    `Olá ${selectedLead.nome}! Aqui é da ${businessConfig.nomeEmpresa}. Vi que você estava interessado em ${selectedLead.produtoInteresse}. Como posso te ajudar a concluir?`
+  );
+  return link ? (
+    <a
+      href={link}
+      target="_blank"
+      rel="noreferrer"
+      className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl flex items-center gap-1.5 shadow-sm"
+    >
+      <PhoneCall className="w-3.5 h-3.5" /> Abrir Conversa no WhatsApp
+    </a>
+  ) : (
+    <span className="text-xs px-2 py-0.5 rounded-full bg-gray-200 text-gray-500 font-semibold">
+      Lead sem telefone válido
+    </span>
+  );
+})()}
             </div>
           </div>
         </div>

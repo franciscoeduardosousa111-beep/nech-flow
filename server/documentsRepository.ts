@@ -90,21 +90,12 @@ export async function updateDocument(
     throw new TenantAccessError(409, 'DOCUMENT_SIGNED', 'Documento assinado não pode ser alterado.');
   }
 
-  // Impedindo alteração do status para 'signed' no update via .neq
-  const updatedPatch = {
-    ...patch,
-    status: patch.status as any,
-  };
-  // Removemos o status patch se for 'signed' para o .neq na query
-  const patchToApply = updatedPatch.status === 'signed'
-    ? { ...updatedPatch, status: existingDoc.status }
-    : updatedPatch;
-
   const { data, error } = await db
     .from('documents')
-    .update(patchToApply)
+    .update(patch)
     .eq('company_id', companyId)
     .eq('id', documentId)
+    .neq('status', 'signed')
     .select('*')
     .single();
   if (error) throw error;
