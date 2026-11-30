@@ -31,6 +31,7 @@ import { listDemoSectors, buildSectorOverview, parseDemoSector, MODULOS_EXTRA_NA
 import { MODULO_DESCRICOES, MODULOS_ORDEM, ModuloChave } from '../demo/moduleDescriptions';
 import { verticals } from '../config/verticals';
 import { DemoPreview } from '../demo/DemoPreview';
+import { DemoModulePreviews } from '../demo/DemoModulePreviews';
 
 /** URL de contato — string vazia para não exibir o botão até ser preenchida. */
 const DEMO_CONTACT_URL = '';
@@ -299,6 +300,9 @@ export const Route = createFileRoute('/demonstracao')({
 
             {/* Prévia prática — dados de exemplo do setor */}
             <DemoPreview setor={selectedSector} />
+
+            {/* Prévias dos módulos Vendas, Mensagens e IA */}
+            <DemoModulePreviews setor={selectedSector} />
 
             {/* Módulos incluídos */}
             {modulosInclusos.length > 0 && (

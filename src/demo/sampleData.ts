@@ -91,9 +91,8 @@ function buildSampleForSector(chave: VerticalKey): SectorSampleData {
     { nome: 'Ana Costa', resumo: 'Última consulta há 30 dias', situacao: 'Ativo' as SituacaoCliente },
     { nome: 'Carlos Oliveira', resumo: 'Retorno marcado para amanhã', situacao: 'Ativo' as SituacaoCliente },
   ];
-  const clientes: ClienteExemplo[] = clientesBase.map((c, i) => ({
+  const clientes: ClienteExemplo[] = clientesBase.map((c) => ({
     ...c,
-    nome: `${c.nome} ${i + 1}`,
     resumo: `${c.resumo} (${clienteLabel})`,
   }));
 
@@ -104,25 +103,25 @@ function buildSampleForSector(chave: VerticalKey): SectorSampleData {
     agenda = [
       {
         hora: '09:00',
-        cliente: 'Maria Silva 1',
+        cliente: 'Maria Silva',
         descricao: `${agendamentoLabel} inicial`,
         profissional: `${profissionalLabel} Dr. Alves`,
       },
       {
         hora: '11:30',
-        cliente: 'João Santos 2',
+        cliente: 'João Santos',
         descricao: `${agendamentoLabel} de retorno`,
         profissional: `${profissionalLabel} Dra. Beatriz`,
       },
       {
         hora: '15:00',
-        cliente: 'Ana Costa 3',
+        cliente: 'Ana Costa',
         descricao: `${agendamentoLabel} de avaliação`,
         profissional: `${profissionalLabel} Dr. Carlos`,
       },
       {
         hora: '10:00',
-        cliente: 'Carlos Oliveira 4',
+        cliente: 'Carlos Oliveira',
         descricao: `${agendamentoLabel} de acompanhamento`,
         profissional: `${profissionalLabel} Dra. Daniela`,
       },
@@ -131,8 +130,8 @@ function buildSampleForSector(chave: VerticalKey): SectorSampleData {
 
   // ---- Financeiro (3 entradas, 2 saídas, 3 estoque) ----
   const entradas: LancamentoExemplo[] = [
-    { tipo: 'entrada', descricao: `Receita de ${agendamentoLabel.toLowerCase()} — Maria Silva 1`, valorCentavos: 25000 },
-    { tipo: 'entrada', descricao: `Receita de ${agendamentoLabel.toLowerCase()} — João Santos 2`, valorCentavos: 18000 },
+    { tipo: 'entrada', descricao: `Receita de ${agendamentoLabel.toLowerCase()} — Maria Silva`, valorCentavos: 25000 },
+    { tipo: 'entrada', descricao: `Receita de ${agendamentoLabel.toLowerCase()} — João Santos`, valorCentavos: 18000 },
     { tipo: 'entrada', descricao: 'Venda de produto — Clareamento dental', valorCentavos: 35000 },
   ];
   const saidas: LancamentoExemplo[] = [
@@ -166,22 +165,22 @@ function buildSampleForSector(chave: VerticalKey): SectorSampleData {
 const SECTOR_OVERRIDES: Partial<Record<VerticalKey, Partial<SectorSampleData>>> = {
   medicina: {
     clientes: [
-      { nome: 'Roberto Lima 1', resumo: 'Check-up anual agendado', situacao: 'Novo' },
-      { nome: 'Fernanda Rocha 2', resumo: 'Hipertensão controlada', situacao: 'Em acompanhamento' },
-      { nome: 'Paulo Mendes 3', resumo: 'Retorno de exames', situacao: 'Ativo' },
-      { nome: 'Juliana Alves 4', resumo: 'Vacinação em dia', situacao: 'Ativo' },
+      { nome: 'Roberto Lima', resumo: 'Check-up anual agendado', situacao: 'Novo' },
+      { nome: 'Fernanda Rocha', resumo: 'Hipertensão controlada', situacao: 'Em acompanhamento' },
+      { nome: 'Paulo Mendes', resumo: 'Retorno de exames', situacao: 'Ativo' },
+      { nome: 'Juliana Alves', resumo: 'Vacinação em dia', situacao: 'Ativo' },
     ],
     agenda: [
-      { hora: '08:00', cliente: 'Roberto Lima 1', descricao: 'Consulta de rotina', profissional: 'Médico Dr. Cardoso' },
-      { hora: '10:30', cliente: 'Fernanda Rocha 2', descricao: 'Consulta de retorno', profissional: 'Médico Dra. Souza' },
-      { hora: '14:00', cliente: 'Paulo Mendes 3', descricao: 'Consulta para resultados', profissional: 'Médico Dr. Oliveira' },
-      { hora: '09:00', cliente: 'Juliana Alves 4', descricao: 'Consulta de acompanhamento', profissional: 'Médico Dra. Lima' },
+      { hora: '08:00', cliente: 'Roberto Lima', descricao: 'Consulta de rotina', profissional: 'Médico Dr. Cardoso' },
+      { hora: '10:30', cliente: 'Fernanda Rocha', descricao: 'Consulta de retorno', profissional: 'Médico Dra. Souza' },
+      { hora: '14:00', cliente: 'Paulo Mendes', descricao: 'Consulta para resultados', profissional: 'Médico Dr. Oliveira' },
+      { hora: '09:00', cliente: 'Juliana Alves', descricao: 'Consulta de acompanhamento', profissional: 'Médico Dra. Lima' },
     ],
     financeiro: {
       entradas: [
-        { tipo: 'entrada', descricao: 'Consulta particular — Roberto Lima 1', valorCentavos: 30000 },
-        { tipo: 'entrada', descricao: 'Consulta convênio — Fernanda Rocha 2', valorCentavos: 15000 },
-        { tipo: 'entrada', descricao: 'Exames laboratoriais — Paulo Mendes 3', valorCentavos: 22000 },
+        { tipo: 'entrada', descricao: 'Consulta particular — Roberto Lima', valorCentavos: 30000 },
+        { tipo: 'entrada', descricao: 'Consulta convênio — Fernanda Rocha', valorCentavos: 15000 },
+        { tipo: 'entrada', descricao: 'Exames laboratoriais — Paulo Mendes', valorCentavos: 22000 },
       ],
       saidas: [
         { tipo: 'saida', descricao: 'Material de escritório — Receituários', valorCentavos: 8000 },
@@ -199,22 +198,22 @@ const SECTOR_OVERRIDES: Partial<Record<VerticalKey, Partial<SectorSampleData>>> 
   },
   veterinaria: {
     clientes: [
-      { nome: 'Tutor: Carlos / Pet: Rex 1', resumo: 'Vacinação anual', situacao: 'Novo' },
-      { nome: 'Tutor: Ana / Pet: Mimi 2', resumo: 'Tratamento dermatológico', situacao: 'Em acompanhamento' },
-      { nome: 'Tutor: Pedro / Pet: Thor 3', resumo: 'Castração agendada', situacao: 'Ativo' },
-      { nome: 'Tutor: Lucia / Pet: Luna 4', resumo: 'Check-up geriátrico', situacao: 'Ativo' },
+      { nome: 'Carlos (pet: Rex)', resumo: 'Vacinação anual', situacao: 'Novo' },
+      { nome: 'Ana (pet: Mimi)', resumo: 'Tratamento dermatológico', situacao: 'Em acompanhamento' },
+      { nome: 'Pedro (pet: Thor)', resumo: 'Castração agendada', situacao: 'Ativo' },
+      { nome: 'Lucia (pet: Luna)', resumo: 'Check-up geriátrico', situacao: 'Ativo' },
     ],
     agenda: [
-      { hora: '09:30', cliente: 'Tutor: Carlos / Pet: Rex 1', descricao: 'Consulta de vacinação', profissional: 'Veterinário Dr. Mendes' },
-      { hora: '11:00', cliente: 'Tutor: Ana / Pet: Mimi 2', descricao: 'Retorno dermatologia', profissional: 'Veterinária Dra. Costa' },
-      { hora: '16:00', cliente: 'Tutor: Pedro / Pet: Thor 3', descricao: 'Pré-operatório castração', profissional: 'Veterinário Dr. Silva' },
-      { hora: '10:00', cliente: 'Tutor: Lucia / Pet: Luna 4', descricao: 'Check-up geriátrico', profissional: 'Veterinária Dra. Santos' },
+      { hora: '09:30', cliente: 'Carlos (pet: Rex)', descricao: 'Consulta de vacinação', profissional: 'Veterinário Dr. Mendes' },
+      { hora: '11:00', cliente: 'Ana (pet: Mimi)', descricao: 'Retorno dermatologia', profissional: 'Veterinária Dra. Costa' },
+      { hora: '16:00', cliente: 'Pedro (pet: Thor)', descricao: 'Pré-operatório castração', profissional: 'Veterinário Dr. Silva' },
+      { hora: '10:00', cliente: 'Lucia (pet: Luna)', descricao: 'Check-up geriátrico', profissional: 'Veterinária Dra. Santos' },
     ],
     financeiro: {
       entradas: [
-        { tipo: 'entrada', descricao: 'Vacina V8 — Rex 1', valorCentavos: 12000 },
-        { tipo: 'entrada', descricao: 'Tratamento pele — Mimi 2', valorCentavos: 45000 },
-        { tipo: 'entrada', descricao: 'Castração — Thor 3', valorCentavos: 35000 },
+        { tipo: 'entrada', descricao: 'Vacina V8 — Rex', valorCentavos: 12000 },
+        { tipo: 'entrada', descricao: 'Tratamento pele — Mimi', valorCentavos: 45000 },
+        { tipo: 'entrada', descricao: 'Castração — Thor', valorCentavos: 35000 },
       ],
       saidas: [
         { tipo: 'saida', descricao: 'Medicamentos — Antibiótico injetável', valorCentavos: 18000 },
@@ -232,22 +231,22 @@ const SECTOR_OVERRIDES: Partial<Record<VerticalKey, Partial<SectorSampleData>>> 
   },
   fisioterapia: {
     clientes: [
-      { nome: 'Marcos Paulo 1', resumo: 'Pós-operatório joelho', situacao: 'Em acompanhamento' },
-      { nome: 'Beatriz Souza 2', resumo: 'Dor lombar crônica', situacao: 'Ativo' },
-      { nome: 'Ricardo Alves 3', resumo: 'Reabilitação ombro', situacao: 'Novo' },
-      { nome: 'Carla Mendes 4', resumo: 'Fisioterapia preventiva', situacao: 'Ativo' },
+      { nome: 'Marcos Paulo', resumo: 'Pós-operatório joelho', situacao: 'Em acompanhamento' },
+      { nome: 'Beatriz Souza', resumo: 'Dor lombar crônica', situacao: 'Ativo' },
+      { nome: 'Ricardo Alves', resumo: 'Reabilitação ombro', situacao: 'Novo' },
+      { nome: 'Carla Mendes', resumo: 'Fisioterapia preventiva', situacao: 'Ativo' },
     ],
     agenda: [
-      { hora: '07:30', cliente: 'Marcos Paulo 1', descricao: 'Sessão de fortalecimento', profissional: 'Fisioterapeuta Dr. Ribeiro' },
-      { hora: '10:00', cliente: 'Beatriz Souza 2', descricao: 'Sessão de alongamento', profissional: 'Fisioterapeuta Dra. Fernandes' },
-      { hora: '14:30', cliente: 'Ricardo Alves 3', descricao: 'Avaliação inicial', profissional: 'Fisioterapeuta Dr. Gomes' },
-      { hora: '08:00', cliente: 'Carla Mendes 4', descricao: 'Sessão de manutenção', profissional: 'Fisioterapeuta Dra. Lima' },
+      { hora: '07:30', cliente: 'Marcos Paulo', descricao: 'Sessão de fortalecimento', profissional: 'Fisioterapeuta Dr. Ribeiro' },
+      { hora: '10:00', cliente: 'Beatriz Souza', descricao: 'Sessão de alongamento', profissional: 'Fisioterapeuta Dra. Fernandes' },
+      { hora: '14:30', cliente: 'Ricardo Alves', descricao: 'Avaliação inicial', profissional: 'Fisioterapeuta Dr. Gomes' },
+      { hora: '08:00', cliente: 'Carla Mendes', descricao: 'Sessão de manutenção', profissional: 'Fisioterapeuta Dra. Lima' },
     ],
     financeiro: {
       entradas: [
-        { tipo: 'entrada', descricao: 'Sessão particular — Marcos Paulo 1', valorCentavos: 18000 },
-        { tipo: 'entrada', descricao: 'Pacote 10 sessões — Beatriz Souza 2', valorCentavos: 150000 },
-        { tipo: 'entrada', descricao: 'Avaliação — Ricardo Alves 3', valorCentavos: 20000 },
+        { tipo: 'entrada', descricao: 'Sessão particular — Marcos Paulo', valorCentavos: 18000 },
+        { tipo: 'entrada', descricao: 'Pacote 10 sessões — Beatriz Souza', valorCentavos: 150000 },
+        { tipo: 'entrada', descricao: 'Avaliação — Ricardo Alves', valorCentavos: 20000 },
       ],
       saidas: [
         { tipo: 'saida', descricao: 'Equipamento — Bola suíça', valorCentavos: 12000 },
@@ -265,22 +264,22 @@ const SECTOR_OVERRIDES: Partial<Record<VerticalKey, Partial<SectorSampleData>>> 
   },
   psicologia: {
     clientes: [
-      { nome: 'Adriana Costa 1', resumo: 'Primeira sessão agendada', situacao: 'Novo' },
-      { nome: 'Felipe Rocha 2', resumo: 'Terapia em andamento', situacao: 'Em acompanhamento' },
-      { nome: 'Gabriela Lima 3', resumo: 'Alta programada', situacao: 'Ativo' },
-      { nome: 'Henrique Alves 4', resumo: 'Retorno após férias', situacao: 'Ativo' },
+      { nome: 'Adriana Costa', resumo: 'Primeira sessão agendada', situacao: 'Novo' },
+      { nome: 'Felipe Rocha', resumo: 'Terapia em andamento', situacao: 'Em acompanhamento' },
+      { nome: 'Gabriela Lima', resumo: 'Alta programada', situacao: 'Ativo' },
+      { nome: 'Henrique Alves', resumo: 'Retorno após férias', situacao: 'Ativo' },
     ],
     agenda: [
-      { hora: '18:00', cliente: 'Adriana Costa 1', descricao: 'Sessão inicial', profissional: 'Psicólogo Dr. Martins' },
-      { hora: '19:30', cliente: 'Felipe Rocha 2', descricao: 'Sessão semanal', profissional: 'Psicólogo Dra. Pereira' },
-      { hora: '17:00', cliente: 'Gabriela Lima 3', descricao: 'Sessão de encerramento', profissional: 'Psicólogo Dr. Souza' },
-      { hora: '18:00', cliente: 'Henrique Alves 4', descricao: 'Retorno de terapia', profissional: 'Psicólogo Dra. Oliveira' },
+      { hora: '18:00', cliente: 'Adriana Costa', descricao: 'Sessão inicial', profissional: 'Psicólogo Dr. Martins' },
+      { hora: '19:30', cliente: 'Felipe Rocha', descricao: 'Sessão semanal', profissional: 'Psicólogo Dra. Pereira' },
+      { hora: '17:00', cliente: 'Gabriela Lima', descricao: 'Sessão de encerramento', profissional: 'Psicólogo Dr. Souza' },
+      { hora: '18:00', cliente: 'Henrique Alves', descricao: 'Retorno de terapia', profissional: 'Psicólogo Dra. Oliveira' },
     ],
     financeiro: {
       entradas: [
-        { tipo: 'entrada', descricao: 'Sessão particular — Adriana Costa 1', valorCentavos: 25000 },
-        { tipo: 'entrada', descricao: 'Pacote mensal — Felipe Rocha 2', valorCentavos: 80000 },
-        { tipo: 'entrada', descricao: 'Sessão convênio — Gabriela Lima 3', valorCentavos: 12000 },
+        { tipo: 'entrada', descricao: 'Sessão particular — Adriana Costa', valorCentavos: 25000 },
+        { tipo: 'entrada', descricao: 'Pacote mensal — Felipe Rocha', valorCentavos: 80000 },
+        { tipo: 'entrada', descricao: 'Sessão convênio — Gabriela Lima', valorCentavos: 12000 },
       ],
       saidas: [
         { tipo: 'saida', descricao: 'Material didático — Livros terapia', valorCentavos: 15000 },
@@ -298,22 +297,22 @@ const SECTOR_OVERRIDES: Partial<Record<VerticalKey, Partial<SectorSampleData>>> 
   },
   estetica: {
     clientes: [
-      { nome: 'Vanessa Silva 1', resumo: 'Limpeza de pele agendada', situacao: 'Novo' },
-      { nome: 'Juliana Santos 2', resumo: 'Tratamento de manchas', situacao: 'Em acompanhamento' },
-      { nome: 'Amanda Costa 3', resumo: 'Preenchimento labial', situacao: 'Ativo' },
-      { nome: 'Camila Oliveira 4', resumo: 'Depilação a laser', situacao: 'Ativo' },
+      { nome: 'Vanessa Silva', resumo: 'Limpeza de pele agendada', situacao: 'Novo' },
+      { nome: 'Juliana Santos', resumo: 'Tratamento de manchas', situacao: 'Em acompanhamento' },
+      { nome: 'Amanda Costa', resumo: 'Preenchimento labial', situacao: 'Ativo' },
+      { nome: 'Camila Oliveira', resumo: 'Depilação a laser', situacao: 'Ativo' },
     ],
     agenda: [
-      { hora: '10:00', cliente: 'Vanessa Silva 1', descricao: 'Agendamento de limpeza', profissional: 'Profissional Dra. Alves' },
-      { hora: '13:30', cliente: 'Juliana Santos 2', descricao: 'Agendamento de peeling', profissional: 'Profissional Dr. Rocha' },
-      { hora: '16:00', cliente: 'Amanda Costa 3', descricao: 'Agendamento de preenchimento', profissional: 'Profissional Dra. Mendes' },
-      { hora: '11:00', cliente: 'Camila Oliveira 4', descricao: 'Agendamento de laser', profissional: 'Profissional Dr. Souza' },
+      { hora: '10:00', cliente: 'Vanessa Silva', descricao: 'Agendamento de limpeza', profissional: 'Profissional Dra. Alves' },
+      { hora: '13:30', cliente: 'Juliana Santos', descricao: 'Agendamento de peeling', profissional: 'Profissional Dr. Rocha' },
+      { hora: '16:00', cliente: 'Amanda Costa', descricao: 'Agendamento de preenchimento', profissional: 'Profissional Dra. Mendes' },
+      { hora: '11:00', cliente: 'Camila Oliveira', descricao: 'Agendamento de laser', profissional: 'Profissional Dr. Souza' },
     ],
     financeiro: {
       entradas: [
-        { tipo: 'entrada', descricao: 'Limpeza de pele — Vanessa Silva 1', valorCentavos: 18000 },
-        { tipo: 'entrada', descricao: 'Peeling químico — Juliana Santos 2', valorCentavos: 35000 },
-        { tipo: 'entrada', descricao: 'Preenchimento — Amanda Costa 3', valorCentavos: 80000 },
+        { tipo: 'entrada', descricao: 'Limpeza de pele — Vanessa Silva', valorCentavos: 18000 },
+        { tipo: 'entrada', descricao: 'Peeling químico — Juliana Santos', valorCentavos: 35000 },
+        { tipo: 'entrada', descricao: 'Preenchimento — Amanda Costa', valorCentavos: 80000 },
       ],
       saidas: [
         { tipo: 'saida', descricao: 'Insumos — Ácido hialurônico', valorCentavos: 45000 },
@@ -331,22 +330,22 @@ const SECTOR_OVERRIDES: Partial<Record<VerticalKey, Partial<SectorSampleData>>> 
   },
   restaurante: {
     clientes: [
-      { nome: 'Família Silva 1', resumo: 'Reserva para 4 pessoas', situacao: 'Novo' },
-      { nome: 'Casamento Souza 2', resumo: 'Evento 50 pessoas - confirmado', situacao: 'Ativo' },
-      { nome: 'Empresa Tech 3', resumo: 'Almoço corporativo semanal', situacao: 'Em acompanhamento' },
-      { nome: 'Aniversário Lima 4', resumo: 'Reserva salão - 20 pessoas', situacao: 'Novo' },
+      { nome: 'Família Silva', resumo: 'Reserva para 4 pessoas', situacao: 'Novo' },
+      { nome: 'Casamento Souza', resumo: 'Evento 50 pessoas - confirmado', situacao: 'Ativo' },
+      { nome: 'Empresa Tech', resumo: 'Almoço corporativo semanal', situacao: 'Em acompanhamento' },
+      { nome: 'Aniversário Lima', resumo: 'Reserva salão - 20 pessoas', situacao: 'Novo' },
     ],
     agenda: [
-      { hora: '12:00', cliente: 'Família Silva 1', descricao: 'Reserva - Almoço', profissional: 'Recurso Salão Principal' },
-      { hora: '19:30', cliente: 'Casamento Souza 2', descricao: 'Reserva - Jantar evento', profissional: 'Recurso Salão Festas' },
-      { hora: '12:00', cliente: 'Empresa Tech 3', descricao: 'Reserva - Almoço corporativo', profissional: 'Recurso Sala Privada' },
-      { hora: '20:00', cliente: 'Aniversário Lima 4', descricao: 'Reserva - Jantar aniversário', profissional: 'Recurso Salão Principal' },
+      { hora: '12:00', cliente: 'Família Silva', descricao: 'Reserva - Almoço', profissional: 'Recurso Salão Principal' },
+      { hora: '19:30', cliente: 'Casamento Souza', descricao: 'Reserva - Jantar evento', profissional: 'Recurso Salão Festas' },
+      { hora: '12:00', cliente: 'Empresa Tech', descricao: 'Reserva - Almoço corporativo', profissional: 'Recurso Sala Privada' },
+      { hora: '20:00', cliente: 'Aniversário Lima', descricao: 'Reserva - Jantar aniversário', profissional: 'Recurso Salão Principal' },
     ],
     financeiro: {
       entradas: [
-        { tipo: 'entrada', descricao: 'Almoço — Família Silva 1', valorCentavos: 28000 },
-        { tipo: 'entrada', descricao: 'Evento casamento — Souza 2', valorCentavos: 150000 },
-        { tipo: 'entrada', descricao: 'Almoço corporativo — Empresa Tech 3', valorCentavos: 45000 },
+        { tipo: 'entrada', descricao: 'Almoço — Família Silva', valorCentavos: 28000 },
+        { tipo: 'entrada', descricao: 'Evento casamento — Souza', valorCentavos: 150000 },
+        { tipo: 'entrada', descricao: 'Almoço corporativo — Empresa Tech', valorCentavos: 45000 },
       ],
       saidas: [
         { tipo: 'saida', descricao: 'Compras — Carnes e peixes', valorCentavos: 35000 },
@@ -364,16 +363,16 @@ const SECTOR_OVERRIDES: Partial<Record<VerticalKey, Partial<SectorSampleData>>> 
   },
   padaria: {
     clientes: [
-      { nome: 'Dona Maria 1', resumo: 'Encomenda pães de queijo', situacao: 'Ativo' },
-      { nome: 'Sr. João 2', resumo: 'Encomenda bolos aniversário', situacao: 'Novo' },
-      { nome: 'Café Central 3', resumo: 'Fornecimento diário pães', situacao: 'Em acompanhamento' },
-      { nome: 'Festa Infantil 4', resumo: 'Encomenda salgados 100 un', situacao: 'Novo' },
+      { nome: 'Dona Maria', resumo: 'Encomenda pães de queijo', situacao: 'Ativo' },
+      { nome: 'Sr. João', resumo: 'Encomenda bolos aniversário', situacao: 'Novo' },
+      { nome: 'Café Central', resumo: 'Fornecimento diário pães', situacao: 'Em acompanhamento' },
+      { nome: 'Festa Infantil', resumo: 'Encomenda salgados 100 un', situacao: 'Novo' },
     ],
     agenda: [
-      { hora: '06:00', cliente: 'Dona Maria 1', descricao: 'Encomenda - Pães de queijo (50 un)', profissional: 'Responsável Produção' },
-      { hora: '07:00', cliente: 'Sr. João 2', descricao: 'Encomenda - Bolo chocolate (2 kg)', profissional: 'Responsável Confeitaria' },
-      { hora: '05:30', cliente: 'Café Central 3', descricao: 'Encomenda - Pães franceses (100 un)', profissional: 'Responsável Entrega' },
-      { hora: '08:00', cliente: 'Festa Infantil 4', descricao: 'Encomenda - Coxinhas (100 un)', profissional: 'Responsável Salgados' },
+      { hora: '06:00', cliente: 'Dona Maria', descricao: 'Encomenda - Pães de queijo (50 un)', profissional: 'Responsável Produção' },
+      { hora: '07:00', cliente: 'Sr. João', descricao: 'Encomenda - Bolo chocolate (2 kg)', profissional: 'Responsável Confeitaria' },
+      { hora: '05:30', cliente: 'Café Central', descricao: 'Encomenda - Pães franceses (100 un)', profissional: 'Responsável Entrega' },
+      { hora: '08:00', cliente: 'Festa Infantil', descricao: 'Encomenda - Coxinhas (100 un)', profissional: 'Responsável Salgados' },
     ],
     financeiro: {
       entradas: [
@@ -397,10 +396,10 @@ const SECTOR_OVERRIDES: Partial<Record<VerticalKey, Partial<SectorSampleData>>> 
   },
   loja: {
     clientes: [
-      { nome: 'Cliente Fidelidade 1', resumo: 'Compras semanais', situacao: 'Ativo' },
-      { nome: 'Novo Cliente 2', resumo: 'Primeira compra', situacao: 'Novo' },
-      { nome: 'Empresa Parceria 3', resumo: 'Pedidos corporativos', situacao: 'Em acompanhamento' },
-      { nome: 'Cliente Ocasionais 4', resumo: 'Compras esporádicas', situacao: 'Ativo' },
+      { nome: 'Cliente Fidelidade', resumo: 'Compras semanais', situacao: 'Ativo' },
+      { nome: 'Novo Cliente', resumo: 'Primeira compra', situacao: 'Novo' },
+      { nome: 'Empresa Parceria', resumo: 'Pedidos corporativos', situacao: 'Em acompanhamento' },
+      { nome: 'Cliente Ocasionais', resumo: 'Compras esporádicas', situacao: 'Ativo' },
     ],
     agenda: null, // Loja NÃO tem módulo Agenda
     financeiro: {
@@ -425,22 +424,22 @@ const SECTOR_OVERRIDES: Partial<Record<VerticalKey, Partial<SectorSampleData>>> 
   },
   servicos: {
     clientes: [
-      { nome: 'Condomínio Alpha 1', resumo: 'Manutenção preventiva mensal', situacao: 'Em acompanhamento' },
-      { nome: 'Empresa Beta 2', resumo: 'Instalação ar condicionado', situacao: 'Novo' },
-      { nome: 'Residencial Gama 3', resumo: 'Reparo hidráulico urgente', situacao: 'Ativo' },
-      { nome: 'Indústria Delta 4', resumo: 'Contrato anual manutenção', situacao: 'Ativo' },
+      { nome: 'Condomínio Alpha', resumo: 'Manutenção preventiva mensal', situacao: 'Em acompanhamento' },
+      { nome: 'Empresa Beta', resumo: 'Instalação ar condicionado', situacao: 'Novo' },
+      { nome: 'Residencial Gama', resumo: 'Reparo hidráulico urgente', situacao: 'Ativo' },
+      { nome: 'Indústria Delta', resumo: 'Contrato anual manutenção', situacao: 'Ativo' },
     ],
     agenda: [
-      { hora: '08:00', cliente: 'Condomínio Alpha 1', descricao: 'Ordem de serviço - Preventiva', profissional: 'Técnico Carlos' },
-      { hora: '10:30', cliente: 'Empresa Beta 2', descricao: 'Ordem de serviço - Instalação', profissional: 'Técnico Roberto' },
-      { hora: '14:00', cliente: 'Residencial Gama 3', descricao: 'Ordem de serviço - Emergencial', profissional: 'Técnico Fernando' },
-      { hora: '09:00', cliente: 'Indústria Delta 4', descricao: 'Ordem de serviço - Preventiva', profissional: 'Técnico Marcos' },
+      { hora: '08:00', cliente: 'Condomínio Alpha', descricao: 'Ordem de serviço - Preventiva', profissional: 'Técnico Carlos' },
+      { hora: '10:30', cliente: 'Empresa Beta', descricao: 'Ordem de serviço - Instalação', profissional: 'Técnico Roberto' },
+      { hora: '14:00', cliente: 'Residencial Gama', descricao: 'Ordem de serviço - Emergencial', profissional: 'Técnico Fernando' },
+      { hora: '09:00', cliente: 'Indústria Delta', descricao: 'Ordem de serviço - Preventiva', profissional: 'Técnico Marcos' },
     ],
     financeiro: {
       entradas: [
-        { tipo: 'entrada', descricao: 'OS Preventiva — Condomínio Alpha 1', valorCentavos: 80000 },
-        { tipo: 'entrada', descricao: 'OS Instalação — Empresa Beta 2', valorCentavos: 120000 },
-        { tipo: 'entrada', descricao: 'OS Emergencial — Residencial Gama 3', valorCentavos: 45000 },
+        { tipo: 'entrada', descricao: 'OS Preventiva — Condomínio Alpha', valorCentavos: 80000 },
+        { tipo: 'entrada', descricao: 'OS Instalação — Empresa Beta', valorCentavos: 120000 },
+        { tipo: 'entrada', descricao: 'OS Emergencial — Residencial Gama', valorCentavos: 45000 },
       ],
       saidas: [
         { tipo: 'saida', descricao: 'Peças — Tubos e conexões', valorCentavos: 18000 },

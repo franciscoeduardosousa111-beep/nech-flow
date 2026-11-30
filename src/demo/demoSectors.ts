@@ -14,11 +14,23 @@ import {
   ROTULOS_DOS_MODULOS,
   temModulo,
   isVerticalKey,
+  AbaFicha,
 } from '../config/verticals';
 import { MODULO_DESCRICOES, ModuloChave, getModuloDescricao } from './moduleDescriptions';
 
 /** Módulos vendidos à parte (decisão comercial; revisar com a Emylle). */
 export const MODULOS_EXTRA_NA_VENDA: ModuloVertical[] = ['financeiro']; // decisão comercial; revisar com a Emylle
+
+/**
+ * Mapa dos itens do módulo Clientes para as abas da ficha que os sustentam.
+ * Cada item depende da existência da respectiva aba em v.abasFicha.
+ */
+export const ITENS_CLIENTES_POR_ABA: Record<string, { aba: AbaFicha; itemBase: string }> = {
+  orcamentos: { aba: 'orcamentos', itemBase: 'Orçamentos' },
+  documentos: { aba: 'documentos', itemBase: 'Documentos com modelos para imprimir ou salvar em PDF' },
+  imagens: { aba: 'imagens', itemBase: 'Fotos de antes e depois' },
+  questionario: { aba: 'questionario', itemBase: 'Questionários' },
+};
 
 /** Mapa de ícones Lucide por setor (chave do vertical). */
 const ICONES_SETOR: Record<VerticalKey, string> = {
@@ -88,6 +100,21 @@ export interface SectorOverview {
   }>;
 }
 
+/** Constrói os itens do módulo Clientes derivados das abas da ficha do setor. */
+function buildItensClientes(v: VerticalDefinition): string[] {
+  const itens: string[] = ['Cadastro e histórico'];
+  const abas = new Set(v.abasFicha);
+
+  for (const [chave, { aba, itemBase }] of Object.entries(ITENS_CLIENTES_POR_ABA)) {
+    if (abas.has(aba)) {
+      // Usa o nome customizado da aba se existir (ex.: "Pedidos" em vez de "Orçamentos")
+      const nomeAba = v.nomesAbas[aba];
+      itens.push(nomeAba || itemBase);
+    }
+  }
+  return itens;
+}
+
 /** Lista todos os setores disponíveis para a demonstração. */
 export function listDemoSectors(): Array<{ chave: VerticalKey; nome: string; icone: string }> {
   return verticalList.map((v) => ({
@@ -106,13 +133,19 @@ export function buildSectorOverview(chave: VerticalKey): SectorOverview {
     const incluido = temModulo(v, modulo);
     const tag = MODULOS_EXTRA_NA_VENDA.includes(modulo) ? 'Módulo extra' : undefined;
 
+    // Para o módulo Clientes, deriva os itens das abas da ficha do setor
+    let itens = descricao.itens;
+    if (modulo === 'clientes') {
+      itens = buildItensClientes(v);
+    }
+
     return {
       chave: modulo,
       rotulo: ROTULOS_DOS_MODULOS[modulo],
       incluido,
       tag,
       descricao: descricao.frase,
-      itens: descricao.itens,
+      itens,
     };
   });
 
