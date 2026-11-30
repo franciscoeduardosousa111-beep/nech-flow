@@ -212,6 +212,9 @@ export async function resolveSessionProfile(accessToken: string): Promise<AuthSe
 }
 
 export async function requireAuth(req: Request, res: Response, next: NextFunction) {
+  // O bloqueio de módulos já valida a sessão antes da rota; não valida duas vezes.
+  if (req.authContext) return next();
+
   const status = getSupabaseStatus();
   if (!status.configured) {
     return res.status(503).json({

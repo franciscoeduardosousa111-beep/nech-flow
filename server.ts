@@ -13,6 +13,13 @@ import { NICHE_PRESETS } from './src/data/presets';
 import { BusinessConfig } from './src/types';
 import { getSupabaseStatus } from './server/supabaseClient';
 import {
+  clearModulesCache,
+  isAllowedByModules,
+  moduleRequirementForRoute,
+  readModulesCache,
+  writeModulesCache,
+} from './server/moduleGuard';
+import {
   buildActorFromProfile,
   extractBearerToken,
   getAuthStatusInfo,
@@ -35,6 +42,7 @@ import {
   ensureWidgetVisitorConversation,
   evaluateInboxAiPolicy,
   getActiveAgentConfigForCompany,
+  getCompanyEnabledModules,
   getCentralOverviewForSuperAdmin,
   getCompanyDetailedMonitoringForSuperAdmin,
   getCompanyInboxConversationDetail,
@@ -1373,6 +1381,8 @@ app.patch('/api/central/companies/:companyId', sameOriginTestGuard, requireAuth,
       req.params.companyId,
       req.body || {}
     );
+    // Vale na hora: o SuperAdmin acabou de mudar os módulos.
+    clearModulesCache(req.params.companyId);
     return res.json({ company: updated });
   } catch (err: any) {
     return handleTenantRouteError(res, err, 'Erro ao atualizar empresa.');
@@ -1492,6 +1502,54 @@ app.patch('/api/central/support-requests/:requestId', sameOriginTestGuard, requi
 // ============================================================================
 // 7C. ISOLATED PER-COMPANY WORKSPACE ROUTES (RLS + company_id + RBAC)
 // ============================================================================
+
+// ============================================================================
+// Módulos por empresa (parte 2): o servidor recusa (403) as rotas de um módulo desligado.
+// Vale para toda rota /api/companies/:companyId/... que o mapa de moduleGuard.ts liga a um módulo.
+// Rotas livres passam direto. Empresa sem lista (padrão do setor) não é bloqueada aqui.
+// ============================================================================
+async function requireCompanyModule(req: Request, res: Response, next: NextFunction) {
+  const required = moduleRequirementForRoute(req.method, req.path);
+  if (!required) return next();
+
+  // Valida a sessão antes (a rota não repete a validação). Sem sessão válida, responde 401 como a própria rota.
+  return requireAuth(req, res, async () => {
+    try {
+      const companyId = String(req.params.companyId || '').trim();
+      const actor = req.authContext!.actor;
+      const isSuperAdmin = actor.globalRole === 'superadmin_nech';
+      const isMember = actor.memberships.some((m) => m.companyId === companyId && m.isActive);
+      // Quem não pertence à empresa não descobre nada sobre os módulos: a própria rota responde 403 de acesso.
+      if (!isSuperAdmin && !isMember) return next();
+
+      const cached = readModulesCache(companyId);
+      let enabled = cached.value;
+      if (!cached.hit) {
+        enabled = await getCompanyEnabledModules(req.authContext!.accessToken, companyId);
+        writeModulesCache(companyId, enabled);
+      }
+
+      if (!isAllowedByModules(enabled, required)) {
+        return res.status(403).json({
+          code: 'MODULE_DISABLED',
+          error: 'Este módulo está desligado para esta empresa.',
+          modules: required,
+        });
+      }
+      return next();
+    } catch (err: any) {
+      if (err instanceof TenantAccessError) {
+        return res.status(err.statusCode).json({ code: err.code, error: err.message });
+      }
+      // Não conseguiu conferir os módulos: por segurança, não libera.
+      return res.status(503).json({
+        code: 'MODULES_LOOKUP_FAILED',
+        error: 'Não foi possível conferir os módulos desta empresa agora. Tente novamente.',
+      });
+    }
+  });
+}
+app.use('/api/companies/:companyId', sameOriginTestGuard, requireCompanyModule);
 
 app.get('/api/companies/:companyId/workspace', sameOriginTestGuard, requireAuth, async (req, res) => {
   try {

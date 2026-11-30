@@ -104,7 +104,8 @@ import {
   validateCompanySettingsPatch,
   type CompanySettingsUpdate,
 } from './companySettings';
-import { validateEnabledModules } from './companyModules';
+import { validateEnabledModules, type CompanyModuleKey } from './companyModules';
+import { normalizeEnabledModules } from './moduleGuard';
 import {
   generatePublicWidgetId,
   normalizeAllowedOrigins,
@@ -912,6 +913,25 @@ export async function updateCompanyAdmin(
 
   if (error) throw error;
   return data as CompanyRecord;
+}
+
+/**
+ * Lê só companies.enabled_modules da empresa (null = padrão do setor).
+ * Usa a sessão da pessoa (RLS) e filtra pelo id da empresa.
+ */
+export async function getCompanyEnabledModules(
+  accessToken: string,
+  companyId: string
+): Promise<CompanyModuleKey[] | null> {
+  const validCompanyId = assertValidUuid(companyId, 'company_id');
+  const db = getSupabaseUserClient(accessToken);
+  const { data, error } = await db
+    .from('companies')
+    .select('enabled_modules')
+    .eq('id', validCompanyId)
+    .maybeSingle();
+  if (error) throw error;
+  return normalizeEnabledModules((data as { enabled_modules?: unknown } | null)?.enabled_modules);
 }
 
 export async function getCompanyWorkspace(
