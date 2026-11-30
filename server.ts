@@ -55,6 +55,8 @@ import {
   getWidgetVisibleHistory,
   insertInboxMessage,
   listCommercialPlansAdmin,
+  listModulePricesAdmin,
+  updateModulePriceAdmin,
   listCompanyInboxConversations,
   listCompanyMembersForAdmin,
   listCompanyTeam,
@@ -1442,6 +1444,29 @@ app.patch('/api/central/plans/:planId', sameOriginTestGuard, requireAuth, requir
     return res.json({ plan });
   } catch (err: any) {
     return handleTenantRouteError(res, err, 'Erro ao atualizar plano comercial.');
+  }
+});
+
+app.get('/api/central/module-prices', sameOriginTestGuard, requireAuth, requireSuperAdmin, async (req, res) => {
+  try {
+    const prices = await listModulePricesAdmin(req.authContext!.actor, req.authContext!.accessToken);
+    return res.json({ prices });
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao listar os preços dos módulos.');
+  }
+});
+
+app.patch('/api/central/module-prices/:moduleKey', sameOriginTestGuard, requireAuth, requireSuperAdmin, async (req, res) => {
+  try {
+    const price = await updateModulePriceAdmin(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.moduleKey,
+      req.body
+    );
+    return res.json({ price });
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao atualizar o preço do módulo.');
   }
 });
 

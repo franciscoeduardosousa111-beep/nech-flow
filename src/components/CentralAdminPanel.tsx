@@ -40,6 +40,13 @@ import {
   verticals,
   type ModuloVertical,
 } from '../config/verticals';
+import {
+  defaultModulePrices,
+  estimateCompanyMonthly,
+  formatBRL,
+  parseBRLInput,
+  type ModulePrice,
+} from '../lib/modulePricing';
 import { StatCard } from './ui/StatCard';
 
 interface CentralAdminPanelProps {
@@ -281,6 +288,11 @@ export function CentralAdminPanel({
   // null = usa os módulos padrão do setor da empresa.
   const [editModules, setEditModules] = useState<ModuloVertical[] | null>(null);
 
+  // Módulos cobrados à parte (preço de referência; sem cobrança automática)
+  const [modulePrices, setModulePrices] = useState<ModulePrice[]>(defaultModulePrices());
+  const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
+  const [savingPriceKey, setSavingPriceKey] = useState<string | null>(null);
+
   // Individual company monitoring drawer
   const [selectedDetail, setSelectedDetail] = useState<CentralCompanyMonitoringDetail | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
@@ -330,6 +342,7 @@ export function CentralAdminPanel({
     await loadRuntimeHealth();
     if (!isConfigured || !authAccessToken || !isSuperAdmin) {
       if (useDemoMode) {
+        setModulePrices(defaultModulePrices());
         setOverview(buildDemoCentralOverview());
       } else {
         setOverview(null);
@@ -340,11 +353,14 @@ export function CentralAdminPanel({
     setIsLoading(true);
     setErrorMsg(null);
     try {
-      const [ovRes, healthRes] = await Promise.all([
+      const [ovRes, healthRes, pricesRes] = await Promise.all([
         fetch('/api/central/overview', {
           headers: { Authorization: `Bearer ${authAccessToken}` },
         }),
         fetch('/api/central/system-health', {
+          headers: { Authorization: `Bearer ${authAccessToken}` },
+        }),
+        fetch('/api/central/module-prices', {
           headers: { Authorization: `Bearer ${authAccessToken}` },
         }),
       ]);
@@ -358,6 +374,13 @@ export function CentralAdminPanel({
       }
       if (healthRes.ok) {
         setSystemHealth(await healthRes.json());
+      }
+      if (pricesRes.ok) {
+        const pricesData = await pricesRes.json().catch(() => ({}));
+        if (Array.isArray(pricesData?.prices)) {
+          setModulePrices(pricesData.prices as ModulePrice[]);
+          setPriceDrafts({});
+        }
       }
     } catch (err: any) {
       setErrorMsg(err?.message || 'Erro ao carregar a Plataforma.');
@@ -503,6 +526,43 @@ export function CentralAdminPanel({
     if (next.length === 0) return; // sempre fica ao menos um módulo ligado
     const sameAsDefault = next.length === defaults.length && defaults.every((m) => next.includes(m));
     setEditModules(sameAsDefault ? null : next);
+  };
+
+  const handleSaveModulePrice = async (
+    moduleKey: ModuloVertical,
+    fields: { is_extra?: boolean; monthly_price_brl?: number }
+  ) => {
+    if (overview?.isDemonstrationData) {
+      setStatusNotice('Edição simulada no Modo Demonstração (não gravada em banco).');
+      return;
+    }
+    if (!authAccessToken || savingPriceKey) return;
+    setSavingPriceKey(moduleKey);
+    setErrorMsg(null);
+    try {
+      const res = await fetch(`/api/central/module-prices/${moduleKey}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authAccessToken}`,
+        },
+        body: JSON.stringify(fields),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || 'Erro ao salvar o preço do módulo.');
+      const saved = data.price as ModulePrice;
+      setModulePrices((prev) => prev.map((row) => (row.module_key === saved.module_key ? saved : row)));
+      setPriceDrafts((prev) => {
+        const next = { ...prev };
+        delete next[moduleKey];
+        return next;
+      });
+      setStatusNotice(`${ROTULOS_DOS_MODULOS[moduleKey]}: valor e cobrança à parte atualizados.`);
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Erro ao salvar o preço do módulo.');
+    } finally {
+      setSavingPriceKey(null);
+    }
   };
 
   const handleSaveEdit = async (e: React.FormEvent) => {
@@ -1199,9 +1259,32 @@ export function CentralAdminPanel({
                                         onChange={() => toggleEditModule(modulo, padrao)}
                                       />
                                       {ROTULOS_DOS_MODULOS[modulo]}
+                                      {modulePrices.find((p) => p.module_key === modulo)?.is_extra && (
+                                        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                                          extra
+                                        </span>
+                                      )}
                                     </label>
                                   ))}
                                 </div>
+                                {(() => {
+                                  const planPrice =
+                                    overview?.plans.find((p) => p.id === editPlan)?.monthly_price_brl ?? 0;
+                                  const estimate = estimateCompanyMonthly(planPrice, ligados, modulePrices);
+                                  return (
+                                    <p className="border-t border-gray-200 pt-2 text-[11px] text-gray-700">
+                                      Total mensal de referência: plano {PLAN_LABELS[editPlan] ?? editPlan}{' '}
+                                      {formatBRL(estimate.planPrice)}
+                                      {estimate.extras.map((extra) => (
+                                        <span key={extra.module_key}>
+                                          {' '}+ {ROTULOS_DOS_MODULOS[extra.module_key]} {formatBRL(extra.monthly_price_brl)}
+                                        </span>
+                                      ))}
+                                      {' '}= <strong>{formatBRL(estimate.total)}</strong>
+                                      <span className="text-gray-500"> (sem cobrança automática)</span>
+                                    </p>
+                                  );
+                                })()}
                               </div>
                             );
                           })()}
@@ -1474,6 +1557,69 @@ export function CentralAdminPanel({
                   </div>
                 </div>
               ))}
+            </div>
+          </div>
+
+          <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm space-y-4">
+            <div>
+              <h3 className="font-display text-lg font-bold text-gray-900">Módulos cobrados à parte</h3>
+              <p className="text-xs text-gray-500">
+                Marque o módulo como extra e defina o valor mensal. O extra só entra no total da empresa quando
+                está ligado para ela. Valor de referência: não existe cobrança automática.
+              </p>
+            </div>
+            <div className="space-y-2">
+              {modulePrices.map((row) => {
+                const draft = priceDrafts[row.module_key];
+                const shown = draft ?? String(row.monthly_price_brl).replace('.', ',');
+                return (
+                  <div
+                    key={row.module_key}
+                    className="flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 bg-gray-50/60 px-3 py-2"
+                  >
+                    <span className="w-40 text-sm font-semibold text-gray-900">
+                      {ROTULOS_DOS_MODULOS[row.module_key]}
+                    </span>
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-gray-800">
+                      <input
+                        type="checkbox"
+                        checked={row.is_extra}
+                        disabled={savingPriceKey === row.module_key}
+                        onChange={(e) => handleSaveModulePrice(row.module_key, { is_extra: e.target.checked })}
+                      />
+                      Cobrar à parte
+                    </label>
+                    <div className="flex items-center gap-1.5 text-xs text-gray-700">
+                      R$
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={shown}
+                        onChange={(e) => setPriceDrafts((prev) => ({ ...prev, [row.module_key]: e.target.value }))}
+                        className="w-24 rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-sm focus:border-indigo-500 focus:outline-none"
+                      />
+                      /mês
+                    </div>
+                    {draft !== undefined && (
+                      <button
+                        type="button"
+                        disabled={savingPriceKey === row.module_key}
+                        onClick={() => {
+                          const value = parseBRLInput(draft);
+                          if (value === null) {
+                            setErrorMsg('Digite o valor em reais, por exemplo 49,90.');
+                            return;
+                          }
+                          handleSaveModulePrice(row.module_key, { monthly_price_brl: value });
+                        }}
+                        className="cursor-pointer rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                      >
+                        Salvar valor
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
 

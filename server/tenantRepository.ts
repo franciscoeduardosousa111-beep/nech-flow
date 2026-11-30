@@ -106,6 +106,8 @@ import {
 } from './companySettings';
 import { validateEnabledModules, type CompanyModuleKey } from './companyModules';
 import { normalizeEnabledModules } from './moduleGuard';
+import { validateModulePricePatch } from './modulePrices';
+import { defaultModulePrices, normalizeModulePriceRows, type ModulePrice } from '../src/lib/modulePricing';
 import {
   generatePublicWidgetId,
   normalizeAllowedOrigins,
@@ -2974,6 +2976,44 @@ export async function updateCommercialPlanAdmin(
     ...data,
     monthly_price_brl: Number(data.monthly_price_brl || 0),
   } as CommercialPlanRecord;
+}
+
+/**
+ * Módulos cobrados à parte e o preço mensal de cada um (só SuperAdmin).
+ * Se a tabela ainda não existir (migration 029 não rodada), devolve o ponto de partida.
+ */
+export async function listModulePricesAdmin(
+  actor: TenantActor,
+  accessToken: string
+): Promise<ModulePrice[]> {
+  assertSuperAdminActor(actor);
+  const db = getSupabaseUserClient(accessToken);
+  const { data, error } = await db.from('module_prices').select('module_key, is_extra, monthly_price_brl');
+  if (error || !data) return defaultModulePrices();
+  return normalizeModulePriceRows(data);
+}
+
+export async function updateModulePriceAdmin(
+  actor: TenantActor,
+  accessToken: string,
+  moduleKey: string,
+  patch: unknown
+): Promise<ModulePrice> {
+  assertSuperAdminActor(actor);
+  const checked = validateModulePricePatch(moduleKey, patch);
+  if (checked.ok === false) {
+    throw new TenantAccessError(400, checked.code, checked.message);
+  }
+  const db = getSupabaseUserClient(accessToken);
+  const { data, error } = await db
+    .from('module_prices')
+    .update(checked.fields)
+    .eq('module_key', checked.moduleKey)
+    .select('module_key, is_extra, monthly_price_brl')
+    .single();
+  if (error) throw error;
+  const [normalized] = normalizeModulePriceRows([data]).filter((row) => row.module_key === checked.moduleKey);
+  return normalized;
 }
 
 export async function createCompanyPaymentRecordAdmin(

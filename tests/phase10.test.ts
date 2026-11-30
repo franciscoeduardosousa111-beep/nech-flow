@@ -265,6 +265,7 @@ async function main() {
       '026_document_templates.sql',
       '027_customer_photos.sql',
       '028_company_modules.sql',
+      '029_module_prices.sql',
     ]);
 
     assert.deepEqual(verificationFiles, [

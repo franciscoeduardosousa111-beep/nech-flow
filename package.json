@@ -38,7 +38,8 @@
     "test:photos": "vitest run tests/photos.test.ts",
     "test:pending": "vitest run tests/pendingItems.test.ts",
     "test:modules": "vitest run tests/companyModules.test.ts",
-    "test:modules-guard": "vitest run tests/moduleGuard.test.ts"
+    "test:modules-guard": "vitest run tests/moduleGuard.test.ts",
+    "test:module-prices": "vitest run tests/modulePrices.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
