@@ -393,7 +393,7 @@ export async function updateLeadTemperature(
   leadId: string,
   temperature: 'FRIO' | 'MORNO' | 'QUENTE' | 'PRONTO'
 ): Promise<void> {
-  const scope = assertCompanyScope(actor, companyId, ['company_admin', 'company_agent', 'company_viewer']);
+  const scope = assertCompanyScope(actor, companyId, ['company_admin', 'company_agent']);
   const validLeadId = assertValidUuid(leadId, 'lead_id');
   const db = getSupabaseUserClient(accessToken);
   const { data, error } = await db

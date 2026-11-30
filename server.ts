@@ -91,12 +91,8 @@ import {
   upsertCompanyWebhookConfig,
   upsertCompanyWidgetChannel,
   writeSystemLogIfConfigured,
-  parseLeadTemperature,
 } from './server/tenantRepository';
-import {
-  parseLeadTemperature,
-  updateLeadTemperature,
-} from './server/leadTemperature';
+import { parseLeadTemperature } from './server/leadTemperature';
 import {
   createFinancialAccount,
   listFinancialAccounts,

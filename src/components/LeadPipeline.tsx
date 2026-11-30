@@ -30,6 +30,7 @@ interface LeadPipelineProps {
   onUpdateLead: (lead: LeadItem) => void;
   onDeleteLead: (leadId: string) => void;
   onAddSampleLeads: () => void;
+  onMoveLead: (lead: LeadItem, temperatura: LeadTemperature) => Promise<boolean>;
   isReadOnlyRole?: boolean;
 }
 
@@ -39,10 +40,26 @@ export function LeadPipeline({
   onUpdateLead,
   onDeleteLead,
   onAddSampleLeads,
+  onMoveLead,
   isReadOnlyRole = false,
 }: LeadPipelineProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedLead, setSelectedLead] = useState<LeadItem | null>(null);
+  const [dragOverColumn, setDragOverColumn] = useState<string | null>(null);
+  const [moveError, setMoveError] = useState<string | null>(null);
+
+  const moveLead = async (leadId: string, temperatura: LeadTemperature) => {
+    if (isReadOnlyRole) return;
+    const lead = leads.find((l) => l.id === leadId);
+    if (!lead || lead.temperatura === temperatura) return;
+    setMoveError(null);
+    const ok = await onMoveLead(lead, temperatura);
+    if (!ok) {
+      setMoveError('Não foi possível mover o lead. Tente de novo.');
+      return;
+    }
+    setSelectedLead((current) => (current && current.id === leadId ? { ...current, temperatura } : current));
+  };
 
   const filteredLeads = leads.filter(
     (l) =>
@@ -168,6 +185,12 @@ export function LeadPipeline({
         </div>
       </div>
 
+      {moveError && (
+        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">
+          {moveError}
+        </div>
+      )}
+
       {/* Kanban Board Columns */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start">
         {columns.map((col) => {
@@ -178,7 +201,23 @@ export function LeadPipeline({
           return (
             <div
               key={col.id}
-              className="bg-white border border-gray-200 rounded-3xl overflow-hidden shadow-sm flex flex-col min-h-[420px]"
+              onDragOver={(e) => {
+                if (isReadOnlyRole) return;
+                e.preventDefault();
+                setDragOverColumn(col.id);
+              }}
+              onDragLeave={(e) => {
+                // Ignora a saída quando o cursor só passou para um elemento dentro da própria coluna
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragOverColumn(null);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragOverColumn(null);
+                void moveLead(e.dataTransfer.getData('text/plain'), col.id as LeadTemperature);
+              }}
+              className={`bg-white border rounded-3xl overflow-hidden shadow-sm flex flex-col min-h-[420px] ${
+                dragOverColumn === col.id ? 'border-indigo-500 ring-2 ring-indigo-200' : 'border-gray-200'
+              }`}
             >
               {/* Column Header */}
               <div className={`p-4 ${col.bgHeader} flex items-center justify-between`}>
@@ -206,6 +245,9 @@ export function LeadPipeline({
                   colLeads.map((lead) => (
                     <div
                       key={lead.id}
+                      draggable={!isReadOnlyRole}
+                      onDragStart={(e) => e.dataTransfer.setData('text/plain', lead.id)}
+                      onDragEnd={() => setDragOverColumn(null)}
                       onClick={() => setSelectedLead(lead)}
                       className="p-4 rounded-2xl bg-white border border-gray-200 hover:border-indigo-300 hover:shadow-sm cursor-pointer transition-all space-y-2 group"
                     >
@@ -265,16 +307,18 @@ export function LeadPipeline({
     </a>
   );
 })()}
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onDeleteLead(lead.id);
-                            }}
-                            title="Remover lead"
-                            className="p-1 hover:text-rose-600 text-gray-400 transition-colors"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </button>
+                          {!isReadOnlyRole && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onDeleteLead(lead.id);
+                              }}
+                              title="Remover lead"
+                              className="p-1 hover:text-rose-600 text-gray-400 transition-colors"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -313,8 +357,21 @@ export function LeadPipeline({
                   <span className="text-gray-900 font-medium">{selectedLead.telefone || 'Não informado'}</span>
                 </div>
                 <div className="p-3 rounded-2xl bg-gray-50 border border-gray-200">
-                  <span className="text-gray-500 block text-[10px]">Temperatura:</span>
-                  <span className="text-indigo-600 font-bold">{selectedLead.temperatura}</span>
+                  <label htmlFor="lead-temperatura" className="text-gray-500 block text-[10px]">
+                    Temperatura:
+                  </label>
+                  <select
+                    id="lead-temperatura"
+                    value={selectedLead.temperatura}
+                    disabled={isReadOnlyRole}
+                    onChange={(e) => void moveLead(selectedLead.id, e.target.value as LeadTemperature)}
+                    className="mt-0.5 w-full rounded-lg border border-gray-200 bg-white px-2 py-1 text-xs font-bold text-indigo-600 disabled:opacity-60"
+                  >
+                    <option value="FRIO">Frio</option>
+                    <option value="MORNO">Morno</option>
+                    <option value="QUENTE">Quente</option>
+                    <option value="PRONTO">Pronto</option>
+                  </select>
                 </div>
               </div>
 
@@ -334,16 +391,26 @@ export function LeadPipeline({
               </div>
             </div>
 
+            {moveError && (
+              <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                {moveError}
+              </div>
+            )}
+
             <div className="flex items-center justify-between pt-2">
-              <button
-                onClick={() => {
-                  onDeleteLead(selectedLead.id);
-                  setSelectedLead(null);
-                }}
-                className="text-rose-600 hover:text-rose-700 text-xs flex items-center gap-1 font-medium"
-              >
-                <Trash2 className="w-3.5 h-3.5" /> Excluir Lead
-              </button>
+              {isReadOnlyRole ? (
+                <span />
+              ) : (
+                <button
+                  onClick={() => {
+                    onDeleteLead(selectedLead.id);
+                    setSelectedLead(null);
+                  }}
+                  className="text-rose-600 hover:text-rose-700 text-xs flex items-center gap-1 font-medium"
+                >
+                  <Trash2 className="w-3.5 h-3.5" /> Excluir Lead
+                </button>
+              )}
 
               {(() => {
   const link = buildLeadWhatsAppLink(

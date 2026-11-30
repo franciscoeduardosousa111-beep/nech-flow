@@ -42,6 +42,7 @@ function Page() {
     triggerLeadWebhooks,
     handleSaveLead,
     handleUpdateLead,
+    handleMoveLead,
     handleDeleteLead,
     handleAddSampleLeads,
     handleSaveCompanyConfig,
