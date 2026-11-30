@@ -12,6 +12,7 @@ import { buildSystemPrompt } from './src/utils/promptGenerator';
 import { NICHE_PRESETS } from './src/data/presets';
 import { BusinessConfig } from './src/types';
 import { getSupabaseStatus } from './server/supabaseClient';
+import { getClientIp } from './server/clientIp';
 import {
   clearModulesCache,
   isAllowedByModules,
@@ -307,11 +308,13 @@ function createRateLimiter(options: { windowMs: number; maxRequests: number; nam
   const buckets = new Map<string, RateBucket>();
 
   return (req: Request, res: Response, next: NextFunction) => {
-    const ip =
-      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
-      req.ip ||
-      req.socket.remoteAddress ||
-      'unknown';
+    const ip = getClientIp({
+      headers: req.headers as Record<string, string | string[] | undefined>,
+      remoteAddress: req.socket.remoteAddress,
+      reqIp: req.ip,
+      onVercel: Boolean(process.env.VERCEL),
+      trustedProxyHops: Number(process.env.TRUSTED_PROXY_HOPS) || 0,
+    });
     const key = `${options.name}:${ip}`;
     const now = Date.now();
 
