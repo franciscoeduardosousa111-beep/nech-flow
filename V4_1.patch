@@ -1,0 +1,749 @@
+diff --git a/src/demo/QuizDiagnosticoUI.tsx b/src/demo/QuizDiagnosticoUI.tsx
+index 37e105a..0d73e70 100644
+--- a/src/demo/QuizDiagnosticoUI.tsx
++++ b/src/demo/QuizDiagnosticoUI.tsx
+@@ -6,20 +6,20 @@ import {
+   OPCOES_DORES_ATUAIS,
+   OPCOES_DORES_CRESCIMENTO,
+   RespostasQuiz,
+-  diagnosticar,
+-  ResultadoDiagnostico,
+ } from './quizDiagnostico';
++import type { VerticalKey } from '../config/verticals';
+ 
+-type EtapaQuiz = 'setor' | 'tamanho' | 'doresAtuais' | 'doresCrescimento' | 'resultado';
++// As 4 perguntas do quiz. O resultado NÃO é uma etapa daqui: quem monta a tela
++// de resultado é a página (/demonstracao), que recebe as respostas em onComplete.
++type EtapaQuiz = 'setor' | 'tamanho' | 'doresAtuais' | 'doresCrescimento';
+ 
+-const ETAPAS: EtapaQuiz[] = ['setor', 'tamanho', 'doresAtuais', 'doresCrescimento', 'resultado'];
++const ETAPAS: EtapaQuiz[] = ['setor', 'tamanho', 'doresAtuais', 'doresCrescimento'];
+ 
+ const TITULOS_ETAPA: Record<EtapaQuiz, string> = {
+   setor: 'Qual é o seu tipo de negócio?',
+   tamanho: 'Quantas pessoas trabalham no negócio?',
+   doresAtuais: 'Quais são suas maiores dificuldades hoje? (pode marcar várias)',
+   doresCrescimento: 'O que mais impede você de ganhar mais / crescer? (pode marcar várias)',
+-  resultado: 'Seu diagnóstico',
+ };
+ 
+ const SUBTITULOS_ETAPA: Record<EtapaQuiz, string> = {
+@@ -27,18 +27,20 @@ const SUBTITULOS_ETAPA: Record<EtapaQuiz, string> = {
+   tamanho: 'Incluindo você. Isso ajuda a dimensionar os módulos.',
+   doresAtuais: 'Selecione todas que se aplicam — usamos para recomendar os módulos certos.',
+   doresCrescimento: 'Selecione todas que se aplicam — completam o diagnóstico.',
+-  resultado: '',
+ };
+ 
+ interface QuizDiagnosticoProps {
+-  onResultado: (resultado: ResultadoDiagnostico, respostas: RespostasQuiz) => void;
++  /** Chamado ao concluir a 4ª pergunta, com as respostas completas. */
++  onComplete: (respostas: RespostasQuiz) => void;
+   onVoltarInicio?: () => void;
++  /** Setor pré-selecionado (ex.: vindo de ?setor= na URL). */
++  setorInicial?: VerticalKey;
+ }
+ 
+-export function QuizDiagnostico({ onResultado, onVoltarInicio }: QuizDiagnosticoProps) {
++export function QuizDiagnostico({ onComplete, onVoltarInicio, setorInicial }: QuizDiagnosticoProps) {
+   const [etapaAtual, setEtapaAtual] = React.useState<EtapaQuiz>('setor');
+   const [respostas, setRespostas] = React.useState<RespostasQuiz>({
+-    setor: 'odontologia',
++    setor: setorInicial ?? 'odontologia',
+     tamanho: 'so_eu',
+     doresAtuais: [],
+     doresCrescimento: [],
+@@ -58,22 +60,21 @@ export function QuizDiagnostico({ onResultado, onVoltarInicio }: QuizDiagnostico
+           : [...atuais, chave];
+         return { ...prev, [chaveAtual]: novas };
+       }
+-      // Seleção única: mapear etapa para chave de resposta
+-      const mapaChave: Record<EtapaQuiz, keyof RespostasQuiz> = {
+-        setor: 'setor',
+-        tamanho: 'tamanho',
+-        doresAtuais: 'doresAtuais',
+-        doresCrescimento: 'doresCrescimento',
+-        resultado: 'setor',
+-      };
+-      return { ...prev, [mapaChave[etapaAtual]]: chave };
++      // Seleção única: só as etapas setor e tamanho chegam aqui
++      if (etapaAtual === 'setor') {
++        return { ...prev, setor: chave as VerticalKey };
++      }
++      if (etapaAtual === 'tamanho') {
++        return { ...prev, tamanho: chave };
++      }
++      return prev;
+     });
+   };
+ 
+   const handleAvancar = () => {
+     if (isUltimaEtapa) {
+-      const resultado = diagnosticar(respostas);
+-      onResultado(resultado, respostas);
++      // 4ª pergunta respondida: entrega as respostas para a página montar o resultado
++      onComplete(respostas);
+       return;
+     }
+     setEtapaAtual(ETAPAS[etapaIndex + 1]);
+@@ -196,8 +197,6 @@ export function QuizDiagnostico({ onResultado, onVoltarInicio }: QuizDiagnostico
+         return renderOpcoesMultiplas(OPCOES_DORES_ATUAIS, 'doresAtuais');
+       case 'doresCrescimento':
+         return renderOpcoesMultiplas(OPCOES_DORES_CRESCIMENTO, 'doresCrescimento');
+-      case 'resultado':
+-        return null; // Não deve renderizar aqui
+       default:
+         return null;
+     }
+@@ -208,7 +207,7 @@ export function QuizDiagnostico({ onResultado, onVoltarInicio }: QuizDiagnostico
+       {/* Stepper superior */}
+       <nav className="mb-8" aria-label="Progresso do diagnóstico">
+         <ol className="flex items-center gap-2 overflow-x-auto pb-2">
+-          {ETAPAS.slice(0, -1).map((etapa, i) => (
++          {ETAPAS.map((etapa, i) => (
+             <li key={etapa} className="flex items-center gap-2 flex-shrink-0">
+               <button
+                 type="button"
+@@ -228,12 +227,11 @@ export function QuizDiagnostico({ onResultado, onVoltarInicio }: QuizDiagnostico
+                 </span>
+                 <span className="hidden sm:inline">{TITULOS_ETAPA[etapa]}</span>
+               </button>
+-              {i < ETAPAS.length - 2 && (
+-                <div className={`h-1 w-8 rounded flex-shrink-0 ${i < etapaIndex ? 'bg-indigo-600' : 'bg-gray-200'}`} />
+-              )}
++              <div className={`h-1 w-8 rounded flex-shrink-0 ${i < etapaIndex ? 'bg-indigo-600' : 'bg-gray-200'}`} />
+             </li>
+           ))}
+-          <li className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-100 text-indigo-700 text-sm font-medium flex-shrink-0">
++          {/* Passo final: só aparece depois de concluir a 4ª pergunta (aí a página troca para o resultado) */}
++          <li className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gray-100 text-gray-400 text-sm font-medium flex-shrink-0">
+             <span className="flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold">✓</span>
+             <span className="hidden sm:inline">Resultado</span>
+           </li>
+@@ -268,17 +266,15 @@ export function QuizDiagnostico({ onResultado, onVoltarInicio }: QuizDiagnostico
+ 
+         <div className="flex-1" />
+ 
+-        {isUltimaEtapa ? null : (
+-          <button
+-            type="button"
+-            onClick={handleAvancar}
+-            disabled={!podeAvancar()}
+-            className="flex items-center gap-2 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+-          >
+-            <span>Avançar</span>
+-            <ChevronRight className="h-4 w-4" strokeWidth={2.5} />
+-          </button>
+-        )}
++        <button
++          type="button"
++          onClick={handleAvancar}
++          disabled={!podeAvancar()}
++          className="flex items-center gap-2 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
++        >
++          <span>{isUltimaEtapa ? 'Ver meu diagnóstico' : 'Avançar'}</span>
++          <ChevronRight className="h-4 w-4" strokeWidth={2.5} />
++        </button>
+       </div>
+     </div>
+   );
+diff --git a/src/demo/ResultadoDiagnostico.tsx b/src/demo/ResultadoDiagnostico.tsx
+index 7a05725..7c105eb 100644
+--- a/src/demo/ResultadoDiagnostico.tsx
++++ b/src/demo/ResultadoDiagnostico.tsx
+@@ -24,7 +24,24 @@ interface ResultadoDiagnosticoProps {
+ export function ResultadoDiagnostico({ resultado, respostas, onRefazer }: ResultadoDiagnosticoProps) {
+   const { setSandboxBusinessConfig, setSandboxLeads, getDefaultSandboxLeadsForBusiness } = useSession();
+   const navigate = useNavigate();
+-  const v = verticals[respostas.setor];
++
++  // Guarda: nunca renderizar tela vazia se o resultado ou as respostas não chegarem
++  const v = respostas ? verticals[respostas.setor] : undefined;
++  if (!resultado || !respostas || !v) {
++    return (
++      <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center">
++        <h2 className="text-lg font-semibold text-amber-900">Não foi possível montar o seu diagnóstico</h2>
++        <p className="mt-2 text-sm text-amber-800">Refaça o diagnóstico para ver os módulos recomendados.</p>
++        <button
++          type="button"
++          onClick={onRefazer}
++          className="mt-4 inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-6 py-3 text-sm font-semibold text-white hover:bg-indigo-800 transition-colors"
++        >
++          Refazer diagnóstico
++        </button>
++      </div>
++    );
++  }
+ 
+   const handleEntrarNaDemo = () => {
+     // 1. Configura o sandboxBusinessConfig
+@@ -73,7 +90,7 @@ export function ResultadoDiagnostico({ resultado, respostas, onRefazer }: Result
+         </h3>
+         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+           {MODULOS_ORDEM
+-            .filter(m => resultado.modulosRecomendados.some(r => r.chave === m))
++            .filter(m => (resultado.modulosRecomendados ?? []).some(r => r.chave === m))
+             .map(modulo => {
+               const recomendado = resultado.modulosRecomendados.find(r => r.chave === modulo)!;
+               const Icon = ICONES_MODULO[modulo];
+@@ -120,7 +137,7 @@ export function ResultadoDiagnostico({ resultado, respostas, onRefazer }: Result
+           Como cada aba resolve suas dores
+         </h3>
+         <div className="space-y-4">
+-          {resultado.explicacaoPorAba.map((explicacao, i) => (
++          {(resultado.explicacaoPorAba ?? []).map((explicacao, i) => (
+             <article
+               key={i}
+               className="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6"
+diff --git a/src/routes/demonstracao.tsx b/src/routes/demonstracao.tsx
+index 8129d8c..da4c8a3 100644
+--- a/src/routes/demonstracao.tsx
++++ b/src/routes/demonstracao.tsx
+@@ -1,258 +1,27 @@
+ import React from 'react';
+-import { createFileRoute, useSearch, useNavigate } from '@tanstack/react-router';
+-import {
+-  Stethoscope,
+-  HeartPulse,
+-  PawPrint,
+-  Activity,
+-  Brain,
+-  Sparkles,
+-  UtensilsCrossed,
+-  Wheat,
+-  ShoppingBag,
+-  Wrench,
+-  CheckCircle2,
+-  XCircle,
+-  Info,
+-  Building2,
+-  MessageSquare,
+-  Users,
+-  CalendarDays,
+-  KanbanSquare,
+-  Wallet,
+-  Package,
+-  Bot,
+-  ChevronRight,
+-  ExternalLink,
+-  Pill,
+-  Smile,
+-  ArrowRight,
+-  RotateCcw,
+-} from 'lucide-react';
+-import { listDemoSectors, buildSectorOverview, parseDemoSector, MODULOS_EXTRA_NA_VENDA } from '../demo/demoSectors';
+-import { MODULO_DESCRICOES, MODULOS_ORDEM, ModuloChave } from '../demo/moduleDescriptions';
+-import { verticals } from '../config/verticals';
+-import { DemoPreview } from '../demo/DemoPreview';
+-import { DemoModulePreviews } from '../demo/DemoModulePreviews';
++import { createFileRoute, useSearch } from '@tanstack/react-router';
++import { Activity, ArrowRight } from 'lucide-react';
++import { parseDemoSector } from '../demo/demoSectors';
+ import { QuizDiagnostico } from '../demo/QuizDiagnosticoUI';
+ import { ResultadoDiagnostico } from '../demo/ResultadoDiagnostico';
+ import { diagnosticar } from '../demo/quizDiagnostico';
+ import type { RespostasQuiz, ResultadoDiagnostico as ResultadoDiagnosticoType } from '../demo/quizDiagnostico';
+ 
+-/** URL de contato — string vazia para não exibir o botão até ser preenchida. */
+-const DEMO_CONTACT_URL = '';
+-
+-/** Mapa de ícones Lucide por setor. */
+-const ICONES_SETOR: Record<string, React.ComponentType<{ className?: string }>> = {
+-  odontologia: Smile,
+-  medicina: Stethoscope,
+-  veterinaria: PawPrint,
+-  fisioterapia: Activity,
+-  psicologia: Brain,
+-  estetica: Sparkles,
+-  restaurante: UtensilsCrossed,
+-  padaria: Wheat,
+-  loja: ShoppingBag,
+-  servicos: Wrench,
+-};
+-
+-/** Mapa de ícones por módulo. */
+-const ICONES_MODULO: Record<ModuloChave, React.ComponentType<{ className?: string }>> = {
+-  clientes: Users,
+-  agenda: CalendarDays,
+-  vendas: KanbanSquare,
+-  mensagens: MessageSquare,
+-  financeiro: Wallet,
+-  ia: Bot,
+-};
+-
+-/** Componente de ícone do setor (renderiza o componente Lucide correto). */
+-function SectorIcon({ chave, className }: { chave: string; className?: string }) {
+-  const Icon = ICONES_SETOR[chave] || Building2;
+-  return <Icon className={className} strokeWidth={2} />;
+-}
+-
+-/** Componente de ícone do módulo. */
+-function ModuloIcon({ chave, className }: { chave: ModuloChave; className?: string }) {
+-  const Icon = ICONES_MODULO[chave] || Info;
+-  return <Icon className={className} strokeWidth={2} />;
+-}
+-
+-/** Cartão de seleção de setor. */
+-function SectorCard({ sector, isSelected, onClick, key }: { sector: { chave: string; nome: string; icone: string }; isSelected: boolean; onClick: () => void; key?: React.Key }) {
+-  return (
+-    <button
+-      type="button"
+-      onClick={onClick}
+-      aria-pressed={isSelected}
+-      className={`relative flex flex-col items-center gap-2 rounded-2xl border-2 p-4 transition-all min-h-[120px] w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+-        isSelected
+-          ? 'border-indigo-600 bg-indigo-50 shadow-lg ring-2 ring-indigo-200'
+-          : 'border-gray-200 bg-white hover:border-indigo-300 hover:bg-indigo-50'
+-      }`}
+-    >
+-      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
+-        <SectorIcon chave={sector.chave} className="h-6 w-6" />
+-      </div>
+-      <span className="text-sm font-semibold text-gray-900 text-center">{sector.nome}</span>
+-      {isSelected && (
+-        <span className="absolute top-2 right-2 flex h-5 w-5 items-center justify-center rounded-full bg-indigo-600 text-white text-[10px] font-bold">
+-          ✓
+-        </span>
+-      )}
+-    </button>
+-  );
+-}
+-
+-/** Badge "Módulo extra". */
+-function ExtraBadge() {
+-  return (
+-    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+-      Módulo extra
+-    </span>
+-  );
+-}
+-
+-/** Seção de vocabulário do setor. */
+-type Vocabulario = ReturnType<typeof buildSectorOverview>['vocabulario'];
+-type AbasDaFicha = ReturnType<typeof buildSectorOverview>['abasDaFicha'];
+-
+-interface VocabularioSectionProps {
+-  vocabulario: Vocabulario;
+-  mapaRegioes: string;
+-  abasDaFicha: AbasDaFicha;
+-}
+-
+-function VocabularioSection({ vocabulario, mapaRegioes, abasDaFicha }: VocabularioSectionProps) {
+-  return (
+-    <section className="rounded-2xl border border-gray-200 bg-white p-4 sm:p-6">
+-      <h3 className="flex items-center gap-2 text-lg font-semibold text-gray-900">
+-        <Info className="h-5 w-5 text-indigo-600" />
+-        Como o Nech Flow fala com o seu negócio
+-      </h3>
+-      <dl className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-sm">
+-        <div>
+-          <dt className="text-gray-500">Cliente</dt>
+-          <dd className="font-medium text-gray-900">{vocabulario.cliente}</dd>
+-        </div>
+-        <div>
+-          <dt className="text-gray-500">Agenda</dt>
+-          <dd className="font-medium text-gray-900">{vocabulario.agenda}</dd>
+-        </div>
+-        <div>
+-          <dt className="text-gray-500">Profissional</dt>
+-          <dd className="font-medium text-gray-900">{vocabulario.profissional}</dd>
+-        </div>
+-        <div>
+-          <dt className="text-gray-500">Agendamento</dt>
+-          <dd className="font-medium text-gray-900">{vocabulario.agendamento}</dd>
+-        </div>
+-      </dl>
+-      <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
+-        <span className="text-gray-500">Mapa de regiões:</span>
+-        <span className="font-medium text-gray-900 capitalize">{mapaRegioes}</span>
+-      </div>
+-      <div className="mt-4">
+-        <p className="text-sm text-gray-500">Abas da ficha neste setor:</p>
+-        <div className="mt-2 flex flex-wrap gap-2">
+-          {abasDaFicha.map((aba) => (
+-            <span key={aba.chave} className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-3 py-1 text-sm font-medium text-gray-700">
+-              {aba.nome}
+-            </span>
+-          ))}
+-        </div>
+-      </div>
+-    </section>
+-  );
+-}
+-
+-/** Cartão de módulo incluso. */
+-interface ModuloCardProps {
+-  modulo: ReturnType<typeof buildSectorOverview>['modulos'][0];
+-  key?: React.Key;
+-}
+-
+-function ModuloInclusoCard({ modulo }: ModuloCardProps) {
+-  const Icon = ICONES_MODULO[modulo.chave];
+-  return (
+-    <article className="rounded-2xl border border-gray-200 bg-white p-4 sm:p-6">
+-      <div className="flex items-start gap-3">
+-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
+-          <Icon className="h-5 w-5" strokeWidth={2} />
+-        </div>
+-        <div className="min-w-0 flex-1">
+-          <div className="flex items-center gap-2">
+-            <h4 className="font-semibold text-gray-900">{modulo.rotulo}</h4>
+-            {modulo.tag && <ExtraBadge />}
+-          </div>
+-          <p className="mt-1 text-sm text-gray-600">{modulo.descricao}</p>
+-          <ul className="mt-3 space-y-1.5 text-sm text-gray-700">
+-            {modulo.itens.map((item, i) => (
+-              <li key={i} className="flex items-start gap-2">
+-                <CheckCircle2 className="flex h-4 w-4 shrink-0 mt-0.5 text-indigo-600" strokeWidth={2.5} />
+-                <span>{item}</span>
+-              </li>
+-            ))}
+-          </ul>
+-        </div>
+-      </div>
+-    </article>
+-  );
+-}
+-
+-/** Cartão de módulo não incluso. */
+-function ModuloNaoInclusoCard({ modulo }: ModuloCardProps) {
+-  const Icon = ICONES_MODULO[modulo.chave];
+-  return (
+-    <article className="rounded-2xl border border-gray-200 bg-gray-50 p-4 sm:p-6 opacity-70">
+-      <div className="flex items-start gap-3">
+-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gray-200 text-gray-500">
+-          <Icon className="h-5 w-5" strokeWidth={2} />
+-        </div>
+-        <div className="min-w-0 flex-1">
+-          <h4 className="font-semibold text-gray-900">{modulo.rotulo}</h4>
+-          <p className="mt-1 text-sm text-gray-600">{modulo.descricao}</p>
+-          <p className="mt-3 text-sm text-gray-500">Não vem incluído neste setor. Pode ser contratado à parte.</p>
+-        </div>
+-      </div>
+-    </article>
+-  );
+-}
+-
+-/** Botão de contato (só aparece se DEMO_CONTACT_URL não estiver vazia). */
+-function ContactButton() {
+-  if (!DEMO_CONTACT_URL) return null;
+-  return (
+-    <div className="mt-8 rounded-2xl border border-indigo-200 bg-indigo-50 p-6 text-center">
+-      <h3 className="text-lg font-semibold text-indigo-900">Gostou do que viu?</h3>
+-      <p className="mt-2 text-sm text-indigo-700">Fale com a gente e veja como o Nech Flow pode ajudar o seu negócio.</p>
+-      <a
+-        href={DEMO_CONTACT_URL}
+-        target="_blank"
+-        rel="noopener noreferrer"
+-        className="mt-4 inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-6 py-3 text-sm font-semibold text-white hover:bg-indigo-800 transition-colors"
+-      >
+-        Falar com a Nech Flow
+-        <ExternalLink className="h-4 w-4" strokeWidth={2.5} />
+-      </a>
+-    </div>
+-  );
+-}
+-
+-/** Tela de Boas-vindas inicial. */
++/** Tela de boas-vindas enxuta (primeira tela de /demonstracao). */
+ function BoasVindasDemo({ onComecar }: { onComecar: () => void }) {
+   return (
+-    <div className="text-center py-12 sm:py-16">
++    <div className="text-center py-12 sm:py-20">
+       <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-100 mx-auto mb-6">
+         <Activity className="h-8 w-8 text-indigo-600" strokeWidth={2.5} />
+       </div>
+       <h1 className="font-display text-3xl sm:text-4xl font-bold text-gray-900">Nech Flow</h1>
+-      <h2 className="mt-2 text-lg sm:text-xl font-medium text-gray-700">Descubra quais módulos são ideais para o seu negócio</h2>
+-      <p className="mt-4 text-base sm:text-lg text-gray-500 max-w-2xl mx-auto">
+-        Responda 4 perguntas rápidas e receba um diagnóstico personalizado com os módulos recomendados,
+-        explicação aba por aba e um botão para entrar direto na demonstração interativa com dados de exemplo.
++      <h2 className="mt-3 text-lg sm:text-xl font-medium text-gray-700">
++        Descubra quais módulos são ideais para o seu negócio
++      </h2>
++      <p className="mt-4 text-base text-gray-500 max-w-xl mx-auto">
++        Responda 4 perguntas rápidas e veja o diagnóstico do seu negócio.
+       </p>
+-      <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
++      <div className="mt-8 flex flex-col items-center gap-3">
+         <button
+           type="button"
+           onClick={onComecar}
+@@ -261,116 +30,56 @@ function BoasVindasDemo({ onComecar }: { onComecar: () => void }) {
+           <span>Começar diagnóstico</span>
+           <ArrowRight className="h-5 w-5" strokeWidth={2.5} />
+         </button>
+-        <p className="text-sm text-gray-500 whitespace-nowrap">Leva menos de 1 minuto • 100% gratuito • Sem cadastro</p>
++        <p className="text-sm text-gray-500">Leva menos de 1 minuto • Sem cadastro</p>
+       </div>
+     </div>
+   );
+ }
+ 
+-/** Seção de setores e prévias (reutilizada do layout original). */
+-function SecaoSetoresEPrevias({ selectedSector, onSectorChange }: { selectedSector: string; onSectorChange: (chave: string) => void }) {
+-  const sectors = listDemoSectors();
+-  const overview = buildSectorOverview(selectedSector as any);
+-  const modulosInclusos = overview.modulos.filter((m) => m.incluido);
+-  const modulosNaoInclusos = overview.modulos.filter((m) => !m.incluido);
+-
+-  return (
+-    <section aria-labelledby={overview.nome}>
+-      {/* Vocabulário, mapa, abas */}
+-      <VocabularioSection
+-        vocabulario={overview.vocabulario}
+-        mapaRegioes={overview.mapaRegioes}
+-        abasDaFicha={overview.abasDaFicha}
+-      />
+-
+-      {/* Prévia prática — dados de exemplo do setor */}
+-      <DemoPreview setor={selectedSector as any} />
+-
+-      {/* Prévias dos módulos Vendas, Mensagens e IA */}
+-      <DemoModulePreviews setor={selectedSector as any} />
+-
+-      {/* Módulos incluídos */}
+-      {modulosInclusos.length > 0 && (
+-        <div className="mt-8">
+-          <h3 className="flex items-center gap-2 text-lg font-semibold text-gray-900">
+-            <CheckCircle2 className="h-5 w-5 text-indigo-600" strokeWidth={2.5} />
+-            Módulos incluídos
+-          </h3>
+-          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+-            {modulosInclusos.map((modulo) => (
+-              <ModuloInclusoCard key={modulo.chave} modulo={modulo} />
+-            ))}
+-          </div>
+-        </div>
+-      )}
+-
+-      {/* Módulos não incluídos */}
+-      {modulosNaoInclusos.length > 0 && (
+-        <div className="mt-8">
+-          <h3 className="flex items-center gap-2 text-lg font-semibold text-gray-900">
+-            <XCircle className="h-5 w-5 text-gray-500" strokeWidth={2.5} />
+-            Não vêm neste setor
+-          </h3>
+-          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+-            {modulosNaoInclusos.map((modulo) => (
+-              <ModuloNaoInclusoCard key={modulo.chave} modulo={modulo} />
+-            ))}
+-          </div>
+-        </div>
+-      )}
+-
+-      {/* Botão de contato */}
+-      <ContactButton />
+-    </section>
+-  );
+-}
++type EstadoFluxo = 'boasvindas' | 'quiz' | 'resultado';
+ 
+ export const Route = createFileRoute('/demonstracao')({
+   validateSearch: (search) => ({
+     setor: search.setor ?? '',
+   }),
+   component: () => {
+-    const navigate = useNavigate();
+     const { setor: setorUrl } = useSearch({ strict: false });
+-    const sectors = listDemoSectors();
+-    const initialSector = parseDemoSector(setorUrl);
+-    const [selectedSector, setSelectedSector] = React.useState(initialSector);
+ 
+-    // Estados do fluxo de 3 telas
+-    type EstadoFluxo = 'boasvindas' | 'quiz' | 'resultado';
++    // Setor inicial do quiz: vem de ?setor= (deep-link); valor inválido cai no primeiro setor
++    const [setorQuiz, setSetorQuiz] = React.useState(() => parseDemoSector(setorUrl));
+     const [estadoFluxo, setEstadoFluxo] = React.useState<EstadoFluxo>('boasvindas');
+-    const [resultadoQuiz, setResultadoQuiz] = React.useState<ResultadoDiagnosticoType | null>(null);
+     const [respostasQuiz, setRespostasQuiz] = React.useState<RespostasQuiz | null>(null);
+-
+-    // Atualiza a URL quando o setor muda (sem recarregar)
+-    React.useEffect(() => {
+-      navigate({ to: `/demonstracao?setor=${selectedSector}` as never, replace: true });
+-    }, [selectedSector, navigate]);
++    const [resultadoQuiz, setResultadoQuiz] = React.useState<ResultadoDiagnosticoType | null>(null);
+ 
+     const handleComecarQuiz = () => {
+       setEstadoFluxo('quiz');
+     };
+ 
+-    const handleResultadoQuiz = (resultado: ResultadoDiagnosticoType, respostas: RespostasQuiz) => {
+-      setResultadoQuiz(resultado);
++    // Ao terminar a 4ª pergunta: calcula o diagnóstico aqui, guarda e troca de tela.
++    // diagnosticar() é lógica pura (sem rede, sem IA, sem gravação).
++    const handleQuizCompleto = (respostas: RespostasQuiz) => {
++      let resultado: ResultadoDiagnosticoType | null = null;
++      try {
++        resultado = diagnosticar(respostas);
++      } catch {
++        resultado = null;
++      }
+       setRespostasQuiz(respostas);
++      setResultadoQuiz(resultado);
++      setSetorQuiz(respostas.setor);
+       setEstadoFluxo('resultado');
+     };
+ 
+     const handleRefazerQuiz = () => {
+-      setResultadoQuiz(null);
+       setRespostasQuiz(null);
++      setResultadoQuiz(null);
+       setEstadoFluxo('quiz');
+     };
+ 
+     const handleVoltarInicio = () => {
+-      setEstadoFluxo('boasvindas');
+-      setResultadoQuiz(null);
+       setRespostasQuiz(null);
+-    };
+-
+-    const handleMudarSetorNoQuiz = (setor: string) => {
+-      setSelectedSector(setor);
++      setResultadoQuiz(null);
++      setEstadoFluxo('boasvindas');
+     };
+ 
+     return (
+@@ -380,115 +89,51 @@ export const Route = createFileRoute('/demonstracao')({
+           Demonstração: somente visualização. Nada é gravado.
+         </div>
+ 
+-        {/* Conteúdo principal */}
+         <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+-          {/* Header */}
+-          <header className="mb-8 text-center sm:mb-12">
+-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-highlight mx-auto mb-4">
+-              <Activity className="h-7 w-7 text-highlight-foreground" strokeWidth={2.5} />
+-            </div>
+-            <h1 className="font-display text-3xl sm:text-4xl font-bold text-gray-900">Nech Flow</h1>
+-            <h2 className="mt-2 text-lg sm:text-xl font-medium text-gray-700">
+-              {estadoFluxo === 'boasvindas' ? 'Veja o Nech Flow funcionando no seu tipo de negócio' : 'Diagnóstico personalizado'}
+-            </h2>
+-            <p className="mt-2 text-sm sm:text-base text-gray-500 max-w-2xl mx-auto">
+-              {estadoFluxo === 'boasvindas'
+-                ? 'Escolha o setor abaixo e descubra quais módulos vêm incluídos, quais não vêm e o que cada um faz.'
+-                : estadoFluxo === 'quiz'
+-                ? 'Responda 4 perguntas rápidas para receber sua recomendação personalizada.'
+-                : 'Seus módulos ideais e como cada aba resolve suas dores.'}
+-            </p>
+-          </header>
+-
+-          {/* Renderização condicional baseada no estado do fluxo */}
+-          {estadoFluxo === 'boasvindas' && (
+-            <>
+-              <BoasVindasDemo onComecar={handleComecarQuiz} />
+-
+-              {/* Seleção de setor (acessível mesmo no fluxo de boas-vindas) */}
+-              <section className="mt-12 mb-8" aria-labelledby="setor-heading">
+-                <h3 id="setor-heading" className="sr-only">Escolha o tipo de negócio</h3>
+-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+-                  {sectors.map((sector) => (
+-                    <SectorCard
+-                      key={sector.chave}
+-                      sector={sector}
+-                      isSelected={selectedSector === sector.chave}
+-                      onClick={() => setSelectedSector(sector.chave)}
+-                    />
+-                  ))}
+-                </div>
+-              </section>
+-
+-              {/* Seção de setores e prévias completa */}
+-              <SecaoSetoresEPrevias selectedSector={selectedSector} onSectorChange={handleMudarSetorNoQuiz} />
+-            </>
+-          )}
++          {estadoFluxo === 'boasvindas' && <BoasVindasDemo onComecar={handleComecarQuiz} />}
+ 
+           {estadoFluxo === 'quiz' && (
+             <div className="max-w-3xl mx-auto">
+               <QuizDiagnostico
+-                onResultado={handleResultadoQuiz}
++                setorInicial={setorQuiz}
++                onComplete={handleQuizCompleto}
+                 onVoltarInicio={handleVoltarInicio}
+               />
+             </div>
+           )}
+ 
+-          {estadoFluxo === 'resultado' && resultadoQuiz && respostasQuiz && (
++          {estadoFluxo === 'resultado' && (
+             <div className="max-w-4xl mx-auto">
+-              <ResultadoDiagnostico
+-                resultado={resultadoQuiz}
+-                respostas={respostasQuiz}
+-                onRefazer={handleRefazerQuiz}
+-              />
+-            </div>
+-          )}
+-
+-          {/* Se estiver no quiz ou resultado, ainda mostra seletor de setor compacto no topo */}
+-          {(estadoFluxo === 'quiz' || estadoFluxo === 'resultado') && (
+-            <div className="mb-6 flex items-center justify-between">
+-              <h3 className="text-sm font-medium text-gray-700">Setor do diagnóstico:</h3>
+-              <select
+-                value={selectedSector}
+-                onChange={(e) => {
+-                  const novoSetor = e.target.value;
+-                  setSelectedSector(novoSetor);
+-                  // Se estiver no quiz, a seleção de setor já é a P1 - mas mantemos sincronizado
+-                }}
+-                className="rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-900 focus:outline-none focus:border-indigo-500"
+-              >
+-                {sectors.map((sector) => (
+-                  <option key={sector.chave} value={sector.chave}>
+-                    {sector.nome}
+-                  </option>
+-                ))}
+-              </select>
+-            </div>
+-          )}
+-
+-          {/* Botão para voltar ao início (quando no quiz ou resultado) */}
+-          {(estadoFluxo === 'quiz' || estadoFluxo === 'resultado') && (
+-            <div className="mt-8 text-center">
+-              <button
+-                type="button"
+-                onClick={handleVoltarInicio}
+-                className="inline-flex items-center gap-2 rounded-xl border border-gray-300 bg-white px-6 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+-              >
+-                <RotateCcw className="h-4 w-4" strokeWidth={2.5} />
+-                Voltar à página inicial da demonstração
+-              </button>
++              {resultadoQuiz && respostasQuiz ? (
++                <ResultadoDiagnostico
++                  resultado={resultadoQuiz}
++                  respostas={respostasQuiz}
++                  onRefazer={handleRefazerQuiz}
++                />
++              ) : (
++                // Guarda: nunca deixar a tela em branco se o resultado não existir
++                <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center">
++                  <h2 className="text-lg font-semibold text-amber-900">Não foi possível montar o seu diagnóstico</h2>
++                  <p className="mt-2 text-sm text-amber-800">Refaça o diagnóstico para ver os módulos recomendados.</p>
++                  <button
++                    type="button"
++                    onClick={handleRefazerQuiz}
++                    className="mt-4 inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-6 py-3 text-sm font-semibold text-white hover:bg-indigo-800 transition-colors"
++                  >
++                    Refazer diagnóstico
++                  </button>
++                </div>
++              )}
+             </div>
+           )}
+         </main>
+ 
+-        {/* Footer simples */}
+         <footer className="border-t border-gray-200 bg-white py-6 text-center text-xs text-gray-500">
+           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+             <p>Nech Flow · Atendimento com IA para várias empresas</p>
+-            <p className="mt-1">Dúvida → Entendimento → Necessidade → Solução → Confiança → Conversão</p>
+           </div>
+         </footer>
+       </div>
+     );
+   },
+-});
+\ No newline at end of file
++});

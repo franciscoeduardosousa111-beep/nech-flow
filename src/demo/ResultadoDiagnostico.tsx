@@ -24,7 +24,24 @@ interface ResultadoDiagnosticoProps {
 export function ResultadoDiagnostico({ resultado, respostas, onRefazer }: ResultadoDiagnosticoProps) {
   const { setSandboxBusinessConfig, setSandboxLeads, getDefaultSandboxLeadsForBusiness } = useSession();
   const navigate = useNavigate();
-  const v = verticals[respostas.setor];
+
+  // Guarda: nunca renderizar tela vazia se o resultado ou as respostas não chegarem
+  const v = respostas ? verticals[respostas.setor] : undefined;
+  if (!resultado || !respostas || !v) {
+    return (
+      <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center">
+        <h2 className="text-lg font-semibold text-amber-900">Não foi possível montar o seu diagnóstico</h2>
+        <p className="mt-2 text-sm text-amber-800">Refaça o diagnóstico para ver os módulos recomendados.</p>
+        <button
+          type="button"
+          onClick={onRefazer}
+          className="mt-4 inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-6 py-3 text-sm font-semibold text-white hover:bg-indigo-800 transition-colors"
+        >
+          Refazer diagnóstico
+        </button>
+      </div>
+    );
+  }
 
   const handleEntrarNaDemo = () => {
     // 1. Configura o sandboxBusinessConfig
@@ -73,7 +90,7 @@ export function ResultadoDiagnostico({ resultado, respostas, onRefazer }: Result
         </h3>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {MODULOS_ORDEM
-            .filter(m => resultado.modulosRecomendados.some(r => r.chave === m))
+            .filter(m => (resultado.modulosRecomendados ?? []).some(r => r.chave === m))
             .map(modulo => {
               const recomendado = resultado.modulosRecomendados.find(r => r.chave === modulo)!;
               const Icon = ICONES_MODULO[modulo];
@@ -120,7 +137,7 @@ export function ResultadoDiagnostico({ resultado, respostas, onRefazer }: Result
           Como cada aba resolve suas dores
         </h3>
         <div className="space-y-4">
-          {resultado.explicacaoPorAba.map((explicacao, i) => (
+          {(resultado.explicacaoPorAba ?? []).map((explicacao, i) => (
             <article
               key={i}
               className="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6"

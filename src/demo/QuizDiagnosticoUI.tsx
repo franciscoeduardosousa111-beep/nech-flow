@@ -6,20 +6,20 @@ import {
   OPCOES_DORES_ATUAIS,
   OPCOES_DORES_CRESCIMENTO,
   RespostasQuiz,
-  diagnosticar,
-  ResultadoDiagnostico,
 } from './quizDiagnostico';
+import type { VerticalKey } from '../config/verticals';
 
-type EtapaQuiz = 'setor' | 'tamanho' | 'doresAtuais' | 'doresCrescimento' | 'resultado';
+// As 4 perguntas do quiz. O resultado NÃO é uma etapa daqui: quem monta a tela
+// de resultado é a página (/demonstracao), que recebe as respostas em onComplete.
+type EtapaQuiz = 'setor' | 'tamanho' | 'doresAtuais' | 'doresCrescimento';
 
-const ETAPAS: EtapaQuiz[] = ['setor', 'tamanho', 'doresAtuais', 'doresCrescimento', 'resultado'];
+const ETAPAS: EtapaQuiz[] = ['setor', 'tamanho', 'doresAtuais', 'doresCrescimento'];
 
 const TITULOS_ETAPA: Record<EtapaQuiz, string> = {
   setor: 'Qual é o seu tipo de negócio?',
   tamanho: 'Quantas pessoas trabalham no negócio?',
   doresAtuais: 'Quais são suas maiores dificuldades hoje? (pode marcar várias)',
   doresCrescimento: 'O que mais impede você de ganhar mais / crescer? (pode marcar várias)',
-  resultado: 'Seu diagnóstico',
 };
 
 const SUBTITULOS_ETAPA: Record<EtapaQuiz, string> = {
@@ -27,18 +27,20 @@ const SUBTITULOS_ETAPA: Record<EtapaQuiz, string> = {
   tamanho: 'Incluindo você. Isso ajuda a dimensionar os módulos.',
   doresAtuais: 'Selecione todas que se aplicam — usamos para recomendar os módulos certos.',
   doresCrescimento: 'Selecione todas que se aplicam — completam o diagnóstico.',
-  resultado: '',
 };
 
 interface QuizDiagnosticoProps {
-  onResultado: (resultado: ResultadoDiagnostico, respostas: RespostasQuiz) => void;
+  /** Chamado ao concluir a 4ª pergunta, com as respostas completas. */
+  onComplete: (respostas: RespostasQuiz) => void;
   onVoltarInicio?: () => void;
+  /** Setor pré-selecionado (ex.: vindo de ?setor= na URL). */
+  setorInicial?: VerticalKey;
 }
 
-export function QuizDiagnostico({ onResultado, onVoltarInicio }: QuizDiagnosticoProps) {
+export function QuizDiagnostico({ onComplete, onVoltarInicio, setorInicial }: QuizDiagnosticoProps) {
   const [etapaAtual, setEtapaAtual] = React.useState<EtapaQuiz>('setor');
   const [respostas, setRespostas] = React.useState<RespostasQuiz>({
-    setor: 'odontologia',
+    setor: setorInicial ?? 'odontologia',
     tamanho: 'so_eu',
     doresAtuais: [],
     doresCrescimento: [],
@@ -58,22 +60,21 @@ export function QuizDiagnostico({ onResultado, onVoltarInicio }: QuizDiagnostico
           : [...atuais, chave];
         return { ...prev, [chaveAtual]: novas };
       }
-      // Seleção única: mapear etapa para chave de resposta
-      const mapaChave: Record<EtapaQuiz, keyof RespostasQuiz> = {
-        setor: 'setor',
-        tamanho: 'tamanho',
-        doresAtuais: 'doresAtuais',
-        doresCrescimento: 'doresCrescimento',
-        resultado: 'setor',
-      };
-      return { ...prev, [mapaChave[etapaAtual]]: chave };
+      // Seleção única: só as etapas setor e tamanho chegam aqui
+      if (etapaAtual === 'setor') {
+        return { ...prev, setor: chave as VerticalKey };
+      }
+      if (etapaAtual === 'tamanho') {
+        return { ...prev, tamanho: chave };
+      }
+      return prev;
     });
   };
 
   const handleAvancar = () => {
     if (isUltimaEtapa) {
-      const resultado = diagnosticar(respostas);
-      onResultado(resultado, respostas);
+      // 4ª pergunta respondida: entrega as respostas para a página montar o resultado
+      onComplete(respostas);
       return;
     }
     setEtapaAtual(ETAPAS[etapaIndex + 1]);
@@ -196,8 +197,6 @@ export function QuizDiagnostico({ onResultado, onVoltarInicio }: QuizDiagnostico
         return renderOpcoesMultiplas(OPCOES_DORES_ATUAIS, 'doresAtuais');
       case 'doresCrescimento':
         return renderOpcoesMultiplas(OPCOES_DORES_CRESCIMENTO, 'doresCrescimento');
-      case 'resultado':
-        return null; // Não deve renderizar aqui
       default:
         return null;
     }
@@ -208,7 +207,7 @@ export function QuizDiagnostico({ onResultado, onVoltarInicio }: QuizDiagnostico
       {/* Stepper superior */}
       <nav className="mb-8" aria-label="Progresso do diagnóstico">
         <ol className="flex items-center gap-2 overflow-x-auto pb-2">
-          {ETAPAS.slice(0, -1).map((etapa, i) => (
+          {ETAPAS.map((etapa, i) => (
             <li key={etapa} className="flex items-center gap-2 flex-shrink-0">
               <button
                 type="button"
@@ -228,12 +227,11 @@ export function QuizDiagnostico({ onResultado, onVoltarInicio }: QuizDiagnostico
                 </span>
                 <span className="hidden sm:inline">{TITULOS_ETAPA[etapa]}</span>
               </button>
-              {i < ETAPAS.length - 2 && (
-                <div className={`h-1 w-8 rounded flex-shrink-0 ${i < etapaIndex ? 'bg-indigo-600' : 'bg-gray-200'}`} />
-              )}
+              <div className={`h-1 w-8 rounded flex-shrink-0 ${i < etapaIndex ? 'bg-indigo-600' : 'bg-gray-200'}`} />
             </li>
           ))}
-          <li className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-100 text-indigo-700 text-sm font-medium flex-shrink-0">
+          {/* Passo final: só aparece depois de concluir a 4ª pergunta (aí a página troca para o resultado) */}
+          <li className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gray-100 text-gray-400 text-sm font-medium flex-shrink-0">
             <span className="flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold">✓</span>
             <span className="hidden sm:inline">Resultado</span>
           </li>
@@ -268,17 +266,15 @@ export function QuizDiagnostico({ onResultado, onVoltarInicio }: QuizDiagnostico
 
         <div className="flex-1" />
 
-        {isUltimaEtapa ? null : (
-          <button
-            type="button"
-            onClick={handleAvancar}
-            disabled={!podeAvancar()}
-            className="flex items-center gap-2 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <span>Avançar</span>
-            <ChevronRight className="h-4 w-4" strokeWidth={2.5} />
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={handleAvancar}
+          disabled={!podeAvancar()}
+          className="flex items-center gap-2 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          <span>{isUltimaEtapa ? 'Ver meu diagnóstico' : 'Avançar'}</span>
+          <ChevronRight className="h-4 w-4" strokeWidth={2.5} />
+        </button>
       </div>
     </div>
   );
