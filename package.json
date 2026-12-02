@@ -46,7 +46,8 @@
     "test:demo-data": "vitest run tests/demoSampleData.test.ts",
     "test:demo-previews": "vitest run tests/demoModulePreviews.test.ts",
     "test:demo-clientes": "vitest run tests/demoClientesItens.test.ts",
-    "test:quiz": "vitest run tests/quizDiagnostico.test.ts"
+    "test:quiz": "vitest run tests/quizDiagnostico.test.ts",
+    "test:leads": "vitest run tests/platformLeads.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

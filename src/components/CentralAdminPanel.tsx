@@ -78,7 +78,7 @@ const ROUTE_STATUS_META: Record<'operational' | 'degraded' | 'no_recent_use', { 
   no_recent_use: { label: 'Sem uso recente', className: 'text-gray-500' },
 };
 
-type CentralSubTab = 'companies' | 'monitoring' | 'commercial' | 'health' | 'support';
+type CentralSubTab = 'companies' | 'monitoring' | 'commercial' | 'health' | 'support' | 'demo_leads';
 
 function buildDemoCentralOverview(): CentralDashboardOverview {
   const nowIso = new Date().toISOString();
@@ -263,6 +263,24 @@ export function CentralAdminPanel({
   const [sandboxSupport, setSandboxSupport] = useState<SupportRequestRecord[]>([]);
   const [useDemoMode, setUseDemoMode] = useState(false);
 
+  // Demo leads state
+  const [demoLeads, setDemoLeads] = useState<Array<{
+    id: string;
+    created_at: string;
+    name: string;
+    whatsapp: string;
+    sector: string;
+    team_size: string | null;
+    recommended_modules: string[];
+    message: string | null;
+    consent: boolean;
+    status: string;
+    source: string;
+  }>>([]);
+  const [demoLeadsLoading, setDemoLeadsLoading] = useState(false);
+  const [demoLeadsError, setDemoLeadsError] = useState<string | null>(null);
+  const [demoLeadsUpdating, setDemoLeadsUpdating] = useState<string | null>(null);
+
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
@@ -338,6 +356,29 @@ export function CentralAdminPanel({
     }
   };
 
+  const loadDemoLeads = async () => {
+    if (!isConfigured || !authAccessToken || !isSuperAdmin) {
+      setDemoLeads([]);
+      return;
+    }
+    setDemoLeadsLoading(true);
+    setDemoLeadsError(null);
+    try {
+      const res = await fetch('/api/platform/demo-leads', {
+        headers: { Authorization: `Bearer ${authAccessToken}` },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.error || 'Erro ao buscar interessados.');
+      }
+      setDemoLeads(data?.leads || []);
+    } catch (err: any) {
+      setDemoLeadsError(err?.message || 'Erro ao carregar interessados.');
+    } finally {
+      setDemoLeadsLoading(false);
+    }
+  };
+
   const loadOverview = async () => {
     await loadRuntimeHealth();
     if (!isConfigured || !authAccessToken || !isSuperAdmin) {
@@ -391,6 +432,7 @@ export function CentralAdminPanel({
 
   useEffect(() => {
     loadOverview();
+    loadDemoLeads();
   }, [isConfigured, authAccessToken, isSuperAdmin, useDemoMode]);
 
   const handleInspectCompany = async (company: CentralCompanySummary) => {
@@ -501,6 +543,38 @@ export function CentralAdminPanel({
     } catch (err: any) {
       setErrorMsg(err?.message || 'Erro ao alterar status da empresa.');
     }
+  };
+
+  // Demo leads handlers
+  const handleUpdateDemoLeadStatus = async (leadId: string, newStatus: string) => {
+    if (!authAccessToken || !isSuperAdmin) return;
+    setDemoLeadsUpdating(leadId);
+    setErrorMsg(null);
+    try {
+      const res = await fetch(`/api/platform/demo-leads/${leadId}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authAccessToken}`,
+        },
+        body: JSON.stringify({ status: newStatus }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || 'Erro ao atualizar status.');
+      setStatusNotice(`Status do lead atualizado para ${newStatus}.`);
+      // Update local state
+      setDemoLeads(prev => prev.map(l => l.id === leadId ? { ...l, status: newStatus } : l));
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Erro ao atualizar lead.');
+    } finally {
+      setDemoLeadsUpdating(null);
+    }
+  };
+
+  const handleOpenWhatsApp = (whatsapp: string) => {
+    // Abre WhatsApp em nova aba SÓ ao clicar (nunca automático)
+    const digits = whatsapp.replace(/\D/g, '');
+    window.open(`https://wa.me/55${digits}`, '_blank', 'noopener,noreferrer');
   };
 
   const startEdit = (company: CentralCompanySummary) => {
@@ -737,6 +811,7 @@ export function CentralAdminPanel({
           { id: 'commercial' as const, label: 'Planos e pagamentos', icon: CreditCard },
           { id: 'health' as const, label: 'Saúde do sistema', icon: Server },
           { id: 'support' as const, label: 'Suporte', icon: HelpCircle },
+          { id: 'demo_leads' as const, label: 'Interessados da demonstração', icon: MessageSquare },
         ].map((item) => {
           const Icon = item.icon;
           const active = subTab === item.id;
@@ -1787,6 +1862,129 @@ export function CentralAdminPanel({
                   )}
                 </div>
               ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* SUBTAB: DEMO LEADS — Interessados da demonstração */}
+      {subTab === 'demo_leads' && canRenderFullCentral && (
+        <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="font-display text-lg font-bold text-gray-900">
+              Interessados da demonstração
+            </h3>
+            <span className="text-xs text-gray-500">
+              {demoLeads.length} interessado(s)
+            </span>
+          </div>
+
+          {demoLeadsLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <div className="animate-spin rounded-full h-6 w-6 border-2 border-indigo-600 border-t-transparent" />
+              <span className="ml-3 text-sm text-gray-600">Carregando interessados...</span>
+            </div>
+          ) : demoLeadsError ? (
+            <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700" role="alert">
+              <strong>Erro ao carregar:</strong> {demoLeadsError}
+              <button
+                type="button"
+                onClick={loadDemoLeads}
+                className="ml-3 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-sm font-semibold text-red-700 hover:bg-red-50"
+              >
+                Tentar novamente
+              </button>
+            </div>
+          ) : demoLeads.length === 0 ? (
+            <div className="text-center py-12">
+              <MessageSquare className="h-12 w-12 text-gray-300 mx-auto mb-4" strokeWidth={1.5} />
+              <p className="text-gray-500">Nenhum interessado ainda</p>
+              <p className="mt-1 text-xs text-gray-400">Quando alguém clicar em "Quero isso no meu negócio" na demonstração, aparecerá aqui.</p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm" role="table">
+                <thead>
+                  <tr className="border-b border-gray-200 text-left text-xs font-semibold text-gray-500 uppercase">
+                    <th className="pb-2 pr-4">Nome</th>
+                    <th className="pb-2 pr-4">Setor</th>
+                    <th className="pb-2 pr-4">Módulos</th>
+                    <th className="pb-2 pr-4">Data</th>
+                    <th className="pb-2 pr-4">Status</th>
+                    <th className="pb-2 pr-4">Ações</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {demoLeads.map((lead) => (
+                    <tr key={lead.id} className="hover:bg-gray-50/50">
+                      <td className="py-3 pr-4 font-medium text-gray-900">{lead.name}</td>
+                      <td className="py-3 pr-4 text-gray-600 capitalize">{lead.sector}</td>
+                      <td className="py-3 pr-4">
+                        <div className="flex flex-wrap gap-1">
+                          {lead.recommended_modules?.map((mod: string) => (
+                            <span
+                              key={mod}
+                              className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-medium text-indigo-700"
+                            >
+                              {mod}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                      <td className="py-3 pr-4 text-gray-500">
+                        {new Date(lead.created_at).toLocaleDateString('pt-BR', {
+                          day: '2-digit',
+                          month: '2-digit',
+                          year: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </td>
+                      <td className="py-3 pr-4">
+                        <select
+                          value={lead.status}
+                          onChange={(e) => handleUpdateDemoLeadStatus(lead.id, e.target.value)}
+                          disabled={demoLeadsUpdating === lead.id}
+                          className="rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-xs focus:border-indigo-500 focus:outline-none disabled:opacity-50"
+                        >
+                          <option value="new">Novo</option>
+                          <option value="contacted">Contatado</option>
+                          <option value="won">Convertido</option>
+                          <option value="lost">Perdido</option>
+                        </select>
+                      </td>
+                      <td className="py-3 pr-4">
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenWhatsApp(lead.whatsapp)}
+                            className="inline-flex items-center gap-1 rounded-xl bg-green-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-green-700 transition-colors"
+                            title="Abrir WhatsApp"
+                          >
+                            <MessageSquare className="h-3.5 w-3.5" strokeWidth={2.5} />
+                            <span>WhatsApp</span>
+                          </button>
+                          {lead.message && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const msg = lead.message || '';
+                                navigator.clipboard.writeText(msg);
+                                setStatusNotice('Mensagem copiada para a área de transferência.');
+                              }}
+                              className="inline-flex items-center gap-1 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                              title="Copiar mensagem"
+                            >
+                              <span className="text-[10px]">📋</span>
+                              <span>Copiar</span>
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
         </div>

@@ -21,6 +21,10 @@ import {
   writeModulesCache,
 } from './server/moduleGuard';
 import {
+  validateDemoLeadInput,
+  validateUpdateLeadStatusInput,
+} from './server/platformLeads';
+import {
   buildActorFromProfile,
   extractBearerToken,
   getAuthStatusInfo,
@@ -1510,6 +1514,105 @@ app.patch('/api/central/support-requests/:requestId', sameOriginTestGuard, requi
     return res.json({ request });
   } catch (err: any) {
     return handleTenantRouteError(res, err, 'Erro ao responder chamado de suporte.');
+  }
+});
+
+// ============================================================================
+// 7B. PLATFORM LEADS — Leads públicos da demonstração (sem login) + Admin (SuperAdmin)
+// ============================================================================
+
+// POST /api/public/demo-lead — Público, com rate limit e honeypot
+const demoLeadRateLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 5, name: 'demo_lead' });
+
+app.post('/api/public/demo-lead', sameOriginTestGuard, demoLeadRateLimiter, async (req, res) => {
+  try {
+    const validation = validateDemoLeadInput(req.body);
+    if (!validation.ok) {
+      // Honeypot triggered: responde 200 OK mas não salva
+      if (validation.error === 'HONEYPOT_TRIGGERED') {
+        return res.json({ ok: true });
+      }
+      return res.status(400).json({ error: validation.error });
+    }
+
+    const lead = validation.sanitized!;
+
+    // Usa service role para salvar (bypassa RLS)
+    const adminClient = getSupabaseAdminClient();
+    const { error } = await adminClient.from('platform_leads').insert({
+      name: lead.name,
+      whatsapp: lead.whatsapp,
+      sector: lead.sector,
+      team_size: lead.team_size ?? null,
+      recommended_modules: lead.recommended_modules ?? [],
+      message: lead.message ?? null,
+      consent: lead.consent,
+      status: 'new',
+      source: 'demo',
+    });
+
+    if (error) {
+      console.error('[demo-lead] Erro ao salvar lead:', error.message);
+      return res.status(500).json({ error: 'Não foi possível registrar seu interesse. Tente novamente.' });
+    }
+
+    return res.json({ ok: true });
+  } catch (err: any) {
+    console.error('[demo-lead] Erro inesperado:', err?.message);
+    return res.status(500).json({ error: 'Erro interno. Tente novamente.' });
+  }
+});
+
+// GET /api/platform/demo-leads — Só SuperAdmin
+app.get('/api/platform/demo-leads', sameOriginTestGuard, requireAuth, requireSuperAdmin, async (req, res) => {
+  try {
+    const adminClient = getSupabaseAdminClient();
+    const { data, error } = await adminClient
+      .from('platform_leads')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(200);
+
+    if (error) {
+      return res.status(500).json({ error: 'Erro ao buscar leads.' });
+    }
+
+    return res.json({ leads: data || [] });
+  } catch (err: any) {
+    console.error('[platform/demo-leads] Erro:', err?.message);
+    return res.status(500).json({ error: 'Erro interno.' });
+  }
+});
+
+// PATCH /api/platform/demo-leads/:id — Só SuperAdmin (muda status)
+app.patch('/api/platform/demo-leads/:id', sameOriginTestGuard, requireAuth, requireSuperAdmin, async (req, res) => {
+  try {
+    const validation = validateUpdateLeadStatusInput(req.body);
+    if (!validation.ok) {
+      return res.status(400).json({ error: validation.error });
+    }
+
+    const { status } = validation.sanitized!;
+    const adminClient = getSupabaseAdminClient();
+
+    const { data, error } = await adminClient
+      .from('platform_leads')
+      .update({ status })
+      .eq('id', req.params.id)
+      .select()
+      .single();
+
+    if (error) {
+      if (error.code === 'PGRST116') {
+        return res.status(404).json({ error: 'Lead não encontrado.' });
+      }
+      return res.status(500).json({ error: 'Erro ao atualizar lead.' });
+    }
+
+    return res.json({ lead: data });
+  } catch (err: any) {
+    console.error('[platform/demo-leads PATCH] Erro:', err?.message);
+    return res.status(500).json({ error: 'Erro interno.' });
   }
 });
 

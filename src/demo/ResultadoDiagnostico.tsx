@@ -1,10 +1,11 @@
 import React from 'react';
-import { ChevronRight, CheckCircle2, Sparkles, Users, CalendarDays, KanbanSquare, MessageSquare, Wallet, Package, Bot, ArrowRight } from 'lucide-react';
+import { ChevronRight, CheckCircle2, Sparkles, Users, CalendarDays, KanbanSquare, MessageSquare, Wallet, Package, Bot, ArrowRight, Phone } from 'lucide-react';
 import { ModuloChave, getModuloDescricao, MODULOS_ORDEM } from './moduleDescriptions';
 import { ResultadoDiagnostico as ResultadoDiagnosticoType, RespostasQuiz, buildSandboxConfig } from './quizDiagnostico';
 import { verticals, VerticalKey } from '../config/verticals';
 import { useSession } from '../app/SessionProvider';
 import { useNavigate } from '@tanstack/react-router';
+import { LeadForm } from './LeadForm';
 
 const ICONES_MODULO: Record<ModuloChave, React.ComponentType<{ className?: string }>> = {
   clientes: Users,
@@ -24,6 +25,7 @@ interface ResultadoDiagnosticoProps {
 export function ResultadoDiagnostico({ resultado, respostas, onRefazer }: ResultadoDiagnosticoProps) {
   const { setSandboxBusinessConfig, setSandboxLeads, getDefaultSandboxLeadsForBusiness } = useSession();
   const navigate = useNavigate();
+  const [showLeadForm, setShowLeadForm] = React.useState(false);
 
   // Guarda: nunca renderizar tela vazia se o resultado ou as respostas não chegarem
   const v = respostas ? verticals[respostas.setor] : undefined;
@@ -165,8 +167,18 @@ export function ResultadoDiagnostico({ resultado, respostas, onRefazer }: Result
         </div>
       </section>
 
-      {/* Botão principal - Entrar na demonstração */}
-      <div className="mt-auto border-t border-gray-200 pt-6">
+      {/* Botão "Quero isso no meu negócio" - abre formulário de lead */}
+      <div className="mt-auto border-t border-gray-200 pt-6 space-y-4">
+        <button
+          type="button"
+          onClick={() => setShowLeadForm(true)}
+          className="w-full flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-8 py-4 text-base font-semibold text-white hover:bg-emerald-800 transition-colors shadow-lg shadow-emerald-700/25"
+        >
+          <Phone className="h-5 w-5" strokeWidth={2.5} />
+          <span>Quero isso no meu negócio</span>
+        </button>
+
+        {/* Botão principal - Entrar na demonstração */}
         <button
           type="button"
           onClick={handleEntrarNaDemo}
@@ -189,6 +201,15 @@ export function ResultadoDiagnostico({ resultado, respostas, onRefazer }: Result
           Refazer diagnóstico
         </button>
       </div>
+
+      {/* Formulário de lead (modal) */}
+      {showLeadForm && (
+        <LeadForm
+          respostas={respostas}
+          resultadoModulos={resultado.modulosRecomendados.map(m => m.rotulo)}
+          onClose={() => setShowLeadForm(false)}
+        />
+      )}
     </div>
   );
 }
