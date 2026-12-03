@@ -1527,11 +1527,11 @@ const demoLeadRateLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 5
 app.post('/api/public/demo-lead', sameOriginTestGuard, demoLeadRateLimiter, async (req, res) => {
   try {
     const validation = validateDemoLeadInput(req.body);
+    // Honeypot: website preenchido -> responde 200 OK sem salvar
+    if (validation.error === 'HONEYPOT_TRIGGERED') {
+      return res.json({ ok: true });
+    }
     if (!validation.ok) {
-      // Honeypot triggered: responde 200 OK mas não salva
-      if (validation.error === 'HONEYPOT_TRIGGERED') {
-        return res.json({ ok: true });
-      }
       return res.status(400).json({ error: validation.error });
     }
 
@@ -1587,6 +1587,12 @@ app.get('/api/platform/demo-leads', sameOriginTestGuard, requireAuth, requireSup
 // PATCH /api/platform/demo-leads/:id — Só SuperAdmin (muda status)
 app.patch('/api/platform/demo-leads/:id', sameOriginTestGuard, requireAuth, requireSuperAdmin, async (req, res) => {
   try {
+    // Valida UUID do parâmetro :id antes de consultar o banco
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (!uuidRegex.test(req.params.id)) {
+      return res.status(404).json({ error: 'Lead não encontrado.' });
+    }
+
     const validation = validateUpdateLeadStatusInput(req.body);
     if (!validation.ok) {
       return res.status(400).json({ error: validation.error });

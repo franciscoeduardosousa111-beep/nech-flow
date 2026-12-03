@@ -213,6 +213,26 @@ describe('platformLeads - varredura de segurança no server.ts', () => {
   it('usa getSupabaseAdminClient (service role) para salvar', () => {
     expect(serverContent).toContain('getSupabaseAdminClient');
   });
+
+  it('HONEYPOT_TRIGGERED é verificado ANTES do insert em platform_leads', () => {
+    const honeypotIdx = serverContent.indexOf('HONEYPOT_TRIGGERED');
+    const insertIdx = serverContent.indexOf("from('platform_leads').insert");
+    expect(honeypotIdx).toBeGreaterThan(-1);
+    expect(insertIdx).toBeGreaterThan(-1);
+    expect(honeypotIdx).toBeLessThan(insertIdx);
+  });
+
+  it('PATCH /api/platform/demo-leads/:id valida UUID antes de consultar o banco', () => {
+    const patchRouteIdx = serverContent.indexOf("app.patch('/api/platform/demo-leads/:id'");
+    expect(patchRouteIdx).toBeGreaterThan(-1);
+    // Procura a validação de UUID logo após o início do handler
+    const uuidValidationIdx = serverContent.indexOf('uuidRegex.test(req.params.id)', patchRouteIdx);
+    expect(uuidValidationIdx).toBeGreaterThan(-1);
+    // A validação deve vir antes do getSupabaseAdminClient
+    const adminClientIdx = serverContent.indexOf('getSupabaseAdminClient', patchRouteIdx);
+    expect(adminClientIdx).toBeGreaterThan(-1);
+    expect(uuidValidationIdx).toBeLessThan(adminClientIdx);
+  });
 });
 
 describe('platformLeads - varredura de segurança nos arquivos do quiz/resultado', () => {

@@ -67,6 +67,7 @@ const NOMES_BASE_DAS_ABAS: Record<AbaFicha, string> = {
   imagens: 'Imagens',
   documentos: 'Documentos',
   debitos: 'Débitos',
+  agendamentos: 'Agendamentos',
 };
 
 type Rotulos = VerticalDefinition['rotulos'];
@@ -110,7 +111,7 @@ export const verticals: Record<VerticalKey, VerticalDefinition> = {
       profissionais: 'Dentistas',
       venda: 'Venda',
     },
-    { genero: 'f', mapa: 'dental', nomesAbas: { servicos: 'Tratamentos', questionario: 'Anamnese' } }
+    { genero: 'f', mapa: 'dental', nomesAbas: { servicos: 'Tratamentos', questionario: 'Anamnese', agendamentos: 'Consultas' } }
   ),
   medicina: definir(
     'medicina',
@@ -125,7 +126,7 @@ export const verticals: Record<VerticalKey, VerticalDefinition> = {
       profissionais: 'Médicos',
       venda: 'Venda',
     },
-    { genero: 'f', mapa: 'corpo', nomesAbas: { servicos: 'Atendimentos', questionario: 'Anamnese' } }
+    { genero: 'f', mapa: 'corpo', nomesAbas: { servicos: 'Atendimentos', questionario: 'Anamnese', agendamentos: 'Consultas' } }
   ),
   veterinaria: definir(
     'veterinaria',
@@ -140,7 +141,7 @@ export const verticals: Record<VerticalKey, VerticalDefinition> = {
       profissionais: 'Veterinários',
       venda: 'Venda',
     },
-    { genero: 'f', mapa: 'animal', nomesAbas: { servicos: 'Procedimentos', questionario: 'Anamnese' } }
+    { genero: 'f', mapa: 'animal', nomesAbas: { servicos: 'Procedimentos', questionario: 'Anamnese', agendamentos: 'Consultas' } }
   ),
   fisioterapia: definir(
     'fisioterapia',
@@ -155,7 +156,7 @@ export const verticals: Record<VerticalKey, VerticalDefinition> = {
       profissionais: 'Fisioterapeutas',
       venda: 'Venda',
     },
-    { genero: 'f', mapa: 'corpo', nomesAbas: { servicos: 'Sessões', questionario: 'Avaliação' } }
+    { genero: 'f', mapa: 'corpo', nomesAbas: { servicos: 'Sessões', questionario: 'Avaliação', agendamentos: 'Sessões' } }
   ),
   psicologia: definir(
     'psicologia',
@@ -175,7 +176,7 @@ export const verticals: Record<VerticalKey, VerticalDefinition> = {
       mapa: 'corpo',
       // Sem o módulo Vendas no menu.
       modulos: ['clientes', 'agenda', 'mensagens', 'financeiro', 'ia'],
-      nomesAbas: { servicos: 'Sessões', questionario: 'Anamnese' },
+      nomesAbas: { servicos: 'Sessões', questionario: 'Anamnese', agendamentos: 'Sessões' },
     }
   ),
   estetica: definir(
@@ -191,7 +192,7 @@ export const verticals: Record<VerticalKey, VerticalDefinition> = {
       profissionais: 'Profissionais',
       venda: 'Venda',
     },
-    { genero: 'm', mapa: 'corpo', nomesAbas: { servicos: 'Procedimentos', questionario: 'Ficha de avaliação' } }
+    { genero: 'm', mapa: 'corpo', nomesAbas: { servicos: 'Procedimentos', questionario: 'Ficha de avaliação', agendamentos: 'Agendamentos' } }
   ),
   restaurante: definir(
     'restaurante',
@@ -206,7 +207,7 @@ export const verticals: Record<VerticalKey, VerticalDefinition> = {
       profissionais: 'Recursos',
       venda: 'Pedido',
     },
-    { genero: 'f', abas: ABAS_PEDIDOS, nomesAbas: { orcamentos: 'Pedidos' } }
+    { genero: 'f', abas: ABAS_PEDIDOS, nomesAbas: { orcamentos: 'Pedidos', agendamentos: 'Reservas' } }
   ),
   padaria: definir(
     'padaria',
@@ -221,7 +222,7 @@ export const verticals: Record<VerticalKey, VerticalDefinition> = {
       profissionais: 'Responsáveis',
       venda: 'Encomenda',
     },
-    { genero: 'f', abas: ABAS_PEDIDOS, nomesAbas: { orcamentos: 'Pedidos' }, comHorario: false }
+    { genero: 'f', abas: ABAS_PEDIDOS, nomesAbas: { orcamentos: 'Pedidos', agendamentos: 'Encomendas' }, comHorario: false }
   ),
   loja: definir(
     'loja',
@@ -241,7 +242,7 @@ export const verticals: Record<VerticalKey, VerticalDefinition> = {
       // Sem o módulo Agenda no menu.
       modulos: ['clientes', 'vendas', 'mensagens', 'financeiro', 'ia'],
       abas: ABAS_LOJA,
-      nomesAbas: { orcamentos: 'Pedidos' },
+      nomesAbas: { orcamentos: 'Pedidos', agendamentos: 'Pedidos' },
     }
   ),
   servicos: definir(
@@ -257,7 +258,7 @@ export const verticals: Record<VerticalKey, VerticalDefinition> = {
       profissionais: 'Técnicos',
       venda: 'Venda',
     },
-    { genero: 'f', mapa: 'veiculo', nomesAbas: { questionario: 'Checklist' } }
+    { genero: 'f', mapa: 'veiculo', nomesAbas: { questionario: 'Checklist', agendamentos: 'Ordens de serviço' } }
   ),
 };
 

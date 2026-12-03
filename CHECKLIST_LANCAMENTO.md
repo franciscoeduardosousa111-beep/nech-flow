@@ -10,9 +10,9 @@
 - [ ] **`/api/health` responde `{"status":"ok"}`** (GET, sem login)
 - [ ] **`/demonstracao` carrega** (tela de boas-vindas "Nech Flow · Descubra quais módulos...")
 - [ ] **Quiz roda 4 perguntas** → mostra resultado com módulos recomendados
+- [ ] **Na tela de resultado**: clica **"Quero isso no meu negócio"** → abre formulário de lead
+- [ ] **Envia lead válido** (nome, WhatsApp, consent=true) → aparece mensagem "Interesse registrado! Obrigado, {nome}. Nossa equipe vai te chamar no WhatsApp {whatsapp} em breve para conversar sobre o Nech Flow."
 - [ ] **Preenche resultado** → clica **"Entrar na demonstração"** → abre Sandbox Local (dados fictícios, selo "Exemplo fictício")
-- [ ] **No Sandbox**: clica **"Quero isso no meu negócio"** → abre formulário de lead
-- [ ] **Envia lead válido** (nome, WhatsApp, consent=true) → aparece toast "Lead enviado!"
 - [ ] **Lead aparece em `/plataforma`** (logado como SuperAdmin) → lista "Leads da Demonstração"
 
 ---

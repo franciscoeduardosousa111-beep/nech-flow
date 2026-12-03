@@ -230,7 +230,8 @@ async function main() {
     assert.equal(form.includes('Cadastre o cliente primeiro'), false);
     const ficha = read('src/components/customers/CustomerDetailPanel.tsx');
     assert.ok(ficha.includes('{txt.proximo}'));
-    assert.ok(ficha.includes("['agendamentos', vertical.rotulos.agenda]"));
+    // A aba agendamentos usa vertical.nomesAbas['agendamentos'] (definido por vertical)
+    assert.ok(ficha.includes("vertical.nomesAbas['agendamentos']") || ficha.includes('vertical.nomesAbas[aba]'));
     assert.equal(ficha.includes('Próximo agendamento'), false);
     const lista = read('src/components/customers/CustomerAppointments.tsx');
     assert.ok(lista.includes('textosVertical(vertical)'));
