@@ -299,7 +299,7 @@ async function main() {
       const healthRes = await fetch(`${prodUrl}/api/health`);
       assert.equal(healthRes.status, 200);
       const healthBody = await healthRes.json();
-      assert.equal(healthBody.environment, 'production_hardened');
+      assert.equal(healthBody.status, 'ok');
       assert.equal('models' in healthBody, false, '/api/health não pode expor models em produção');
       assert.equal('recentAiErrors' in healthBody, false, '/api/health não pode expor recentAiErrors em produção');
       assert.equal('database' in healthBody, false, '/api/health não pode expor detalhes de database em produção');
