@@ -495,6 +495,7 @@ export interface DemoIndicators {
     payment_method_note: string;
     status: 'paid' | 'overdue' | 'waived' | 'pending';
   }>;
+  supportRequests: never[];
 }
 
 /** Gera indicadores fictícios para demonstração. */
@@ -545,6 +546,7 @@ export function buildDemoIndicators(): DemoIndicators {
         status: 'paid',
       },
     ],
+    supportRequests: [],
   };
 }
 

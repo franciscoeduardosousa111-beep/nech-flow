@@ -710,7 +710,7 @@ export function CompanyDashboardPanel({
             <PhoneCall className="w-3.5 h-3.5 text-indigo-600" />
             <span>Chamados Recentes desta Empresa</span>
           </h4>
-          {!data || data.supportRequests.length === 0 ? (
+          {!data || !data.supportRequests || data.supportRequests.length === 0 ? (
             <div className="rounded-xl border border-dashed border-gray-200 p-6 text-center text-xs text-gray-500">
               Nenhuma solicitação de suporte aberta até o momento.
             </div>

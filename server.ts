@@ -142,6 +142,7 @@ import {
   updateDocument,
 } from './server/documentsRepository';
 import { validateDocumentCreate, validateDocumentUpdate } from './server/documents';
+import { isOriginAllowed } from './server/originGuard';
 import {
   createDocumentTemplate,
   deleteDocumentTemplate,
@@ -255,24 +256,23 @@ const ALLOWED_LOCAL_ORIGINS = new Set([
 function sameOriginTestGuard(req: Request, res: Response, next: NextFunction) {
   const origin = req.headers.origin;
   if (origin) {
-    try {
-      const originUrl = new URL(origin);
-      const forwardedHost = (req.headers['x-forwarded-host'] as string)?.split(',')[0]?.trim();
-      const host = forwardedHost || req.headers.host || '';
-      const appUrlHost = process.env.APP_URL ? new URL(process.env.APP_URL).host : '';
+    const forwardedHost = (req.headers['x-forwarded-host'] as string)?.split(',')[0]?.trim();
+    const host = req.headers.host;
+    const result = isOriginAllowed({
+      origin,
+      forwardedHost,
+      host,
+      appUrl: process.env.APP_URL,
+      localOrigins: ALLOWED_LOCAL_ORIGINS,
+    });
 
-      const isAllowed =
-        ALLOWED_LOCAL_ORIGINS.has(origin) ||
-        (host && originUrl.host === host) ||
-        (appUrlHost && originUrl.host === appUrlHost);
-
-      if (!isAllowed) {
-        return res.status(403).json({
-          error: 'Origem não autorizada para esta rota em ambiente de testes.',
-        });
-      }
-    } catch {
+    if (result.invalidOrigin) {
       return res.status(403).json({ error: 'Cabeçalho Origin inválido.' });
+    }
+    if (!result.allowed) {
+      return res.status(403).json({
+        error: 'Origem não autorizada para esta rota em ambiente de testes.',
+      });
     }
   }
   return next();

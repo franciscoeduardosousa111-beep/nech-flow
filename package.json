@@ -52,6 +52,7 @@
     "test:demo-d3a": "vitest run tests/demoVendasMensagensD3a.test.ts",
     "test:demo-d3b": "vitest run tests/demoAtendenteIAD3b.test.ts",
     "test:demo-d4": "vitest run tests/demoD4.test.ts",
+    "test:demo-d41": "vitest run tests/demoD41.test.ts",
     "test:leads": "vitest run tests/platformLeads.test.ts"
   },
   "dependencies": {
