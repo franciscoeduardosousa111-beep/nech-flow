@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useSession } from '../app/SessionProvider';
 import { AssistantShell } from '../components/AssistantShell';
 import { BusinessEditor } from '../components/BusinessEditor';
+import { DemoAtendenteIA } from '../demo/DemoAtendenteIA';
 
 export const Route = createFileRoute('/negocio')({
   component: Page,
@@ -48,7 +49,16 @@ function Page() {
     handleSaveCompanyConfig,
     handleSendPromptToChat,
     roleDisplayName,
+    isDemoDiagnostico,
   } = useSession();
+
+  if (isDemoDiagnostico) {
+    return (
+      <AssistantShell>
+        <DemoAtendenteIA secao="negocio" />
+      </AssistantShell>
+    );
+  }
 
   return (
     <AssistantShell>

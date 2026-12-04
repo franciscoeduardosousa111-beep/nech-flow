@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useSession } from '../app/SessionProvider';
 import { AssistantShell } from '../components/AssistantShell';
 import { PromptInspector } from '../components/PromptInspector';
+import { DemoAtendenteIA } from '../demo/DemoAtendenteIA';
 
 export const Route = createFileRoute('/prompt')({
   component: Page,
@@ -48,7 +49,16 @@ function Page() {
     handleSaveCompanyConfig,
     handleSendPromptToChat,
     roleDisplayName,
+    isDemoDiagnostico,
   } = useSession();
+
+  if (isDemoDiagnostico) {
+    return (
+      <AssistantShell>
+        <DemoAtendenteIA secao="prompt" />
+      </AssistantShell>
+    );
+  }
 
   return (
     <AssistantShell>
