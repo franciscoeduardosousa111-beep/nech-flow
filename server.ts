@@ -11,7 +11,7 @@ import { createServer as createViteServer } from 'vite';
 import { buildSystemPrompt } from './src/utils/promptGenerator';
 import { NICHE_PRESETS } from './src/data/presets';
 import { BusinessConfig } from './src/types';
-import { getSupabaseStatus } from './server/supabaseClient';
+import { getSupabaseStatus, getSupabaseAdminClient } from './server/supabaseClient';
 import { getClientIp } from './server/clientIp';
 import {
   clearModulesCache,

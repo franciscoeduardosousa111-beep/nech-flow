@@ -46,10 +46,10 @@ export interface DemoLeadInput {
 }
 
 /** Resultado da validação */
-export interface ValidationResult {
+export interface ValidationResult<T = DemoLeadInput> {
   ok: boolean;
   error?: string;
-  sanitized?: DemoLeadInput;
+  sanitized?: T;
 }
 
 /**
@@ -90,7 +90,7 @@ export function validateDemoLeadInput(raw: unknown): ValidationResult {
   if (typeof honeypot === 'string' && honeypot.trim().length > 0) {
     return {
       ok: true,
-      sanitized: { ...obj } as DemoLeadInput, // será ignorado pelo chamador
+      sanitized: { ...obj } as unknown as DemoLeadInput, // será ignorado pelo chamador
       error: 'HONEYPOT_TRIGGERED',
     };
   }
@@ -161,7 +161,7 @@ export interface UpdateLeadStatusInput {
   status: string;
 }
 
-export function validateUpdateLeadStatusInput(raw: unknown): ValidationResult {
+export function validateUpdateLeadStatusInput(raw: unknown): ValidationResult<UpdateLeadStatusInput> {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return { ok: false, error: 'Payload inválido.' };
   }
@@ -176,5 +176,5 @@ export function validateUpdateLeadStatusInput(raw: unknown): ValidationResult {
   if (!STATUS_VALIDOS.includes(status)) {
     return { ok: false, error: 'Status inválido.' };
   }
-  return { ok: true, sanitized: { status } as UpdateLeadStatusInput };
+  return { ok: true, sanitized: { status } };
 }

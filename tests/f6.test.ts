@@ -452,29 +452,67 @@ async function main() {
     assert.ok(read('src/routeTree.gen.ts').includes("'/financeiro'"));
     assert.ok(read('src/app/tabRoutes.ts').includes("financeiro: '/financeiro'"));
     assert.ok(read('src/app/SessionProvider.tsx').includes("'financeiro'"));
+
+    // --- Menu de EMPRESA REAL: Financeiro e Estoque só com workspace autenticado e papel de leitura ---
     const layout = read('src/app/AppLayout.tsx');
-    // Verifica que Financeiro só aparece se tem módulo financeiro e (pode ler financeiro OU está em demo)
-    assert.ok(layout.includes("temModulo(verticalData, 'financeiro')"));
-    assert.ok(layout.includes("canReadFinance"));
-    assert.ok(layout.includes("showFinanceiroDemo"));
-    assert.ok(layout.includes("'company_admin'"));
-    assert.ok(layout.includes("'company_agent'"));
-    assert.ok(layout.includes("'superadmin_nech'"));
-    // Visualizador não deve ter acesso
+    // Extrai a definição de canReadFinance (usada por buildNav) e prova que ela exige login + papéis certos.
+    const cfStart = layout.indexOf('const canReadFinance');
+    assert.ok(cfStart > -1, 'AppLayout define canReadFinance');
+    const cfEnd = layout.indexOf(');', cfStart);
+    assert.ok(cfEnd > cfStart, 'bloco de canReadFinance encontrado');
+    const canReadFinanceBlock = layout.slice(cfStart, cfEnd);
+    assert.ok(canReadFinanceBlock.includes('isAuthenticatedWorkspace'), 'canReadFinance exige isAuthenticatedWorkspace (empresa real, não demo)');
+    assert.ok(canReadFinanceBlock.includes("'company_admin'"), 'canReadFinance inclui company_admin');
+    assert.ok(canReadFinanceBlock.includes("'company_agent'"), 'canReadFinance inclui company_agent');
+    assert.ok(canReadFinanceBlock.includes("'superadmin_nech'"), 'canReadFinance inclui superadmin_nech');
+    assert.equal(canReadFinanceBlock.includes('company_viewer'), false, 'company_viewer NÃO entra em canReadFinance');
+    // Visualizador não aparece em nenhum item do menu.
     assert.equal(layout.includes("'company_viewer'"), false, 'visualizador não vê o item de menu');
+    // Os itens de menu de Financeiro e Estoque (empresa real) são condicionados a canReadFinance.
+    assert.ok(
+      /temModulo\(verticalData, 'financeiro'\) && \(canReadFinance \|\| showFinanceiroDemo\)/.test(layout),
+      'item Financeiro do menu exige canReadFinance (empresa real) ou o modo demo'
+    );
+    assert.ok(
+      /temModulo\(verticalData, 'financeiro'\) && \(canReadFinance \|\| showEstoqueDemo\)/.test(layout),
+      'item Estoque do menu exige canReadFinance (empresa real) ou o modo demo'
+    );
+
+    // --- Telas e estados ---
     const panel = read('src/components/finance/FinancePanel.tsx');
     assert.ok(panel.includes('modo demonstração') && panel.includes('não tem acesso ao financeiro'));
     assert.ok(panel.includes('Fluxo de caixa') && panel.includes('Transações'));
-    assert.ok(read('src/components/finance/CashFlowTable.tsx').includes('Nenhum lançamento neste mês'), 'estado vazio, nunca número inventado');
-    // "Dados de exemplo" (capitalizado) indicaria mock hardcoded no código principal.
-// O modo demo usa "de exemplo" (minúsculo) em rótulos como "Receitas de exemplo" — permitido.
-// O regex ignora comentários (// ...) para não dar falso positivo no comentário "mostra dados de exemplo".
-const combined = panel + read('src/components/finance/TransactionsTab.tsx');
-const noComments = combined.replace(/\/\/.*$/gm, '');
-assert.equal(/Dados de exemplo|mock|Math\.random/i.test(noComments), false, 'nada de dado de exemplo hardcoded (mock)');
-assert.ok(/de exemplo/i.test(combined), 'modo demo usa rótulos "de exemplo"');
+    const transactions = read('src/components/finance/TransactionsTab.tsx');
+    const cashFlow = read('src/components/finance/CashFlowTable.tsx');
+    assert.ok(cashFlow.includes('Nenhum lançamento neste mês'), 'estado vazio, nunca número inventado');
+
+    // --- Regra "nada de dado de exemplo / mock": proibição absoluta de mock e Math.random (conteúdo cru) ---
+    assert.equal(/mock|Math\.random/i.test(panel), false, 'FinancePanel não usa mock nem Math.random');
+    assert.equal(/mock|Math\.random/i.test(transactions), false, 'TransactionsTab não usa mock nem Math.random');
+    // "Dados de exemplo" (capitalizado) só é proibido no caminho de empresa real (TransactionsTab e CashFlowTable).
+    assert.equal(/Dados de exemplo/i.test(transactions), false, 'TransactionsTab (empresa real) sem "Dados de exemplo"');
+    assert.equal(/Dados de exemplo/i.test(cashFlow), false, 'CashFlowTable (empresa real) sem "Dados de exemplo"');
+    // Em FinancePanel, os rótulos "de exemplo" só podem existir DENTRO do ramo condicionado a isDemoDiagnostico.
+    assert.ok(panel.includes('if (isDemoDiagnostico)'), 'FinancePanel tem ramo isDemoDiagnostico');
+    // O ramo demo começa no comentário que o antecede e termina antes do comentário do fluxo real ("// O \"hoje\"").
+    const demoStart = panel.indexOf('// Modo demo pós-diagnóstico');
+    assert.ok(demoStart > -1, 'FinancePanel tem o comentário de início do ramo demo');
+    const demoEnd = panel.indexOf('// O "hoje"', demoStart);
+    assert.ok(demoEnd > demoStart, 'fim do ramo demo de FinancePanel encontrado');
+    let exIdx = panel.indexOf('de exemplo');
+    let exCount = 0;
+    while (exIdx > -1) {
+      assert.ok(
+        exIdx > demoStart && exIdx < demoEnd,
+        `rótulo "de exemplo" (offset ${exIdx}) só pode aparecer dentro do ramo isDemoDiagnostico de FinancePanel`
+      );
+      exCount += 1;
+      exIdx = panel.indexOf('de exemplo', exIdx + 1);
+    }
+    assert.ok(exCount > 0, 'modo demo usa rótulos "de exemplo" dentro do ramo isDemoDiagnostico');
+
     assert.ok(read('package.json').includes('"test:f6"'));
-    return 'rota /financeiro, menu admin+agent, estado vazio, sem exemplo e script test:f6';
+    return 'rota /financeiro, menu empresa real exige isAuthenticatedWorkspace + admin/agent/superadmin (sem viewer), estado vazio, mock/Math.random proibidos, exemplo só no ramo demo, script test:f6';
   });
 
   if (failures > 0) {

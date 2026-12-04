@@ -214,6 +214,14 @@ describe('platformLeads - varredura de segurança no server.ts', () => {
     expect(serverContent).toContain('getSupabaseAdminClient');
   });
 
+  it('getSupabaseAdminClient é IMPORTADO de ./server/supabaseClient (nunca mais passa sem import)', () => {
+    const importLine = serverContent
+      .split('\n')
+      .find((line) => /^\s*import\b/.test(line) && line.includes('getSupabaseAdminClient'));
+    expect(importLine, 'getSupabaseAdminClient deve aparecer numa linha de import do server.ts').toBeDefined();
+    expect(importLine).toContain('./server/supabaseClient');
+  });
+
   it('HONEYPOT_TRIGGERED é verificado ANTES do insert em platform_leads', () => {
     const honeypotIdx = serverContent.indexOf('HONEYPOT_TRIGGERED');
     const insertIdx = serverContent.indexOf("from('platform_leads').insert");
