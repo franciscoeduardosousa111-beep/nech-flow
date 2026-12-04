@@ -70,6 +70,7 @@ export async function signInWithSupabasePassword(
 ): Promise<{
   accessToken: string;
   expiresAt: number | null;
+  refreshToken: string;
   profile: AuthSessionProfile;
 }> {
   const status = getSupabaseStatus();
@@ -96,7 +97,7 @@ export async function signInWithSupabasePassword(
     password,
   });
 
-  if (error || !data.session?.access_token || !data.user) {
+  if (error || !data.session?.access_token || !data.session?.refresh_token || !data.user) {
     void writeSystemLogIfConfigured({
       company_id: null,
       level: 'warn',
@@ -117,6 +118,7 @@ export async function signInWithSupabasePassword(
   return {
     accessToken: data.session.access_token,
     expiresAt: data.session.expires_at ?? null,
+    refreshToken: data.session.refresh_token,
     profile,
   };
 }
@@ -208,6 +210,63 @@ export async function resolveSessionProfile(accessToken: string): Promise<AuthSe
     fullName: profileRow?.full_name || user.user_metadata?.full_name || '',
     globalRole,
     memberships,
+  };
+}
+
+export async function refreshSupabaseSession(
+  refreshToken: string
+): Promise<{
+  accessToken: string;
+  expiresAt: number | null;
+  refreshToken: string;
+  profile: AuthSessionProfile;
+}> {
+  const status = getSupabaseStatus();
+  if (!status.configured) {
+    throw new TenantAccessError(
+      503,
+      'SUPABASE_AUTH_NOT_CONFIGURED',
+      `Autenticação real indisponível: configure no servidor (${status.missingEnvVars.join(', ')}).`
+    );
+  }
+
+  const url = process.env.SUPABASE_URL!.trim();
+  const anonKey = process.env.SUPABASE_ANON_KEY!.trim();
+
+  const authClient = createClient(url, anonKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+  });
+
+  const { data, error } = await authClient.auth.refreshSession({
+    refresh_token: refreshToken,
+  });
+
+  if (error || !data.session?.access_token || !data.session?.refresh_token || !data.user) {
+    void writeSystemLogIfConfigured({
+      company_id: null,
+      level: 'warn',
+      source: 'auth',
+      reason_code: 'REFRESH_FAILED',
+      message: 'Falha ao renovar sessão com refresh token.',
+      details: {},
+    });
+    throw new TenantAccessError(
+      401,
+      'INVALID_OR_EXPIRED_TOKEN',
+      'Sessão expirada ou inválida. Faça login novamente.'
+    );
+  }
+
+  const profile = await resolveSessionProfile(data.session.access_token);
+
+  return {
+    accessToken: data.session.access_token,
+    expiresAt: data.session.expires_at ?? null,
+    refreshToken: data.session.refresh_token,
+    profile,
   };
 }
 

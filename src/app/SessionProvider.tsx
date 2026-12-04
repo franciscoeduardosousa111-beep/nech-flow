@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, ReactNode, useRef, useCallback } from 'react';
 import {
   AuthSessionProfile,
   AuthStatusInfo,
@@ -164,6 +164,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [activeCompanyId, setActiveCompanyId] = useState<string | null>(null);
   const [activeWorkspace, setActiveWorkspace] = useState<CompanyWorkspacePayload | null>(null);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
+  const [sessionLoading, setSessionLoading] = useState(true);
+  const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isRefreshingRef = useRef(false);
 
   useEffect(() => {
     fetch('/api/auth/status')
@@ -178,6 +181,70 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           rolesSupported: ['superadmin_nech', 'company_admin', 'company_agent', 'company_viewer'],
         });
       });
+  }, []);
+
+  // Session restoration on mount: call /api/auth/refresh to restore session from HttpOnly cookie
+  useEffect(() => {
+    let mounted = true;
+
+    const restoreSession = async () => {
+      try {
+        const res = await fetch('/api/auth/refresh', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+        });
+        const data = await res.json().catch(() => ({}));
+
+        if (!mounted) return;
+
+        if (res.ok && data.accessToken && data.profile) {
+          // Session restored successfully
+          setAuthAccessToken(data.accessToken);
+          setSessionProfile(data.profile);
+          setWorkspaceError(null);
+
+          // Schedule token refresh before expiry
+          if (data.expiresAt) {
+            scheduleTokenRefresh(data.expiresAt);
+          }
+
+          if (data.profile.globalRole === 'superadmin_nech') {
+            // Superadmin: only restore token and profile, no company workspace
+          } else {
+            // Regular user: restore first active membership with active company
+            const firstCompany = data.profile.memberships.find(
+              (m) => m.isActive && m.companyStatus === 'active'
+            );
+            if (firstCompany) {
+              await loadCompanyWorkspace(data.accessToken, firstCompany.companyId);
+            }
+          }
+        }
+        // If refresh fails (401 or error), continue as visitor - no error thrown
+      } catch {
+        // Network error - continue as visitor
+      } finally {
+        if (mounted) {
+          setSessionLoading(false);
+        }
+      }
+    };
+
+    restoreSession();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // Cleanup refresh timer on unmount
+  useEffect(() => {
+    return () => {
+      if (refreshTimerRef.current) {
+        clearTimeout(refreshTimerRef.current);
+        refreshTimerRef.current = null;
+      }
+    };
   }, []);
 
   // Save sandbox business config to localStorage
@@ -214,10 +281,68 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const handleLoginSuccess = async (token: string, profile: AuthSessionProfile) => {
+  // Schedule token refresh ~60s before expiry
+  const scheduleTokenRefresh = useCallback((expiresAt: number) => {
+    if (refreshTimerRef.current) {
+      clearTimeout(refreshTimerRef.current);
+      refreshTimerRef.current = null;
+    }
+
+    const now = Date.now();
+    const expiresAtMs = expiresAt * 1000; // Supabase returns seconds
+    const refreshAtMs = expiresAtMs - 60_000; // 60 seconds before expiry
+    const delayMs = Math.max(0, refreshAtMs - now);
+
+    if (delayMs <= 0) {
+      // Token already expired or about to expire, refresh immediately
+      performTokenRefresh();
+      return;
+    }
+
+    refreshTimerRef.current = setTimeout(() => {
+      performTokenRefresh();
+    }, delayMs);
+  }, []);
+
+  const performTokenRefresh = useCallback(async () => {
+    if (isRefreshingRef.current) return;
+    isRefreshingRef.current = true;
+
+    try {
+      const res = await fetch('/api/auth/refresh', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (res.ok && data.accessToken && data.profile && data.expiresAt) {
+        setAuthAccessToken(data.accessToken);
+        setSessionProfile(data.profile);
+        // Reschedule next refresh
+        scheduleTokenRefresh(data.expiresAt);
+      } else {
+        // Refresh failed - session expired, clear auth state
+        setAuthAccessToken(null);
+        setSessionProfile(null);
+        setActiveCompanyId(null);
+        setActiveWorkspace(null);
+      }
+    } catch {
+      // Network error - will retry on next scheduled refresh or manual refresh
+    } finally {
+      isRefreshingRef.current = false;
+    }
+  }, [scheduleTokenRefresh]);
+
+  const handleLoginSuccess = async (token: string, profile: AuthSessionProfile, expiresAt?: number | null) => {
     setAuthAccessToken(token);
     setSessionProfile(profile);
     setWorkspaceError(null);
+
+    // Schedule token refresh if expiresAt is provided
+    if (expiresAt) {
+      scheduleTokenRefresh(expiresAt);
+    }
 
     if (profile.globalRole === 'superadmin_nech') {
       setActiveTab('central');
@@ -232,6 +357,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   };
 
   const handleLogout = async () => {
+    // Clear any pending token refresh timer
+    if (refreshTimerRef.current) {
+      clearTimeout(refreshTimerRef.current);
+      refreshTimerRef.current = null;
+    }
+    isRefreshingRef.current = false;
+
     if (authAccessToken) {
       try {
         await fetch('/api/auth/logout', {
@@ -634,6 +766,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setActiveWorkspace,
     workspaceError,
     setWorkspaceError,
+    sessionLoading,
     isAuthenticatedWorkspace,
     currentWorkspaceRole,
     isViewerRole,

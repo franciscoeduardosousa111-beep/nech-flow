@@ -32,6 +32,7 @@ import {
   requireSuperAdmin,
   resolveSessionProfile,
   signInWithSupabasePassword,
+  refreshSupabaseSession,
 } from './server/authService';
 import {
   TenantAccessError,
@@ -1325,7 +1326,20 @@ app.post('/api/auth/login', sameOriginTestGuard, authRateLimiter, async (req, re
 
   try {
     const session = await signInWithSupabasePassword(email, password);
-    return res.json(session);
+    // Set refresh token in HttpOnly cookie (server-only, never sent to JS)
+    const isProduction = process.env.NODE_ENV === 'production';
+    const cookieOptions = [
+      'nech_rt=' + session.refreshToken,
+      'HttpOnly',
+      'SameSite=Strict',
+      'Path=/api/auth',
+      'Max-Age=604800', // 7 days
+      isProduction ? 'Secure' : '',
+    ].filter(Boolean).join('; ');
+    res.setHeader('Set-Cookie', cookieOptions);
+    // Return only accessToken, expiresAt, profile to frontend (no refreshToken)
+    const { refreshToken, ...frontendSession } = session;
+    return res.json(frontendSession);
   } catch (err: any) {
     return handleTenantRouteError(res, err, 'Falha na autenticação.');
   }
@@ -1335,7 +1349,67 @@ app.get('/api/auth/me', sameOriginTestGuard, requireAuth, (req, res) => {
   return res.json({ profile: req.authContext!.profile });
 });
 
-app.post('/api/auth/logout', sameOriginTestGuard, requireAuth, (_req, res) => {
+// POST /api/auth/refresh - Refresh access token using HttpOnly cookie
+// Same guards as login: sameOriginTestGuard + authRateLimiter
+app.post('/api/auth/refresh', sameOriginTestGuard, authRateLimiter, async (req, res) => {
+  // Parse cookie manually (no extra package)
+  const cookieHeader = req.headers.cookie || '';
+  const cookies = cookieHeader.split(';').map((c) => c.trim());
+  let refreshToken: string | null = null;
+  for (const cookie of cookies) {
+    if (cookie.startsWith('nech_rt=')) {
+      refreshToken = cookie.slice('nech_rt='.length);
+      break;
+    }
+  }
+
+  if (!refreshToken) {
+    // Silent 401 - no cookie, no error details
+    return res.status(401).json({ code: 'NO_REFRESH_TOKEN', error: 'Sessão expirada.' });
+  }
+
+  try {
+    const session = await refreshSupabaseSession(refreshToken);
+    // Set new refresh token in cookie (Supabase rotates it on each use)
+    const isProduction = process.env.NODE_ENV === 'production';
+    const cookieOptions = [
+      'nech_rt=' + session.refreshToken,
+      'HttpOnly',
+      'SameSite=Strict',
+      'Path=/api/auth',
+      'Max-Age=604800', // 7 days
+      isProduction ? 'Secure' : '',
+    ].filter(Boolean).join('; ');
+    res.setHeader('Set-Cookie', cookieOptions);
+    // Return only accessToken, expiresAt, profile to frontend
+    const { refreshToken: _rt, ...frontendSession } = session;
+    return res.json(frontendSession);
+  } catch (err: any) {
+    // Clear the invalid cookie on failure
+    const clearCookie = [
+      'nech_rt=',
+      'HttpOnly',
+      'SameSite=Strict',
+      'Path=/api/auth',
+      'Max-Age=0',
+      process.env.NODE_ENV === 'production' ? 'Secure' : '',
+    ].filter(Boolean).join('; ');
+    res.setHeader('Set-Cookie', clearCookie);
+    return handleTenantRouteError(res, err, 'Falha ao renovar sessão.');
+  }
+});
+
+app.post('/api/auth/logout', sameOriginTestGuard, async (_req, res) => {
+  // Always clear the cookie, even with expired/invalid token
+  const clearCookie = [
+    'nech_rt=',
+    'HttpOnly',
+    'SameSite=Strict',
+    'Path=/api/auth',
+    'Max-Age=0',
+    process.env.NODE_ENV === 'production' ? 'Secure' : '',
+  ].filter(Boolean).join('; ');
+  res.setHeader('Set-Cookie', clearCookie);
   return res.json({ success: true });
 });
 
