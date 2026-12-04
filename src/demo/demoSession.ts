@@ -116,3 +116,19 @@ export function estadoDoModuloNaDemo(diag: DiagnosticoDemo, modulo: ModuloVertic
   // Módulo existe no setor mas não está ativo = BLOQUEADO
   return 'bloqueado';
 }
+
+/**
+ * Retorna a lista de módulos que devem aparecer no menu na demonstração,
+ * junto com a informação se cada um está bloqueado (locked).
+ * Cada módulo do setor aparece exatamente uma vez.
+ * Módulos fora do setor NUNCA aparecem.
+ */
+export function modulosDoMenuNaDemo(diag: DiagnosticoDemo): Array<{ modulo: ModuloVertical; locked: boolean }> {
+  const v = verticals[diag.setor];
+  const modulosDoSetor = v.modulos;
+
+  return modulosDoSetor.map((modulo) => ({
+    modulo,
+    locked: estadoDoModuloNaDemo(diag, modulo) === 'bloqueado',
+  }));
+}

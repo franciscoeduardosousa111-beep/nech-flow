@@ -29,7 +29,7 @@ import { verticals, temModulo, ModuloVertical, ROTULOS_DOS_MODULOS, VerticalDefi
 import { moduloDaRota } from '../lib/moduleRoutes';
 import { buildCompanySelectorOptions, shouldShowCompanySelector } from '../lib/companySelector';
 import { AppShell, type NavItem } from '../components/AppShell';
-import { DiagnosticoDemo, estadoDoModuloNaDemo, modulosBloqueadosDaDemo } from '../demo/demoSession';
+import { DiagnosticoDemo, estadoDoModuloNaDemo, modulosBloqueadosDaDemo, modulosDoMenuNaDemo } from '../demo/demoSession';
 import { ModuloBloqueadoDemo } from '../demo/ModuloBloqueadoDemo';
 
 const iconClass = 'h-4 w-4 shrink-0';
@@ -83,6 +83,7 @@ export function AppLayout() {
     isDemoDiagnostico,
     demoDiagnostico,
     verticalKey,
+    modulosDoMenuNaDemo: isDemoDiagnostico && demoDiagnostico ? modulosDoMenuNaDemo(demoDiagnostico) : null,
   });
 
   const selectClass =
@@ -207,6 +208,7 @@ interface BuildNavParams {
   isDemoDiagnostico: boolean;
   demoDiagnostico: DiagnosticoDemo | null;
   verticalKey: VerticalKey;
+  modulosDoMenuNaDemo: Array<{ modulo: ModuloVertical; locked: boolean }> | null;
 }
 
 function buildNav({
@@ -218,6 +220,7 @@ function buildNav({
   isDemoDiagnostico,
   demoDiagnostico,
   verticalKey,
+  modulosDoMenuNaDemo,
 }: BuildNavParams): NavItem[] {
   const canReadFinance = isAuthenticatedWorkspace && (
     currentWorkspaceRole === 'company_admin' ||
@@ -229,115 +232,195 @@ function buildNav({
   const showFinanceiroDemo = isDemoDiagnostico && temModulo(verticalData, 'financeiro');
   const showEstoqueDemo = isDemoDiagnostico && temModulo(verticalData, 'financeiro');
 
-  // Determina quais módulos estão bloqueados (apenas no modo demo)
-  let modulosBloqueados: ModuloVertical[] = [];
-  if (isDemoDiagnostico && demoDiagnostico) {
-    modulosBloqueados = modulosBloqueadosDaDemo(verticalKey, demoDiagnostico.modulos);
-  }
-  const bloqueadosSet = new Set(modulosBloqueados);
+  // MODO DEMO: usa modulosDoMenuNaDemo (calculado em demoSession.ts)
+  // MODO EMPRESA REAL: usa temModulo(verticalData, ...) e canReadFinance
+  const isDemoMode = isDemoDiagnostico && demoDiagnostico && modulosDoMenuNaDemo;
 
   const nav: NavItem[] = [
     { label: 'Indicadores', to: '/', group: 'Visão geral', icon: <LayoutDashboard className={iconClass} /> },
   ];
 
-  // Mensagens
-  if (temModulo(verticalData, 'mensagens')) {
-    nav.push({ label: 'Mensagens', to: '/mensagens', group: 'Atendimento', icon: <Inbox className={iconClass} /> });
-  }
+  if (isDemoMode) {
+    // ========== MODO DEMONSTRAÇÃO ==========
+    // Cada item vem de modulosDoMenuNaDemo (um por módulo do setor, com locked correto)
+    for (const { modulo, locked } of modulosDoMenuNaDemo) {
+      switch (modulo) {
+        case 'mensagens': {
+          nav.push({ label: 'Mensagens', to: '/mensagens', group: 'Atendimento', icon: <Inbox className={iconClass} />, locked });
+          break;
+        }
+        case 'clientes': {
+          nav.push({
+            label: verticalData.rotulos.clientes,
+            to: '/clientes',
+            group: 'Atendimento',
+            icon: <Users className={iconClass} />,
+            locked,
+          });
+          break;
+        }
+        case 'agenda': {
+          nav.push({
+            label: verticalData.rotulos.agenda,
+            to: '/agenda',
+            group: 'Atendimento',
+            icon: <CalendarDays className={iconClass} />,
+            locked,
+          });
+          break;
+        }
+        case 'vendas': {
+          nav.push({
+            label: 'Vendas',
+            to: '/vendas',
+            group: 'Atendimento',
+            icon: <KanbanSquare className={iconClass} />,
+            badge: activeLeads.length,
+            locked,
+          });
+          break;
+        }
+        case 'financeiro': {
+          // Financeiro e Estoque usam a mesma condição de bloqueio
+          nav.push({
+            label: 'Financeiro',
+            to: '/financeiro',
+            group: 'Atendimento',
+            icon: <Wallet className={iconClass} />,
+            locked,
+          });
+          nav.push({
+            label: 'Estoque',
+            to: '/estoque',
+            group: 'Atendimento',
+            icon: <Package className={iconClass} />,
+            locked,
+          });
+          break;
+        }
+        case 'ia': {
+          nav.push({
+            label: 'Atendente IA',
+            to: '/simulador',
+            match: ['/negocio', '/objecoes', '/prompt'],
+            group: 'Atendimento',
+            icon: <Bot className={iconClass} />,
+            locked,
+          });
+          break;
+        }
+      }
+    }
 
-  // Clientes
-  if (temModulo(verticalData, 'clientes')) {
-    const locked = bloqueadosSet.has('clientes');
-    nav.push({
-      label: verticalData.rotulos.clientes,
-      to: '/clientes',
-      group: 'Atendimento',
-      icon: <Users className={iconClass} />,
-      locked,
-    });
-  }
+    // Widget do site, Plataforma, Ajustes continuam escondidos na demo
+  } else {
+    // ========== EMPRESA REAL / SANDBOX SEM DIAGNÓSTICO ==========
+    // Determina quais módulos estão bloqueados (apenas no modo demo - mas aqui não é demo)
+    let modulosBloqueados: ModuloVertical[] = [];
+    if (isDemoDiagnostico && demoDiagnostico) {
+      modulosBloqueados = modulosBloqueadosDaDemo(verticalKey, demoDiagnostico.modulos);
+    }
+    const bloqueadosSet = new Set(modulosBloqueados);
 
-  // Agenda
-  if (temModulo(verticalData, 'agenda')) {
-    const locked = bloqueadosSet.has('agenda');
-    nav.push({
-      label: verticalData.rotulos.agenda,
-      to: '/agenda',
-      group: 'Atendimento',
-      icon: <CalendarDays className={iconClass} />,
-      locked,
-    });
-  }
+    // Mensagens
+    if (temModulo(verticalData, 'mensagens')) {
+      nav.push({ label: 'Mensagens', to: '/mensagens', group: 'Atendimento', icon: <Inbox className={iconClass} /> });
+    }
 
-  // Vendas
-  if (temModulo(verticalData, 'vendas')) {
-    const locked = bloqueadosSet.has('vendas');
-    nav.push({
-      label: 'Vendas',
-      to: '/vendas',
-      group: 'Atendimento',
-      icon: <KanbanSquare className={iconClass} />,
-      badge: activeLeads.length,
-      locked,
-    });
-  }
+    // Clientes
+    if (temModulo(verticalData, 'clientes')) {
+      const locked = bloqueadosSet.has('clientes');
+      nav.push({
+        label: verticalData.rotulos.clientes,
+        to: '/clientes',
+        group: 'Atendimento',
+        icon: <Users className={iconClass} />,
+        locked,
+      });
+    }
 
-  // Financeiro
-  if (temModulo(verticalData, 'financeiro') && (canReadFinance || showFinanceiroDemo)) {
-    const locked = bloqueadosSet.has('financeiro');
-    nav.push({
-      label: 'Financeiro',
-      to: '/financeiro',
-      group: 'Atendimento',
-      icon: <Wallet className={iconClass} />,
-      locked,
-    });
-  }
+    // Agenda
+    if (temModulo(verticalData, 'agenda')) {
+      const locked = bloqueadosSet.has('agenda');
+      nav.push({
+        label: verticalData.rotulos.agenda,
+        to: '/agenda',
+        group: 'Atendimento',
+        icon: <CalendarDays className={iconClass} />,
+        locked,
+      });
+    }
 
-  // Estoque (mesmo módulo que Financeiro)
-  if (temModulo(verticalData, 'financeiro') && (canReadFinance || showEstoqueDemo)) {
-    const locked = bloqueadosSet.has('financeiro');
-    nav.push({
-      label: 'Estoque',
-      to: '/estoque',
-      group: 'Atendimento',
-      icon: <Package className={iconClass} />,
-      locked,
-    });
-  }
+    // Vendas
+    if (temModulo(verticalData, 'vendas')) {
+      const locked = bloqueadosSet.has('vendas');
+      nav.push({
+        label: 'Vendas',
+        to: '/vendas',
+        group: 'Atendimento',
+        icon: <KanbanSquare className={iconClass} />,
+        badge: activeLeads.length,
+        locked,
+      });
+    }
 
-  // Atendente IA
-  if (temModulo(verticalData, 'ia')) {
-    const locked = bloqueadosSet.has('ia');
-    nav.push({
-      label: 'Atendente IA',
-      to: '/simulador',
-      match: ['/negocio', '/objecoes', '/prompt'],
-      group: 'Atendimento',
-      icon: <Bot className={iconClass} />,
-      locked,
-    });
-  }
+    // Financeiro
+    if (temModulo(verticalData, 'financeiro') && (canReadFinance || showFinanceiroDemo)) {
+      const locked = bloqueadosSet.has('financeiro');
+      nav.push({
+        label: 'Financeiro',
+        to: '/financeiro',
+        group: 'Atendimento',
+        icon: <Wallet className={iconClass} />,
+        locked,
+      });
+    }
 
-  // Widget do site
-  if (temModulo(verticalData, 'mensagens') && !isDemoDiagnostico) {
-    nav.push({ label: 'Widget do site', to: '/integracoes', group: 'Canais', icon: <Globe className={iconClass} /> });
-  }
+    // Estoque (mesmo módulo que Financeiro)
+    if (temModulo(verticalData, 'financeiro') && (canReadFinance || showEstoqueDemo)) {
+      const locked = bloqueadosSet.has('financeiro');
+      nav.push({
+        label: 'Estoque',
+        to: '/estoque',
+        group: 'Atendimento',
+        icon: <Package className={iconClass} />,
+        locked,
+      });
+    }
 
-  // Plataforma (superadmin)
-  if (isSuperadmin && !isDemoDiagnostico) {
-    nav.push({ label: 'Plataforma', to: '/plataforma', group: 'Plataforma', icon: <Landmark className={iconClass} /> });
-  }
+    // Atendente IA
+    if (temModulo(verticalData, 'ia')) {
+      const locked = bloqueadosSet.has('ia');
+      nav.push({
+        label: 'Atendente IA',
+        to: '/simulador',
+        match: ['/negocio', '/objecoes', '/prompt'],
+        group: 'Atendimento',
+        icon: <Bot className={iconClass} />,
+        locked,
+      });
+    }
 
-  // Ajustes (não no modo demo)
-  if (!isDemoDiagnostico) {
-    nav.push({
-      label: 'Ajustes',
-      to: '/ajustes',
-      match: ['/equipe', '/contas', '/catalogo', '/tabelas'],
-      group: 'Conta',
-      icon: <Settings className={iconClass} />,
-    });
+    // Widget do site
+    if (temModulo(verticalData, 'mensagens') && !isDemoDiagnostico) {
+      nav.push({ label: 'Widget do site', to: '/integracoes', group: 'Canais', icon: <Globe className={iconClass} /> });
+    }
+
+    // Plataforma (superadmin)
+    if (isSuperadmin && !isDemoDiagnostico) {
+      nav.push({ label: 'Plataforma', to: '/plataforma', group: 'Plataforma', icon: <Landmark className={iconClass} /> });
+    }
+
+    // Ajustes (não no modo demo)
+    if (!isDemoDiagnostico) {
+      nav.push({
+        label: 'Ajustes',
+        to: '/ajustes',
+        match: ['/equipe', '/contas', '/catalogo', '/tabelas'],
+        group: 'Conta',
+        icon: <Settings className={iconClass} />,
+      });
+    }
   }
 
   // Acesso e perfis

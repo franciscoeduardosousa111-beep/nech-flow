@@ -213,7 +213,7 @@ export function ResultadoDiagnostico({ resultado, respostas, onRefazer }: Result
       {showLeadForm && (
         <LeadForm
           respostas={respostas}
-          resultadoModulos={resultado.modulosRecomendados.map(m => m.rotulo)}
+          resultadoModulos={resultado.modulosRecomendados.map(m => m.chave)}
           onClose={() => setShowLeadForm(false)}
         />
       )}

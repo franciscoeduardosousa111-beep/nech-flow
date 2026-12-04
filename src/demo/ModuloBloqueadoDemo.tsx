@@ -5,7 +5,7 @@
 
 import React from 'react';
 import { Lock, ArrowLeft } from 'lucide-react';
-import { ModuloVertical, ROTULOS_DOS_MODULOS } from '../config/verticals';
+import { ModuloVertical } from '../config/verticals';
 import { getModuloDescricao, ModuloChave, isModuloChave } from './moduleDescriptions';
 import { LeadForm } from './LeadForm';
 import { useNavigate } from '@tanstack/react-router';
@@ -20,10 +20,6 @@ export function ModuloBloqueadoDemo({ modulo, setor }: ModuloBloqueadoDemoProps)
   const navigate = useNavigate();
   const { demoDiagnostico } = useSession();
   const [showLeadForm, setShowLeadForm] = React.useState(false);
-
-  const v = demoDiagnostico ? demoDiagnostico.setor : setor;
-  const vertical = v; // vertical key
-  const verticalDef = vertical; // usamos a chave para buscar
 
   // Busca a descrição do módulo
   const moduloChave = modulo as ModuloChave;
@@ -44,8 +40,15 @@ export function ModuloBloqueadoDemo({ modulo, setor }: ModuloBloqueadoDemoProps)
     setShowLeadForm(false);
   };
 
-  // Prepara os módulos recomendados para o LeadForm
-  const modulosRecomendados = demoDiagnostico?.modulos ?? [];
+  // Prepara os módulos recomendados para o LeadForm:
+  // - chaves dos módulos ATIVOS do diagnóstico
+  // - MAIS a chave do módulo que o usuário quer adicionar (sem duplicar)
+  // A última chave indica interesse neste módulo bloqueado
+  const modulosAtivos = demoDiagnostico?.modulos ?? [];
+  const moduloChaveAdicionar = modulo as ModuloChave;
+  const modulosRecomendados = modulosAtivos.includes(modulo)
+    ? [...modulosAtivos]
+    : [...modulosAtivos, moduloChaveAdicionar];
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -118,7 +121,7 @@ export function ModuloBloqueadoDemo({ modulo, setor }: ModuloBloqueadoDemoProps)
             doresAtuais: [],
             doresCrescimento: [],
           }}
-          resultadoModulos={modulosRecomendados.map((m) => ROTULOS_DOS_MODULOS[m as ModuloVertical] || m)}
+          resultadoModulos={modulosRecomendados}
           onClose={handleLeadFormClose}
         />
       )}
