@@ -4,6 +4,7 @@ import { useVertical } from '../hooks/useVertical';
 import { InboxPanel } from '../components/InboxPanel';
 import { textosVertical } from '../lib/verticalText';
 import { buildModulePreviews, type MensagensPreview } from '../demo/modulePreviewData';
+import type { InboxConversationSummary } from '../types';
 
 export const Route = createFileRoute('/mensagens')({
   component: Page,
@@ -39,30 +40,34 @@ function Page() {
         contactName: conv.cliente,
         contactPhone: '(11) 99999-9999',
         contactEmail: null,
-        channel_type: 'simulator',
-        attendance_mode: 'bot',
-        status: 'open',
+        channel_type: 'simulator' as const,
+        attendance_mode: 'bot' as const,
+        status: 'open' as const,
         last_message_at: new Date().toISOString(),
         last_message_preview: conv.ultimaMensagem,
-        last_sender_type: 'contact',
+        last_sender_type: 'contact' as const,
         assigned_user_id: null,
-        leadTemperature: 'MORNO',
-        leadStatus: 'em_atendimento',
+        leadTemperature: 'MORNO' as const,
+        leadStatus: 'em_atendimento' as const,
         leadId: `demo-lead-${idx}`,
       }))
     : [];
 
+  const demoConversationsTyped: InboxConversationSummary[] = demoConversations;
+
   return (
     <InboxPanel
       businessConfig={activeBusinessConfig}
-      leads={activeLeads}
+      leads={isDemoDiagnostico ? [] : activeLeads}
       authAccessToken={isDemoDiagnostico ? null : (isAuthenticatedWorkspace ? authAccessToken : null)}
       activeCompanyId={isDemoDiagnostico ? null : (isAuthenticatedWorkspace ? activeCompanyId : null)}
-      isReadOnlyRole={true} // Read-only in demo mode
-      isAdminRole={false}
+      isReadOnlyRole={isDemoDiagnostico ? true : isViewerRole}
+      isAdminRole={isDemoDiagnostico ? false : canEditAgentConfig}
       onSaveLead={handleSaveLead}
       onRefreshLeads={refreshActiveLeads}
       txt={txt}
+      isDemoDiagnostico={isDemoDiagnostico}
+      demoConversations={demoConversationsTyped}
     />
   );
 }

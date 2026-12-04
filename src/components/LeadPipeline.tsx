@@ -32,6 +32,7 @@ interface LeadPipelineProps {
   onAddSampleLeads: () => void;
   onMoveLead: (lead: LeadItem, temperatura: LeadTemperature) => Promise<boolean>;
   isReadOnlyRole?: boolean;
+  isDemoDiagnostico?: boolean;
 }
 
 export function LeadPipeline({
@@ -42,6 +43,7 @@ export function LeadPipeline({
   onAddSampleLeads,
   onMoveLead,
   isReadOnlyRole = false,
+  isDemoDiagnostico = false,
 }: LeadPipelineProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedLead, setSelectedLead] = useState<LeadItem | null>(null);
@@ -294,6 +296,18 @@ export function LeadPipeline({
     `Olá ${lead.nome}! Tudo bem? Vi que você estava conversando com nosso robô comercial sobre ${lead.produtoInteresse || businessConfig.nicho}. Podemos finalizar seu pedido?`
   );
   if (!link) return null;
+  if (isDemoDiagnostico) {
+    return (
+      <button
+        type="button"
+        disabled
+        title="Disponível na conta real"
+        className="p-1 text-gray-300 cursor-not-allowed transition-colors"
+      >
+        <PhoneCall className="w-3.5 h-3.5" />
+      </button>
+    );
+  }
   return (
     <a
       href={link}
@@ -417,7 +431,26 @@ export function LeadPipeline({
     selectedLead.telefone,
     `Olá ${selectedLead.nome}! Aqui é da ${businessConfig.nomeEmpresa}. Vi que você estava interessado em ${selectedLead.produtoInteresse}. Como posso te ajudar a concluir?`
   );
-  return link ? (
+  if (!link) {
+    return (
+      <span className="text-xs px-2 py-0.5 rounded-full bg-gray-200 text-gray-500 font-semibold">
+        Lead sem telefone válido
+      </span>
+    );
+  }
+  if (isDemoDiagnostico) {
+    return (
+      <button
+        type="button"
+        disabled
+        title="Disponível na conta real"
+        className="px-4 py-2.5 bg-gray-100 text-gray-400 font-semibold text-xs rounded-xl flex items-center gap-1.5 cursor-not-allowed"
+      >
+        <PhoneCall className="w-3.5 h-3.5" /> Disponível na conta real
+      </button>
+    );
+  }
+  return (
     <a
       href={link}
       target="_blank"
@@ -426,10 +459,6 @@ export function LeadPipeline({
     >
       <PhoneCall className="w-3.5 h-3.5" /> Abrir Conversa no WhatsApp
     </a>
-  ) : (
-    <span className="text-xs px-2 py-0.5 rounded-full bg-gray-200 text-gray-500 font-semibold">
-      Lead sem telefone válido
-    </span>
   );
 })()}
             </div>
