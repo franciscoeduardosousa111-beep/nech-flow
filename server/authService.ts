@@ -213,6 +213,59 @@ export async function resolveSessionProfile(accessToken: string): Promise<AuthSe
   };
 }
 
+// ---------------------------------------------------------------------------
+// Cookie do refresh token (HttpOnly, só o servidor lê/grava; o front nunca toca)
+// ---------------------------------------------------------------------------
+export const REFRESH_COOKIE_NAME = 'nech_rt';
+export const REFRESH_COOKIE_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
+
+/** Lê um cookie do header "Cookie" sem pacote externo. Devolve null se não existir. */
+export function parseCookieHeader(header: string | undefined | null, name: string): string | null {
+  if (!header) return null;
+  for (const part of header.split(';')) {
+    const trimmed = part.trim();
+    const eq = trimmed.indexOf('=');
+    if (eq <= 0) continue;
+    if (trimmed.slice(0, eq) !== name) continue;
+    const raw = trimmed.slice(eq + 1);
+    if (!raw) return null;
+    try {
+      return decodeURIComponent(raw);
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+/** Monta o valor do Set-Cookie que guarda o refresh token. */
+export function buildRefreshCookie(refreshToken: string, isProduction: boolean): string {
+  return [
+    `${REFRESH_COOKIE_NAME}=${encodeURIComponent(refreshToken)}`,
+    'HttpOnly',
+    'SameSite=Strict',
+    'Path=/api/auth',
+    `Max-Age=${REFRESH_COOKIE_MAX_AGE_SECONDS}`,
+    isProduction ? 'Secure' : '',
+  ]
+    .filter(Boolean)
+    .join('; ');
+}
+
+/** Monta o valor do Set-Cookie que apaga o cookie do refresh token. */
+export function buildClearRefreshCookie(isProduction: boolean): string {
+  return [
+    `${REFRESH_COOKIE_NAME}=`,
+    'HttpOnly',
+    'SameSite=Strict',
+    'Path=/api/auth',
+    'Max-Age=0',
+    isProduction ? 'Secure' : '',
+  ]
+    .filter(Boolean)
+    .join('; ');
+}
+
 export async function refreshSupabaseSession(
   refreshToken: string
 ): Promise<{

@@ -14,6 +14,32 @@ const SessionContext = createContext<any>(null);
 
 export type AppTab = 'dashboard' | 'chat' | 'inbox' | 'widget' | 'nicho' | 'objecoes' | 'crm' | 'prompt' | 'central' | 'auth' | 'ajustes' | 'clientes' | 'agenda' | 'equipe' | 'financeiro' | 'ajuda' | 'contas' | 'estoque' | 'catalogo' | 'tabelas'| 'questionarios';
 
+type RefreshResult = { accessToken: string; expiresAt: number | null; profile: AuthSessionProfile };
+let refreshInFlight: Promise<RefreshResult | null> | null = null;
+
+/**
+ * Chama POST /api/auth/refresh (o cookie HttpOnly vai sozinho).
+ * Devolve null se não há sessão; lança erro só em falha de rede.
+ * Chamadas simultâneas (ex.: StrictMode) compartilham a mesma requisição.
+ */
+function requestSessionRefreshOnce(): Promise<RefreshResult | null> {
+  if (refreshInFlight) return refreshInFlight;
+  refreshInFlight = (async () => {
+    const res = await fetch('/api/auth/refresh', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data?.accessToken && data?.profile) {
+      return { accessToken: data.accessToken, expiresAt: data.expiresAt ?? null, profile: data.profile };
+    }
+    return null;
+  })().finally(() => {
+    refreshInFlight = null;
+  });
+  return refreshInFlight;
+}
+
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [activeTab, setActiveTab] = useState<AppTab>('chat');
 
@@ -167,6 +193,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [sessionLoading, setSessionLoading] = useState(true);
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isRefreshingRef = useRef(false);
+  // Muda a cada login/logout: uma restauração antiga não pode sobrescrever uma sessão mais nova.
+  const sessionEpochRef = useRef(0);
+  const performRefreshRef = useRef<() => Promise<void>>(async () => {});
 
   useEffect(() => {
     fetch('/api/auth/status')
@@ -183,58 +212,45 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       });
   }, []);
 
-  // Session restoration on mount: call /api/auth/refresh to restore session from HttpOnly cookie
+  // Restaura a sessão ao abrir/recarregar a página: o servidor lê o cookie HttpOnly e devolve um novo token.
+  // Não muda a aba nem a rota atual. Sem cookie (visitante/demo) dá 401 e nada acontece.
   useEffect(() => {
     let mounted = true;
+    const epochAtStart = sessionEpochRef.current;
 
     const restoreSession = async () => {
       try {
-        const res = await fetch('/api/auth/refresh', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-        });
-        const data = await res.json().catch(() => ({}));
+        // Uma única chamada em andamento, mesmo com o StrictMode montando duas vezes.
+        const result = await requestSessionRefreshOnce();
+        if (!mounted || sessionEpochRef.current !== epochAtStart) return;
+        if (!result) return; // visitante
 
-        if (!mounted) return;
+        setAuthAccessToken(result.accessToken);
+        setSessionProfile(result.profile);
+        setWorkspaceError(null);
+        if (result.expiresAt) scheduleTokenRefresh(result.expiresAt);
 
-        if (res.ok && data.accessToken && data.profile) {
-          // Session restored successfully
-          setAuthAccessToken(data.accessToken);
-          setSessionProfile(data.profile);
-          setWorkspaceError(null);
-
-          // Schedule token refresh before expiry
-          if (data.expiresAt) {
-            scheduleTokenRefresh(data.expiresAt);
-          }
-
-          if (data.profile.globalRole === 'superadmin_nech') {
-            // Superadmin: only restore token and profile, no company workspace
-          } else {
-            // Regular user: restore first active membership with active company
-            const firstCompany = data.profile.memberships.find(
-              (m) => m.isActive && m.companyStatus === 'active'
-            );
-            if (firstCompany) {
-              await loadCompanyWorkspace(data.accessToken, firstCompany.companyId);
-            }
+        // Superadmin: só token e perfil. Demais: primeira empresa ativa (limitação aceita).
+        if (result.profile.globalRole !== 'superadmin_nech') {
+          const firstCompany = result.profile.memberships.find(
+            (m) => m.isActive && m.companyStatus === 'active'
+          );
+          if (firstCompany) {
+            await loadCompanyWorkspace(result.accessToken, firstCompany.companyId);
           }
         }
-        // If refresh fails (401 or error), continue as visitor - no error thrown
       } catch {
-        // Network error - continue as visitor
+        // Falha de rede: segue como visitante.
       } finally {
-        if (mounted) {
-          setSessionLoading(false);
-        }
+        if (mounted) setSessionLoading(false);
       }
     };
 
     restoreSession();
-
     return () => {
       mounted = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Cleanup refresh timer on unmount
@@ -281,60 +297,54 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  // Schedule token refresh ~60s before expiry
+  // Agenda a renovação ~60s antes de vencer (setTimeout, nunca setInterval).
   const scheduleTokenRefresh = useCallback((expiresAt: number) => {
     if (refreshTimerRef.current) {
       clearTimeout(refreshTimerRef.current);
       refreshTimerRef.current = null;
     }
-
-    const now = Date.now();
-    const expiresAtMs = expiresAt * 1000; // Supabase returns seconds
-    const refreshAtMs = expiresAtMs - 60_000; // 60 seconds before expiry
-    const delayMs = Math.max(0, refreshAtMs - now);
-
-    if (delayMs <= 0) {
-      // Token already expired or about to expire, refresh immediately
-      performTokenRefresh();
-      return;
-    }
-
+    const delayMs = Math.max(5_000, expiresAt * 1000 - 60_000 - Date.now());
     refreshTimerRef.current = setTimeout(() => {
-      performTokenRefresh();
+      refreshTimerRef.current = null;
+      void performRefreshRef.current();
     }, delayMs);
   }, []);
 
-  const performTokenRefresh = useCallback(async () => {
-    if (isRefreshingRef.current) return;
+  const performTokenRefresh = async () => {
+    if (isRefreshingRef.current) return; // nunca duas renovações ao mesmo tempo
     isRefreshingRef.current = true;
-
+    const epoch = sessionEpochRef.current;
     try {
-      const res = await fetch('/api/auth/refresh', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-      });
-      const data = await res.json().catch(() => ({}));
-
-      if (res.ok && data.accessToken && data.profile && data.expiresAt) {
-        setAuthAccessToken(data.accessToken);
-        setSessionProfile(data.profile);
-        // Reschedule next refresh
-        scheduleTokenRefresh(data.expiresAt);
+      const result = await requestSessionRefreshOnce();
+      if (sessionEpochRef.current !== epoch) return; // logout/login aconteceu no meio
+      if (result) {
+        setAuthAccessToken(result.accessToken);
+        setSessionProfile(result.profile);
+        if (result.expiresAt) scheduleTokenRefresh(result.expiresAt);
       } else {
-        // Refresh failed - session expired, clear auth state
+        // Sessão acabou (conta/empresa desativada ou cookie vencido): vira visitante.
         setAuthAccessToken(null);
         setSessionProfile(null);
         setActiveCompanyId(null);
         setActiveWorkspace(null);
+        setWorkspaceError(null);
       }
     } catch {
-      // Network error - will retry on next scheduled refresh or manual refresh
+      // Falha de rede: tenta de novo em 15s, sem deslogar.
+      if (sessionEpochRef.current === epoch) {
+        refreshTimerRef.current = setTimeout(() => {
+          refreshTimerRef.current = null;
+          void performRefreshRef.current();
+        }, 15_000);
+      }
     } finally {
       isRefreshingRef.current = false;
     }
-  }, [scheduleTokenRefresh]);
+  };
+  performRefreshRef.current = performTokenRefresh;
 
   const handleLoginSuccess = async (token: string, profile: AuthSessionProfile, expiresAt?: number | null) => {
+    sessionEpochRef.current += 1;
     setAuthAccessToken(token);
     setSessionProfile(profile);
     setWorkspaceError(null);
@@ -363,16 +373,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       refreshTimerRef.current = null;
     }
     isRefreshingRef.current = false;
+    sessionEpochRef.current += 1;
 
-    if (authAccessToken) {
-      try {
-        await fetch('/api/auth/logout', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${authAccessToken}` },
-        });
-      } catch {
-        // ignore network errors on logout
-      }
+    // Sempre avisa o servidor: é ele quem apaga o cookie (mesmo com token vencido ou ausente).
+    try {
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        headers: authAccessToken ? { Authorization: `Bearer ${authAccessToken}` } : {},
+      });
+    } catch {
+      // ignora erro de rede no logout
     }
     setAuthAccessToken(null);
     setSessionProfile(null);

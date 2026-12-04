@@ -19,7 +19,7 @@ interface AuthLoginPanelProps {
   authStatus: AuthStatusInfo | null;
   sessionProfile: AuthSessionProfile | null;
   activeCompanyId: string | null;
-  onLoginSuccess: (accessToken: string, profile: AuthSessionProfile) => void;
+  onLoginSuccess: (accessToken: string, profile: AuthSessionProfile, expiresAt?: number | null) => void;
   onLogout: () => void;
   onSelectCompanyWorkspace: (companyId: string) => void;
   onOpenCentralPanel: () => void;
@@ -101,7 +101,7 @@ export function AuthLoginPanel({
       }
 
       setPassword('');
-      onLoginSuccess(data.accessToken, data.profile);
+      onLoginSuccess(data.accessToken, data.profile, data.expiresAt ?? null);
     } catch (err: any) {
       setErrorMsg(err?.message || 'Erro ao realizar login.');
     } finally {
