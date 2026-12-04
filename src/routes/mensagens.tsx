@@ -1,8 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useSession } from '../app/SessionProvider';
-import { InboxPanel } from '../components/InboxPanel';
 import { useVertical } from '../hooks/useVertical';
+import { InboxPanel } from '../components/InboxPanel';
 import { textosVertical } from '../lib/verticalText';
+import { buildModulePreviews, type MensagensPreview } from '../demo/modulePreviewData';
 
 export const Route = createFileRoute('/mensagens')({
   component: Page,
@@ -10,59 +11,55 @@ export const Route = createFileRoute('/mensagens')({
 
 function Page() {
   const {
-    activeTab,
-    setActiveTab,
-    sandboxBusinessConfig,
-    setSandboxBusinessConfig,
-    sandboxLeads,
-    setSandboxLeads,
-    authStatus,
-    setAuthStatus,
-    authAccessToken,
-    setAuthAccessToken,
-    sessionProfile,
-    setSessionProfile,
-    activeCompanyId,
-    setActiveCompanyId,
-    activeWorkspace,
-    setActiveWorkspace,
-    workspaceError,
-    setWorkspaceError,
-    isAuthenticatedWorkspace,
-    currentWorkspaceRole,
-    isViewerRole,
-    canEditAgentConfig,
+    isDemoDiagnostico,
     activeBusinessConfig,
     activeLeads,
-    getSandboxLeadsStorageKey,
-    getDefaultSandboxLeadsForBusiness,
-    readCompanySandboxLeads,
-    loadCompanyWorkspace,
-    handleLoginSuccess,
-    handleLogout,
-    handleOpenCompanyWorkspace,
-    refreshActiveLeads,
-    triggerLeadWebhooks,
+    authAccessToken,
+    activeCompanyId,
+    isAuthenticatedWorkspace,
+    isViewerRole,
+    canEditAgentConfig,
     handleSaveLead,
-    handleUpdateLead,
-    handleDeleteLead,
-    handleAddSampleLeads,
-    handleSaveCompanyConfig,
-    handleSendPromptToChat,
-    roleDisplayName,
+    refreshActiveLeads,
   } = useSession();
 
   const { key: verticalKey, data: vertical } = useVertical();
   const txt = textosVertical(vertical);
 
+  // Demo data
+  const demoPreviews = isDemoDiagnostico ? buildModulePreviews(verticalKey) : null;
+  const demoMensagens = demoPreviews?.mensagens as MensagensPreview | null;
+
+  // Create mock conversations from demo data
+  const demoConversations = demoMensagens
+    ? demoMensagens.conversas.map((conv, idx) => ({
+        id: `demo-conv-${idx}`,
+        company_id: activeBusinessConfig.id,
+        contact_id: `demo-contact-${idx}`,
+        contactName: conv.cliente,
+        contactPhone: '(11) 99999-9999',
+        contactEmail: null,
+        channel_type: 'simulator',
+        attendance_mode: 'bot',
+        status: 'open',
+        last_message_at: new Date().toISOString(),
+        last_message_preview: conv.ultimaMensagem,
+        last_sender_type: 'contact',
+        assigned_user_id: null,
+        leadTemperature: 'MORNO',
+        leadStatus: 'em_atendimento',
+        leadId: `demo-lead-${idx}`,
+      }))
+    : [];
+
   return (
     <InboxPanel
       businessConfig={activeBusinessConfig}
       leads={activeLeads}
-      authAccessToken={isAuthenticatedWorkspace ? authAccessToken : null}
-      activeCompanyId={isAuthenticatedWorkspace ? activeCompanyId : null}
-      isReadOnlyRole={isViewerRole}
-      isAdminRole={canEditAgentConfig}
+      authAccessToken={isDemoDiagnostico ? null : (isAuthenticatedWorkspace ? authAccessToken : null)}
+      activeCompanyId={isDemoDiagnostico ? null : (isAuthenticatedWorkspace ? activeCompanyId : null)}
+      isReadOnlyRole={true} // Read-only in demo mode
+      isAdminRole={false}
       onSaveLead={handleSaveLead}
       onRefreshLeads={refreshActiveLeads}
       txt={txt}

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { CalendarDays, ChevronLeft, ChevronRight, Loader2, MessageCircle, Pencil, Plus } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Loader2, MessageCircle, Pencil, Plus, Shield } from 'lucide-react';
 import { useSession } from '../../app/SessionProvider';
 import { useVertical } from '../../hooks/useVertical';
 import { textosVertical } from '../../lib/verticalText';
@@ -41,6 +41,7 @@ import {
   updateAppointmentRequest,
   type AppointmentWritePayload,
 } from './appointmentsApi';
+import { buildSectorSample } from '../../demo/sampleData';
 
 const inputClass =
   'rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500';
@@ -48,7 +49,7 @@ const inputClass =
 type View = 'day' | 'week' | 'month';
 
 export function AgendaPanel() {
-  const { authAccessToken, activeCompanyId, isAuthenticatedWorkspace, currentWorkspaceRole } = useSession();
+  const { authAccessToken, activeCompanyId, isAuthenticatedWorkspace, currentWorkspaceRole, isDemoDiagnostico } = useSession();
   const { key: verticalKey, data: vertical } = useVertical();
 
   const canWrite =
@@ -57,6 +58,9 @@ export function AgendaPanel() {
     currentWorkspaceRole === 'superadmin_nech';
   const title = vertical.rotulos.agenda;
   const txt = textosVertical(vertical);
+
+  // Demo data
+  const demoData = isDemoDiagnostico ? buildSectorSample(verticalKey) : null;
 
   const [tz, setTz] = useState<string | null>(null);
   const [tzWarning, setTzWarning] = useState<string | null>(null);
@@ -76,6 +80,85 @@ export function AgendaPanel() {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  // Modo demo pós-diagnóstico: mostra agenda de exemplo
+  if (isDemoDiagnostico) {
+    const agenda = demoData?.agenda ?? [];
+
+    return (
+      <section className="space-y-5">
+        <Header
+          title={title}
+          action={
+            <button
+              type="button"
+              disabled
+              className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm font-semibold text-gray-500 cursor-not-allowed"
+              title="Disponível na conta real"
+            >
+              <Plus className="h-4 w-4" /> {txt.novo}
+            </button>
+          }
+        />
+        <HealthDataNotice vertical={verticalKey} />
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 flex items-center gap-2">
+          <Shield className="h-3.5 w-3.5 flex-shrink-0" strokeWidth={2} />
+          <span>Exemplo fictício — nada é salvo</span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm">
+          <button type="button" disabled className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm font-semibold text-gray-400 cursor-not-allowed">Hoje</button>
+          <button type="button" disabled className="rounded-xl border border-gray-200 bg-gray-50 p-2.5 cursor-not-allowed"><ChevronLeft className="h-4 w-4 text-gray-400" /></button>
+          <button type="button" disabled className="rounded-xl border border-gray-200 bg-gray-50 p-2.5 cursor-not-allowed"><ChevronRight className="h-4 w-4 text-gray-400" /></button>
+          <input type="date" className={inputClass} disabled />
+          <div role="group" aria-label="Modo de exibição" className="ml-auto inline-flex rounded-xl bg-gray-100 p-1">
+            {(
+              [
+                ['day', 'Dia'],
+                ['week', 'Semana'],
+                ['month', 'Mês'],
+              ] as const
+            ).map(([key, label]) => (
+              <button key={key} type="button" disabled className="rounded-lg px-4 py-1.5 text-sm font-semibold text-gray-400 cursor-not-allowed">{label}</button>
+            ))}
+          </div>
+        </div>
+
+        <p className="font-display text-lg font-bold capitalize text-gray-900">Hoje</p>
+
+        {agenda.length === 0 ? (
+          <div className="flex flex-col items-center gap-3 rounded-3xl border border-gray-200 bg-white px-5 py-12 text-center shadow-sm">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
+              <CalendarDays className="h-6 w-6" />
+            </span>
+            <p className="text-sm font-semibold text-gray-800">{txt.nenhum} neste período.</p>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {agenda.map((a) => (
+              <div key={a.hora + a.cliente} className="rounded-2xl border border-l-4 border-gray-200 bg-white p-5 shadow-sm">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex gap-3">
+                    <Avatar name={a.cliente} />
+                    <div className="space-y-1">
+                      <p className="text-sm font-bold text-gray-900">
+                        {a.hora}
+                        <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                          Agendado
+                        </span>
+                      </p>
+                      <p className="text-sm text-gray-900">{a.cliente}</p>
+                      <p className="text-xs text-gray-600">{a.descricao} · {a.profissional}</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    );
+  }
 
   // 1) Fuso da empresa: os horários só podem ser exibidos e enviados depois de saber qual é.
   useEffect(() => {

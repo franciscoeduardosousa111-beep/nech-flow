@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowDownToLine, ArrowUpFromLine, Loader2, Package, Pencil, Plus, ShieldAlert } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpFromLine, Loader2, Package, Pencil, Plus, ShieldAlert, Shield } from 'lucide-react';
 import { useSession } from '../../app/SessionProvider';
+import { useVertical } from '../../hooks/useVertical';
 import { STOCK_UNITS, type StockItem, type StockKind, type StockMovement, type StockUnit } from '../../lib/stockTypes';
 import {
   STOCK_KIND_LABELS,
@@ -15,6 +16,7 @@ import {
   fetchStockMovements,
   updateStockItemRequest,
 } from './stockApi';
+import { buildSectorSample, type EstoqueExemplo } from '../../demo/sampleData';
 
 const NAME_MAX = 80;
 const REASON_MAX = 120;
@@ -29,12 +31,16 @@ function formatWhen(iso: string): string {
 }
 
 export function StockPanel() {
-  const { authAccessToken, activeCompanyId, isAuthenticatedWorkspace, currentWorkspaceRole } = useSession();
+  const { authAccessToken, activeCompanyId, isAuthenticatedWorkspace, currentWorkspaceRole, isDemoDiagnostico } = useSession();
+  const { key: verticalKey } = useVertical();
   const canMove =
     currentWorkspaceRole === 'company_admin' ||
     currentWorkspaceRole === 'company_agent' ||
     currentWorkspaceRole === 'superadmin_nech';
   const canManage = currentWorkspaceRole === 'company_admin' || currentWorkspaceRole === 'superadmin_nech';
+
+  // Demo data
+  const demoData = isDemoDiagnostico ? buildSectorSample(verticalKey) : null;
 
   const [items, setItems] = useState<StockItem[] | null>(null);
   const [movements, setMovements] = useState<StockMovement[] | null>(null);
@@ -204,6 +210,115 @@ export function StockPanel() {
         <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
         <p>Só administradores e atendentes da empresa podem ver o estoque.</p>
       </div>
+    );
+  }
+
+  // Modo demo pós-diagnóstico: mostra dados de exemplo
+  if (isDemoDiagnostico) {
+    const estoqueDemo = demoData?.financeiro?.estoque ?? [];
+
+    return (
+      <section className="space-y-5">
+        <header className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-medium text-gray-500">Entradas, saídas e saldo</p>
+            <h2 className="font-display text-3xl font-bold text-gray-900">Estoque</h2>
+          </div>
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-700">
+            <Package className="h-5 w-5" />
+          </span>
+        </header>
+
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 flex items-center gap-2">
+          <Shield className="h-3.5 w-3.5 flex-shrink-0" strokeWidth={2} />
+          <span>Exemplo fictício — nada é salvo</span>
+        </div>
+
+        <p className="rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 text-xs text-gray-600">
+          As quantidades são sempre números inteiros. Para o que se mede em quilo ou litro, use gramas (g) ou mililitros
+          (ml). O saldo é a soma das entradas menos as saídas e uma saída nunca pode passar do saldo. Um movimento
+          lançado não se altera nem se apaga: se errar, registre o movimento contrário.
+        </p>
+
+        <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
+          <div className="mb-4">
+            <h3 className="font-display text-lg font-bold text-gray-900">Produtos</h3>
+            <p className="text-xs text-gray-500">{estoqueDemo.length} itens de exemplo</p>
+          </div>
+          <ul className="divide-y divide-gray-100">
+            {estoqueDemo.map((item: EstoqueExemplo) => (
+              <li key={item.item} className="py-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-gray-900">{item.item}</p>
+                    <p className="mt-0.5 flex items-center gap-1.5 text-xs text-gray-500">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                          item.baixo ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'
+                        }`}
+                      >
+                        {item.baixo ? 'Estoque baixo' : 'OK'}
+                      </span>
+                      Saldo:{' '}
+                      <strong className="text-sm text-gray-900">{item.quantidade} {item.unidade}</strong>
+                      <span className="text-gray-500">· Mínimo: {item.minimo} {item.unidade}</span>
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm font-semibold text-gray-400 cursor-not-allowed"
+                      title="Disponível na conta real"
+                    >
+                      <ArrowDownToLine className="h-4 w-4" /> Entrada
+                    </button>
+                    <button
+                      type="button"
+                      disabled
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm font-semibold text-gray-400 cursor-not-allowed"
+                      title="Disponível na conta real"
+                    >
+                      <ArrowUpFromLine className="h-4 w-4" /> Saída
+                    </button>
+                    <button
+                      type="button"
+                      disabled
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm font-semibold text-gray-400 cursor-not-allowed"
+                      title="Disponível na conta real"
+                    >
+                      <Pencil className="h-4 w-4" /> Renomear
+                    </button>
+                    <button
+                      type="button"
+                      disabled
+                      className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm font-semibold text-gray-400 cursor-not-allowed"
+                      title="Disponível na conta real"
+                    >
+                      Desativar
+                    </button>
+                  </div>
+                </div>
+              </li>
+            ))}
+            {estoqueDemo.length === 0 && (
+              <li className="py-4 text-sm text-gray-600">Nenhum item de estoque de exemplo para este setor.</li>
+            )}
+          </ul>
+        </div>
+
+        <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
+          <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h3 className="font-display text-lg font-bold text-gray-900">Histórico de movimentos</h3>
+              <p className="text-xs text-gray-500">Em uma conta real, aparecem aqui as entradas e saídas registradas.</p>
+            </div>
+          </div>
+          <ul className="divide-y divide-gray-100">
+            <li className="py-3 text-sm text-gray-600">Nenhum movimento registrado na demonstração.</li>
+          </ul>
+        </div>
+      </section>
     );
   }
 

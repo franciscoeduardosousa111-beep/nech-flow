@@ -205,13 +205,14 @@ async function main() {
 
   await runTest('8. Menu: Agenda e Vendas seguem os módulos; o resto do menu não mudou', () => {
     const menu = read('src/app/AppLayout.tsx');
-    assert.ok(menu.includes("rotulos.agenda, to: '/agenda'"), 'item Agenda com rótulo da vertical');
+    // Agora o código está formatado com label e to em linhas separadas
+    assert.ok(menu.includes("label: verticalData.rotulos.agenda,") && menu.includes("to: '/agenda'"), 'item Agenda com rótulo da vertical');
     assert.ok(menu.includes("temModulo(verticalData, 'agenda')"));
     assert.ok(menu.includes("temModulo(verticalData, 'vendas')"));
-    assert.ok(menu.includes("import { ROTULOS_DOS_MODULOS, temModulo } from '../config/verticals';"));
-    assert.ok(menu.includes("label: verticalData.rotulos.clientes, to: '/clientes'"));
-    assert.ok(menu.includes("{ label: 'Financeiro', to: '/financeiro'"));
-    assert.ok(menu.includes("{ label: 'Estoque', to: '/estoque'"));
+    assert.ok(menu.includes("ROTULOS_DOS_MODULOS") && menu.includes("temModulo"), 'importa ROTULOS_DOS_MODULOS e temModulo');
+    assert.ok(menu.includes("label: verticalData.rotulos.clientes,") && menu.includes("to: '/clientes'"));
+    assert.ok(menu.includes("label: 'Financeiro',") && menu.includes("to: '/financeiro'"));
+    assert.ok(menu.includes("label: 'Estoque',") && menu.includes("to: '/estoque'"));
     assert.ok(menu.includes("match: ['/equipe', '/contas', '/catalogo', '/tabelas']"));
     return 'Agenda e Vendas condicionais; Clientes, Financeiro, Estoque e Ajustes iguais';
   });

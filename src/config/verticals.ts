@@ -16,7 +16,8 @@ export type AbaFicha =
   | 'questionario'
   | 'imagens'
   | 'documentos'
-  | 'debitos';
+  | 'debitos'
+  | 'agendamentos';
 
 /** Gênero da palavra usada para o agendamento ("a consulta", "o pedido"). */
 export type GeneroPalavra = 'm' | 'f';

@@ -12,6 +12,8 @@ import {
   MODULOS_DISPONIVEIS,
 } from '../config/verticals';
 import { MODULO_DESCRICOES, ModuloChave, getModuloDescricao } from './moduleDescriptions';
+import { NICHE_PRESETS } from '../data/presets';
+import type { BusinessConfig } from '../types';
 
 /** Identificador das perguntas do quiz (ordem fixa). */
 export const QUIZ_PERGUNTAS = [
@@ -330,29 +332,6 @@ export function diagnosticar(respostas: RespostasQuiz): ResultadoDiagnostico {
   };
 }
 
-/** BusinessConfig de sandbox compatível com SessionProvider. */
-export interface SandboxBusinessConfig {
-  id: string;
-  nomeEmpresa: string;
-  nicho: string;
-  tamanhoEquipe: string;
-  // Campos obrigatórios do tipo BusinessConfig (tipos/types.ts)
-  telefone?: string;
-  email?: string;
-  endereco?: string;
-  cidade?: string;
-  uf?: string;
-  cnpj?: string;
-  responsavel?: string;
-  corPrimaria?: string;
-  corSecundaria?: string;
-  logoUrl?: string;
-  whatsappNumero?: string;
-  whatsappToken?: string;
-  webhookUrl?: string;
-  webhookEventos?: string[];
-}
-
 /** Mapeia tamanho do quiz para tamanhoEquipe do BusinessConfig. */
 function mapTamanhoParaEquipe(tamanho: string): string {
   switch (tamanho) {
@@ -364,25 +343,49 @@ function mapTamanhoParaEquipe(tamanho: string): string {
   }
 }
 
+/** Busca um preset base para usar como modelo dos textos. */
+function getPresetForSetor(setor: VerticalKey): BusinessConfig | undefined {
+  // Tenta encontrar um preset com nicho correspondente
+  for (const preset of NICHE_PRESETS) {
+    if (preset.nicho.toLowerCase().includes(setor) || setor.includes(preset.nicho.toLowerCase().split('&')[0].trim())) {
+      return preset;
+    }
+  }
+  // Fallback: primeiro preset
+  return NICHE_PRESETS[0];
+}
+
 /** Constrói config de sandbox determinístico para o setor/tamanho escolhidos. */
-export function buildSandboxConfig(setor: VerticalKey, tamanho: string): SandboxBusinessConfig {
+export function buildSandboxConfig(setor: VerticalKey, tamanho: string): BusinessConfig {
   const v = verticals[setor];
   const id = `demo_${setor}`;
+  const preset = getPresetForSetor(setor);
 
-  return {
+  // Usa o preset como base e sobrescreve com valores específicos do setor
+  const base: BusinessConfig = {
     id,
-    nomeEmpresa: `${v.nome} Demo`,
-    nicho: setor,
-    tamanhoEquipe: mapTamanhoParaEquipe(tamanho),
-    telefone: '(11) 99999-9999',
-    email: `demo@${setor}.nechflow.com.br`,
-    endereco: 'Rua Demo, 123',
-    cidade: 'São Paulo',
-    uf: 'SP',
-    cnpj: '00.000.000/0001-00',
-    responsavel: 'Demonstração Nech Flow',
-    corPrimaria: '#4f46e5',
-    corSecundaria: '#06b6d4',
-    whatsappNumero: '5511999999999',
+    nomeEmpresa: `${v.nome} (demonstração)`,
+    nicho: v.nome,
+    icone: preset?.icone || 'Building2',
+    avatarUrl: preset?.avatarUrl,
+    slogan: preset?.slogan || `Solução completa para ${v.nome.toLowerCase()}`,
+    produtosServicos: preset?.produtosServicos || `Serviços e produtos para ${v.nome.toLowerCase()}`,
+    precos: preset?.precos || 'Preços sob consulta',
+    promocoes: preset?.promocoes || 'Consulte nossas ofertas especiais',
+    formasPagamento: preset?.formasPagamento || 'PIX, Cartão, Boleto',
+    horarios: preset?.horarios || 'Segunda a Sexta, 8h às 18h',
+    endereco: preset?.endereco || 'Rua Demo, 123 - São Paulo/SP',
+    prazos: preset?.prazos || 'Prazos sob consulta',
+    politicaTroca: preset?.politicaTroca || 'Política de troca padrão',
+    garantias: preset?.garantias || 'Garantia padrão',
+    linkPagamento: preset?.linkPagamento || '#',
+    linkSite: preset?.linkSite || '#',
+    whatsapp: preset?.whatsapp || '(11) 99999-9999',
+    instagram: preset?.instagram || '@demo',
+    atendimentoHumano: preset?.atendimentoHumano || 'Equipe de atendimento disponível',
+    perguntasFrequentes: preset?.perguntasFrequentes || 'Perguntas frequentes disponíveis no site',
+    tomDeVoz: preset?.tomDeVoz || 'Profissional e acolhedor',
   };
+
+  return base;
 }

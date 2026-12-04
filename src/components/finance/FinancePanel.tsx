@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowDownCircle, ArrowUpCircle, ChevronLeft, ChevronRight, Clock, Loader2, Plus, Scale, Search } from 'lucide-react';
+import { ArrowDownCircle, ArrowUpCircle, ChevronLeft, ChevronRight, Clock, Loader2, Plus, Scale, Search, Shield } from 'lucide-react';
 import { useSession } from '../../app/SessionProvider';
+import { useVertical } from '../../hooks/useVertical';
 import { StatCard } from '../ui/StatCard';
 import { fetchCompanyTimeZone } from '../agenda/appointmentsApi';
 import { DEFAULT_TIME_ZONE, safeTimeZone, todayInZone } from '../../lib/zonedTime';
@@ -26,6 +27,7 @@ import {
   updateFinancialEntryRequest,
   type FinancialWritePayload,
 } from './financeApi';
+import { buildSectorSample } from '../../demo/sampleData';
 
 const inputClass =
   'rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500';
@@ -45,13 +47,17 @@ function Header({ action }: { action?: React.ReactNode }) {
 }
 
 export function FinancePanel() {
-  const { authAccessToken, activeCompanyId, isAuthenticatedWorkspace, currentWorkspaceRole } = useSession();
+  const { authAccessToken, activeCompanyId, isAuthenticatedWorkspace, currentWorkspaceRole, isDemoDiagnostico } = useSession();
+  const { key: verticalKey } = useVertical();
 
   const canRead =
     currentWorkspaceRole === 'company_admin' ||
     currentWorkspaceRole === 'company_agent' ||
     currentWorkspaceRole === 'superadmin_nech';
   const canWrite = currentWorkspaceRole === 'company_admin' || currentWorkspaceRole === 'superadmin_nech';
+
+  // Demo data
+  const demoData = isDemoDiagnostico ? buildSectorSample(verticalKey) : null;
 
   const [today, setToday] = useState<string | null>(null);
   const [zone, setZone] = useState<string>(DEFAULT_TIME_ZONE);
@@ -75,6 +81,179 @@ export function FinancePanel() {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  // Modo demo pós-diagnóstico: mostra dados de exemplo
+  if (isDemoDiagnostico) {
+    const financeiro = demoData?.financeiro;
+    const totalEntradas = financeiro?.totalEntradas ?? 0;
+    const totalSaidas = financeiro?.totalSaidas ?? 0;
+    const saldo = financeiro?.saldo ?? 0;
+
+    return (
+      <section className="space-y-5">
+        <Header
+          action={
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled
+                className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm font-semibold text-gray-500 cursor-not-allowed"
+                title="Disponível na conta real"
+              >
+                <Plus className="h-4 w-4" /> Novo recebimento
+              </button>
+              <button
+                type="button"
+                disabled
+                className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm font-semibold text-gray-500 cursor-not-allowed"
+                title="Disponível na conta real"
+              >
+                <Plus className="h-4 w-4" /> Nova despesa
+              </button>
+            </div>
+          }
+        />
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 flex items-center gap-2">
+          <Shield className="h-3.5 w-3.5 flex-shrink-0" strokeWidth={2} />
+          <span>Exemplo fictício — nada é salvo</span>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
+          <StatCard
+            label="Receitas pagas"
+            value={formatBRL(totalEntradas)}
+            note="Recebido no mês"
+            icon={<ArrowUpCircle className="h-[18px] w-[18px]" />}
+            tone="success"
+          />
+          <StatCard
+            label="Despesas pagas"
+            value={formatBRL(totalSaidas)}
+            note="Pago no mês"
+            icon={<ArrowDownCircle className="h-[18px] w-[18px]" />}
+            tone="danger"
+          />
+          <StatCard
+            label="Saldo do mês"
+            value={formatBRL(saldo)}
+            note="Receitas pagas − despesas pagas"
+            icon={<Scale className="h-[18px] w-[18px]" />}
+            tone="brand"
+          />
+          <StatCard
+            label="Ainda previsto"
+            value={formatBRL(0)}
+            note="A receber 0 · a pagar 0"
+            icon={<Clock className="h-[18px] w-[18px]" />}
+            tone="warning"
+          />
+        </div>
+
+        <div className="rounded-3xl border border-gray-200 bg-white shadow-sm">
+          <div className="flex flex-wrap gap-1 border-b border-gray-200 px-4">
+            {(
+              [
+                ['flow', 'Fluxo de caixa'],
+                ['cash', 'Fechamento de caixa'],
+                ['transactions', 'Transações'],
+              ] as [Tab, string][]
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                disabled
+                className={`border-b-2 px-4 py-3 text-sm font-semibold ${
+                  tab === key
+                    ? 'border-indigo-600 text-indigo-700'
+                    : 'border-transparent text-gray-500'
+                }`}
+                title="Disponível na conta real"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="p-4">
+            <div className="flex flex-wrap items-center gap-3 border-b border-gray-100 p-4">
+              <div className="relative min-w-[12rem] flex-1">
+                <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-gray-400" />
+                <input
+                  className={`${inputClass} w-full pl-9`}
+                  placeholder="Buscar por descrição, categoria ou cliente"
+                  value={search}
+                  maxLength={80}
+                  onChange={(e) => setSearch(e.target.value)}
+                  disabled
+                />
+              </div>
+              <select
+                className={inputClass}
+                aria-label="Tipo"
+                value={kindFilter}
+                onChange={(e) => setKindFilter(e.target.value as FinancialKind | 'all')}
+                disabled
+              >
+                <option value="all">Receitas e despesas</option>
+                <option value="income">{KIND_LABEL.income}s</option>
+                <option value="expense">{KIND_LABEL.expense}s</option>
+              </select>
+              <select
+                className={inputClass}
+                aria-label="Situação"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as FinancialStatus | 'all')}
+                disabled
+              >
+                <option value="all">Todas as situações</option>
+                {(['planned', 'paid', 'cancelled'] as FinancialStatus[]).map((s) => (
+                  <option key={s} value={s}>
+                    {FINANCIAL_STATUS_META[s].label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {financeiro && (
+              <div className="space-y-4 mt-4">
+                <h3 className="text-sm font-semibold text-gray-900">Receitas de exemplo</h3>
+                <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 space-y-2">
+                  {financeiro.entradas.map((e, i) => (
+                    <div key={i} className="flex items-center justify-between text-sm">
+                      <span className="text-gray-700">{e.descricao}</span>
+                      <span className="font-semibold text-emerald-700">+{formatBRL(e.valorCentavos)}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <h3 className="text-sm font-semibold text-gray-900">Despesas de exemplo</h3>
+                <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 space-y-2">
+                  {financeiro.saidas.map((e, i) => (
+                    <div key={i} className="flex items-center justify-between text-sm">
+                      <span className="text-gray-700">{e.descricao}</span>
+                      <span className="font-semibold text-rose-700">−{formatBRL(e.valorCentavos)}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <h3 className="text-sm font-semibold text-gray-900">Estoque de exemplo</h3>
+                <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 space-y-2">
+                  {financeiro.estoque.map((e, i) => (
+                    <div key={i} className="flex items-center justify-between text-sm">
+                      <span className="text-gray-700">{e.item} — {e.quantidade} {e.unidade}</span>
+                      <span className={e.baixo ? 'font-semibold text-rose-700' : 'font-semibold text-emerald-700'}>
+                        {e.baixo ? 'Estoque baixo' : 'OK'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   // O "hoje" e o mês inicial dependem do fuso da empresa.
   useEffect(() => {

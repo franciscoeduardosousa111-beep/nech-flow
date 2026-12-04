@@ -46,6 +46,7 @@ function Page() {
     handleSaveCompanyConfig,
     handleSendPromptToChat,
     roleDisplayName,
+    isDemoDiagnostico,
   } = useSession();
   const { key: verticalKey, data: vertical } = useVertical();
 
@@ -59,6 +60,7 @@ function Page() {
       isAdminRole={canEditAgentConfig}
       isReadOnlyRole={isViewerRole}
       onNavigateTab={(tab) => setActiveTab(tab)}
+      isDemoDiagnostico={isDemoDiagnostico}
     />
   );
 }

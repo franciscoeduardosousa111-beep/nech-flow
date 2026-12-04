@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useRouterState } from '@tanstack/react-router';
-import { Activity } from 'lucide-react';
+import { Activity, Lock } from 'lucide-react';
 
 export type NavItem = {
   label: string;
@@ -10,6 +10,8 @@ export type NavItem = {
   badge?: number;
   /** Outros caminhos em que este item também fica marcado como ativo. */
   match?: string[];
+  /** Quando true, o item aparece com cadeado e visual apagado (módulo disponível para adicionar). */
+  locked?: boolean;
 };
 
 interface AppShellProps {
@@ -43,19 +45,34 @@ function groupNav(nav: NavItem[]): Array<{ group: string; items: NavItem[] }> {
 }
 
 function NavLink({ item, active }: { item: NavItem; active: boolean; key?: React.Key }) {
+  const isLocked = item.locked === true;
+
   return (
     <Link
       to={item.to as never}
       className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap ${
-        active
-          ? 'bg-highlight text-highlight-foreground font-semibold'
-          : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+        isLocked
+          ? 'text-slate-500 hover:text-slate-400 cursor-pointer opacity-70'
+          : active
+            ? 'bg-highlight text-highlight-foreground font-semibold'
+            : 'text-slate-300 hover:bg-slate-800 hover:text-white'
       }`}
       aria-current={active ? 'page' : undefined}
+      aria-disabled={isLocked}
+      title={isLocked ? 'Módulo disponível para adicionar' : undefined}
     >
-      {item.icon}
-      <span>{item.label}</span>
-      {item.badge !== undefined && (
+      {isLocked ? (
+        <Lock className="h-4 w-4 flex-shrink-0 text-slate-400" strokeWidth={2} aria-hidden="true" />
+      ) : (
+        item.icon
+      )}
+      <span className={isLocked ? 'text-slate-500' : undefined}>{item.label}</span>
+      {isLocked && (
+        <span className="ml-auto text-[10px] font-medium text-slate-500" aria-hidden="true">
+          Adicionar
+        </span>
+      )}
+      {item.badge !== undefined && !isLocked && (
         <span
           className={`ml-auto rounded-full px-1.5 text-[10px] font-semibold ${
             active ? 'bg-highlight-foreground/10' : 'bg-slate-800 text-slate-300'

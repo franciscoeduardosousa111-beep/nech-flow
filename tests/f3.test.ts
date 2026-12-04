@@ -488,7 +488,9 @@ async function main() {
   await runTest('21. Menu, rota e lista de migrações', () => {
     assert.ok(read('src/app/tabRoutes.ts').includes("agenda: '/agenda'"));
     assert.ok(read('src/app/SessionProvider.tsx').includes("'agenda'"));
-    assert.ok(read('src/app/AppLayout.tsx').includes("rotulos.agenda, to: '/agenda'"));
+    const layout = read('src/app/AppLayout.tsx');
+    // Agora o código está formatado com label e to em linhas separadas
+    assert.ok(layout.includes("label: verticalData.rotulos.agenda,") && layout.includes("to: '/agenda'"));
     assert.ok(fs.existsSync(path.join(process.cwd(), 'src/routes/agenda.tsx')));
     assert.ok(read('tests/phase10.test.ts').includes("'013_f3_appointments.sql'"));
     assert.ok(read('package.json').includes('"test:f3"'));

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Outlet, useRouterState } from '@tanstack/react-router';
+import { Outlet, useRouterState, useNavigate } from '@tanstack/react-router';
 import {
   Bot,
   ChevronDown,
@@ -18,14 +18,19 @@ import {
   Wallet,
   Package,
   LifeBuoy,
+  RotateCcw,
+  LogOut,
+  AlertTriangle,
 } from 'lucide-react';
 import { NICHE_PRESETS } from '../data/presets';
 import { useSession } from './SessionProvider';
 import { useVertical } from '../hooks/useVertical';
-import { ROTULOS_DOS_MODULOS, temModulo } from '../config/verticals';
+import { verticals, temModulo, ModuloVertical, ROTULOS_DOS_MODULOS, VerticalDefinition, VerticalKey } from '../config/verticals';
 import { moduloDaRota } from '../lib/moduleRoutes';
 import { buildCompanySelectorOptions, shouldShowCompanySelector } from '../lib/companySelector';
 import { AppShell, type NavItem } from '../components/AppShell';
+import { DiagnosticoDemo, estadoDoModuloNaDemo, modulosBloqueadosDaDemo } from '../demo/demoSession';
+import { ModuloBloqueadoDemo } from '../demo/ModuloBloqueadoDemo';
 
 const iconClass = 'h-4 w-4 shrink-0';
 
@@ -45,90 +50,349 @@ export function AppLayout() {
     activeLeads,
     handleOpenCompanyWorkspace,
     roleDisplayName,
+    demoDiagnostico,
+    isDemoDiagnostico,
+    sairDaDemonstracao,
   } = useSession();
 
+  const navigate = useNavigate();
   const isSuperadmin = sessionProfile?.globalRole === 'superadmin_nech';
-  const { data: verticalData } = useVertical();
+  const { data: verticalData, key: verticalKey } = useVertical();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+
+  // No modo demo pós-diagnóstico, calcula o estado do módulo da rota atual
+  const moduloDaRotaAtual = moduloDaRota(pathname);
+  const estadoModuloRota = isDemoDiagnostico && demoDiagnostico && moduloDaRotaAtual
+    ? estadoDoModuloNaDemo(demoDiagnostico, moduloDaRotaAtual)
+    : 'ativo';
+
   // Tela de um módulo desligado: só bloqueia em empresa real aberta.
-  const moduloBloqueado = (() => {
+  const moduloBloqueadoEmpresa = (() => {
     if (!isAuthenticatedWorkspace) return null;
     const modulo = moduloDaRota(pathname);
     return modulo && !temModulo(verticalData, modulo) ? modulo : null;
   })();
 
+  // Constrói o menu de navegação
+  const nav = buildNav({
+    verticalData,
+    activeLeads,
+    isAuthenticatedWorkspace,
+    currentWorkspaceRole,
+    isSuperadmin,
+    isDemoDiagnostico,
+    demoDiagnostico,
+    verticalKey,
+  });
+
+  const selectClass =
+    'appearance-none max-w-[16rem] truncate bg-gray-50 hover:bg-gray-100 border border-gray-200 text-xs text-gray-900 font-semibold rounded-xl pl-3 pr-8 py-2 focus:outline-none focus:border-indigo-500 cursor-pointer';
+
+  const topbar = buildTopbar({
+    isAuthenticatedWorkspace,
+    activeWorkspace,
+    sessionProfile,
+    currentWorkspaceRole,
+    isSuperadmin,
+    sandboxBusinessConfig,
+    setSandboxBusinessConfig,
+    setActiveTab,
+    roleDisplayName,
+    isDemoDiagnostico,
+    demoDiagnostico,
+    verticalKey,
+    sairDaDemonstracao,
+    activeCompanyId,
+    setActiveCompanyId,
+    setActiveWorkspace,
+    handleOpenCompanyWorkspace,
+    navigate,
+    selectClass,
+  });
+
+  return (
+    <AppShell nav={nav} topbar={topbar}>
+      {/* Faixa de contexto quando há empresa real aberta */}
+      {isAuthenticatedWorkspace && activeWorkspace && (
+        <div className="border-b border-indigo-100 bg-indigo-50 text-indigo-800">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs sm:px-6 lg:px-8">
+            <div className="flex items-center gap-2">
+              <Building2 className="h-3.5 w-3.5 text-indigo-600" />
+              <span className="font-semibold">{activeWorkspace.company.name}</span>
+              <span className="text-indigo-400">·</span>
+              <span>Nicho: {activeWorkspace.company.niche}</span>
+              <span className="text-indigo-400">·</span>
+              <span>Papel: {roleDisplayName(currentWorkspaceRole)}</span>
+            </div>
+            {isSuperadmin && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('central')}
+                className="flex cursor-pointer items-center gap-1 font-semibold text-amber-700 hover:text-amber-900"
+              >
+                <Crown className="h-3.5 w-3.5" /> Voltar à Plataforma
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Banner de demonstração (apenas no modo demo pós-diagnóstico) */}
+      {isDemoDiagnostico && (
+        <div className="border-b border-amber-200 bg-amber-50 text-amber-800">
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-1.5 text-xs sm:px-6 lg:px-8">
+            <div className="flex items-center gap-1.5">
+              <AlertTriangle className="h-3.5 w-3.5 flex-shrink-0" strokeWidth={2} />
+              <span className="font-medium">Você está vendo uma demonstração com dados fictícios. Nada aqui é salvo.</span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {workspaceError && (
+        <div className="mx-auto w-full max-w-7xl px-4 pt-4 sm:px-6 lg:px-8">
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+            {workspaceError}
+          </div>
+        </div>
+      )}
+
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        {/* Empresa real: módulo não licenciado */}
+        {moduloBloqueadoEmpresa ? (
+          <div className="mx-auto max-w-xl rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center">
+            <h2 className="text-base font-bold text-amber-900">
+              {ROTULOS_DOS_MODULOS[moduloBloqueadoEmpresa]} não está disponível para esta empresa
+            </h2>
+            <p className="mt-2 text-sm text-amber-800">
+              Este módulo não está ligado no plano da empresa. Fale com o administrador da plataforma para ativá-lo.
+            </p>
+          </div>
+        ) : (
+          // Demo: módulo bloqueado (não recomendado mas existe no setor)
+          isDemoDiagnostico && estadoModuloRota === 'bloqueado' && moduloDaRotaAtual ? (
+            <ModuloBloqueadoDemo modulo={moduloDaRotaAtual} setor={verticalKey} />
+          ) : (
+            // Demo: módulo fora do setor (alguém digitou a URL)
+            isDemoDiagnostico && estadoModuloRota === 'fora_do_setor' ? (
+              <ModuloForaDoSetorDemo />
+            ) : (
+              // Normal: renderiza a página
+              <Outlet />
+            )
+          )
+        )}
+      </main>
+
+      <footer className="border-t border-gray-200 bg-white md:rounded-b-[25px] py-4 text-center text-xs text-gray-500">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 sm:flex-row">
+          <span>Nech Flow · Atendimento com IA para várias empresas</span>
+          <span>Dúvida → Entendimento → Necessidade → Solução → Confiança → Conversão</span>
+        </div>
+      </footer>
+    </AppShell>
+  );
+}
+
+// ============================================================================
+// Helpers para construir o menu e a topbar
+// ============================================================================
+
+interface BuildNavParams {
+  verticalData: VerticalDefinition;
+  activeLeads: import('../types').LeadItem[];
+  isAuthenticatedWorkspace: boolean;
+  currentWorkspaceRole: string | null;
+  isSuperadmin: boolean;
+  isDemoDiagnostico: boolean;
+  demoDiagnostico: DiagnosticoDemo | null;
+  verticalKey: VerticalKey;
+}
+
+function buildNav({
+  verticalData,
+  activeLeads,
+  isAuthenticatedWorkspace,
+  currentWorkspaceRole,
+  isSuperadmin,
+  isDemoDiagnostico,
+  demoDiagnostico,
+  verticalKey,
+}: BuildNavParams): NavItem[] {
+  const canReadFinance = isAuthenticatedWorkspace && (
+    currentWorkspaceRole === 'company_admin' ||
+    currentWorkspaceRole === 'company_agent' ||
+    currentWorkspaceRole === 'superadmin_nech'
+  );
+
+  // No modo demo pós-diagnóstico, Financeiro e Estoque aparecem SEM login
+  const showFinanceiroDemo = isDemoDiagnostico && temModulo(verticalData, 'financeiro');
+  const showEstoqueDemo = isDemoDiagnostico && temModulo(verticalData, 'financeiro');
+
+  // Determina quais módulos estão bloqueados (apenas no modo demo)
+  let modulosBloqueados: ModuloVertical[] = [];
+  if (isDemoDiagnostico && demoDiagnostico) {
+    modulosBloqueados = modulosBloqueadosDaDemo(verticalKey, demoDiagnostico.modulos);
+  }
+  const bloqueadosSet = new Set(modulosBloqueados);
+
   const nav: NavItem[] = [
     { label: 'Indicadores', to: '/', group: 'Visão geral', icon: <LayoutDashboard className={iconClass} /> },
-    // Cada item do menu segue os módulos da empresa (padrão do setor ou lista ligada pelo SuperAdmin).
-    ...(temModulo(verticalData, 'mensagens')
-      ? [{ label: 'Mensagens', to: '/mensagens', group: 'Atendimento', icon: <Inbox className={iconClass} /> }]
-      : []),
-    ...(temModulo(verticalData, 'clientes')
-      ? [{ label: verticalData.rotulos.clientes, to: '/clientes', group: 'Atendimento', icon: <Users className={iconClass} /> }]
-      : []),
-    // Ex.: Loja sem Agenda, Psicologia sem Vendas.
-    ...(temModulo(verticalData, 'agenda')
-      ? [{ label: verticalData.rotulos.agenda, to: '/agenda', group: 'Atendimento', icon: <CalendarDays className={iconClass} /> }]
-      : []),
-    ...(temModulo(verticalData, 'vendas')
-      ? [
-          {
-            label: 'Vendas',
-            to: '/vendas',
-            group: 'Atendimento',
-            icon: <KanbanSquare className={iconClass} />,
-            badge: activeLeads.length,
-          },
-        ]
-      : []),
-    // Financeiro: só em empresa real, com o módulo ligado e só para quem pode ler (administrador e atendente).
-    ...(isAuthenticatedWorkspace &&
-    temModulo(verticalData, 'financeiro') &&
-    (currentWorkspaceRole === 'company_admin' ||
-      currentWorkspaceRole === 'company_agent' ||
-      currentWorkspaceRole === 'superadmin_nech')
-      ? [{ label: 'Financeiro', to: '/financeiro', group: 'Atendimento', icon: <Wallet className={iconClass} /> }]
-      : []),
-    // Estoque: mesma regra do Financeiro (administrador e atendente; visualizador não vê).
-    ...(isAuthenticatedWorkspace &&
-    temModulo(verticalData, 'financeiro') &&
-    (currentWorkspaceRole === 'company_admin' ||
-      currentWorkspaceRole === 'company_agent' ||
-      currentWorkspaceRole === 'superadmin_nech')
-      ? [{ label: 'Estoque', to: '/estoque', group: 'Atendimento', icon: <Package className={iconClass} /> }]
-      : []),
-    ...(temModulo(verticalData, 'ia')
-      ? [
-          {
-            label: 'Atendente IA',
-            to: '/simulador',
-            match: ['/negocio', '/objecoes', '/prompt'],
-            group: 'Atendimento',
-            icon: <Bot className={iconClass} />,
-          },
-        ]
-      : []),
-    ...(temModulo(verticalData, 'mensagens')
-      ? [{ label: 'Widget do site', to: '/integracoes', group: 'Canais', icon: <Globe className={iconClass} /> }]
-      : []),
-    ...(isSuperadmin
-      ? [{ label: 'Plataforma', to: '/plataforma', group: 'Plataforma', icon: <Landmark className={iconClass} /> }]
-      : []),
-    {
+  ];
+
+  // Mensagens
+  if (temModulo(verticalData, 'mensagens')) {
+    nav.push({ label: 'Mensagens', to: '/mensagens', group: 'Atendimento', icon: <Inbox className={iconClass} /> });
+  }
+
+  // Clientes
+  if (temModulo(verticalData, 'clientes')) {
+    const locked = bloqueadosSet.has('clientes');
+    nav.push({
+      label: verticalData.rotulos.clientes,
+      to: '/clientes',
+      group: 'Atendimento',
+      icon: <Users className={iconClass} />,
+      locked,
+    });
+  }
+
+  // Agenda
+  if (temModulo(verticalData, 'agenda')) {
+    const locked = bloqueadosSet.has('agenda');
+    nav.push({
+      label: verticalData.rotulos.agenda,
+      to: '/agenda',
+      group: 'Atendimento',
+      icon: <CalendarDays className={iconClass} />,
+      locked,
+    });
+  }
+
+  // Vendas
+  if (temModulo(verticalData, 'vendas')) {
+    const locked = bloqueadosSet.has('vendas');
+    nav.push({
+      label: 'Vendas',
+      to: '/vendas',
+      group: 'Atendimento',
+      icon: <KanbanSquare className={iconClass} />,
+      badge: activeLeads.length,
+      locked,
+    });
+  }
+
+  // Financeiro
+  if (temModulo(verticalData, 'financeiro') && (canReadFinance || showFinanceiroDemo)) {
+    const locked = bloqueadosSet.has('financeiro');
+    nav.push({
+      label: 'Financeiro',
+      to: '/financeiro',
+      group: 'Atendimento',
+      icon: <Wallet className={iconClass} />,
+      locked,
+    });
+  }
+
+  // Estoque (mesmo módulo que Financeiro)
+  if (temModulo(verticalData, 'financeiro') && (canReadFinance || showEstoqueDemo)) {
+    const locked = bloqueadosSet.has('financeiro');
+    nav.push({
+      label: 'Estoque',
+      to: '/estoque',
+      group: 'Atendimento',
+      icon: <Package className={iconClass} />,
+      locked,
+    });
+  }
+
+  // Atendente IA
+  if (temModulo(verticalData, 'ia')) {
+    const locked = bloqueadosSet.has('ia');
+    nav.push({
+      label: 'Atendente IA',
+      to: '/simulador',
+      match: ['/negocio', '/objecoes', '/prompt'],
+      group: 'Atendimento',
+      icon: <Bot className={iconClass} />,
+      locked,
+    });
+  }
+
+  // Widget do site
+  if (temModulo(verticalData, 'mensagens') && !isDemoDiagnostico) {
+    nav.push({ label: 'Widget do site', to: '/integracoes', group: 'Canais', icon: <Globe className={iconClass} /> });
+  }
+
+  // Plataforma (superadmin)
+  if (isSuperadmin && !isDemoDiagnostico) {
+    nav.push({ label: 'Plataforma', to: '/plataforma', group: 'Plataforma', icon: <Landmark className={iconClass} /> });
+  }
+
+  // Ajustes (não no modo demo)
+  if (!isDemoDiagnostico) {
+    nav.push({
       label: 'Ajustes',
       to: '/ajustes',
       match: ['/equipe', '/contas', '/catalogo', '/tabelas'],
       group: 'Conta',
       icon: <Settings className={iconClass} />,
-    },
-    { label: 'Acesso e perfis', to: '/login', group: 'Conta', icon: <UserCog className={iconClass} /> },
-    { label: 'Ajuda', to: '/ajuda', group: 'Conta', icon: <LifeBuoy className={iconClass} /> },
-  ];
+    });
+  }
 
-  const selectClass =
-    'appearance-none max-w-[16rem] truncate bg-gray-50 hover:bg-gray-100 border border-gray-200 text-xs text-gray-900 font-semibold rounded-xl pl-3 pr-8 py-2 focus:outline-none focus:border-indigo-500 cursor-pointer';
+  // Acesso e perfis
+  nav.push({ label: 'Acesso e perfis', to: '/login', group: 'Conta', icon: <UserCog className={iconClass} /> });
 
-  const topbar = (
+  // Ajuda
+  nav.push({ label: 'Ajuda', to: '/ajuda', group: 'Conta', icon: <LifeBuoy className={iconClass} /> });
+
+  return nav;
+}
+
+interface BuildTopbarParams {
+  isAuthenticatedWorkspace: boolean;
+  activeWorkspace: import('../types').CompanyWorkspacePayload | null;
+  sessionProfile: import('../types').AuthSessionProfile | null;
+  currentWorkspaceRole: string | null;
+  isSuperadmin: boolean;
+  sandboxBusinessConfig: import('../types').BusinessConfig;
+  setSandboxBusinessConfig: (config: import('../types').BusinessConfig) => void;
+  setActiveTab: (tab: string) => void;
+  roleDisplayName: (role: string | null) => string;
+  isDemoDiagnostico: boolean;
+  demoDiagnostico: DiagnosticoDemo | null;
+  verticalKey: VerticalKey;
+  sairDaDemonstracao: () => void;
+  activeCompanyId: string | null;
+  setActiveCompanyId: (id: string | null) => void;
+  setActiveWorkspace: (workspace: import('../types').CompanyWorkspacePayload | null) => void;
+  handleOpenCompanyWorkspace: (companyId: string) => void;
+  navigate: ReturnType<typeof useNavigate>;
+  selectClass: string;
+}
+
+function buildTopbar({
+  isAuthenticatedWorkspace,
+  activeWorkspace,
+  sessionProfile,
+  currentWorkspaceRole,
+  isSuperadmin,
+  sandboxBusinessConfig,
+  setSandboxBusinessConfig,
+  setActiveTab,
+  roleDisplayName,
+  isDemoDiagnostico,
+  demoDiagnostico,
+  verticalKey,
+  sairDaDemonstracao,
+  activeCompanyId,
+  setActiveCompanyId,
+  setActiveWorkspace,
+  handleOpenCompanyWorkspace,
+  navigate,
+  selectClass,
+}: BuildTopbarParams) {
+  return (
     <>
       {isAuthenticatedWorkspace && activeWorkspace && (
         <span className="hidden text-[11px] text-gray-500 lg:inline">
@@ -173,6 +437,33 @@ export function AppLayout() {
           </select>
           <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-500" />
         </div>
+      ) : isDemoDiagnostico ? (
+        // Topo no modo demo pós-diagnóstico: mostra setor + botões
+        <div className="flex items-center gap-2">
+          <span className="hidden text-[11px] text-gray-500 lg:inline flex items-center gap-1.5">
+            <Lock className="h-3.5 w-3.5 text-amber-600" strokeWidth={2} />
+            <span className="font-medium">Demonstração: {verticals[verticalKey].nome}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              sairDaDemonstracao();
+              navigate({ to: '/demonstracao' });
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Refazer diagnóstico</span>
+          </button>
+          <button
+            type="button"
+            onClick={sairDaDemonstracao}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Sair da demonstração</span>
+          </button>
+        </div>
       ) : (
         <div className="relative min-w-0">
           <select
@@ -208,63 +499,28 @@ export function AppLayout() {
       </button>
     </>
   );
+}
 
+// ============================================================================
+// Componentes de fallback para módulos bloqueados/fora do setor
+// ============================================================================
+
+function ModuloForaDoSetorDemo() {
+  const navigate = useNavigate();
   return (
-    <AppShell nav={nav} topbar={topbar}>
-      {/* Faixa de contexto quando há empresa real aberta */}
-      {isAuthenticatedWorkspace && activeWorkspace && (
-        <div className="border-b border-indigo-100 bg-indigo-50 text-indigo-800">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs sm:px-6 lg:px-8">
-            <div className="flex items-center gap-2">
-              <Building2 className="h-3.5 w-3.5 text-indigo-600" />
-              <span className="font-semibold">{activeWorkspace.company.name}</span>
-              <span className="text-indigo-400">·</span>
-              <span>Nicho: {activeWorkspace.company.niche}</span>
-              <span className="text-indigo-400">·</span>
-              <span>Papel: {roleDisplayName(currentWorkspaceRole)}</span>
-            </div>
-            {isSuperadmin && (
-              <button
-                type="button"
-                onClick={() => setActiveTab('central')}
-                className="flex cursor-pointer items-center gap-1 font-semibold text-amber-700 hover:text-amber-900"
-              >
-                <Crown className="h-3.5 w-3.5" /> Voltar à Plataforma
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
-      {workspaceError && (
-        <div className="mx-auto w-full max-w-7xl px-4 pt-4 sm:px-6 lg:px-8">
-          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
-            {workspaceError}
-          </div>
-        </div>
-      )}
-
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
-        {moduloBloqueado ? (
-          <div className="mx-auto max-w-xl rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center">
-            <h2 className="text-base font-bold text-amber-900">
-              {ROTULOS_DOS_MODULOS[moduloBloqueado]} não está disponível para esta empresa
-            </h2>
-            <p className="mt-2 text-sm text-amber-800">
-              Este módulo não está ligado no plano da empresa. Fale com o administrador da plataforma para ativá-lo.
-            </p>
-          </div>
-        ) : (
-          <Outlet />
-        )}
-      </main>
-
-      <footer className="border-t border-gray-200 bg-white md:rounded-b-[25px] py-4 text-center text-xs text-gray-500">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 sm:flex-row">
-          <span>Nech Flow · Atendimento com IA para várias empresas</span>
-          <span>Dúvida → Entendimento → Necessidade → Solução → Confiança → Conversão</span>
-        </div>
-      </footer>
-    </AppShell>
+    <div className="mx-auto max-w-xl rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center">
+      <AlertTriangle className="h-12 w-12 mx-auto text-amber-600" strokeWidth={2} />
+      <h2 className="mt-4 text-lg font-bold text-amber-900">Este módulo não faz parte deste tipo de negócio</h2>
+      <p className="mt-2 text-sm text-amber-800">
+        O módulo que você tentou acessar não está disponível para o setor selecionado no diagnóstico.
+      </p>
+      <button
+        type="button"
+        onClick={() => navigate({ to: '/' })}
+        className="mt-4 inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-6 py-3 text-sm font-semibold text-white hover:bg-indigo-800 transition-colors"
+      >
+        Voltar aos Indicadores
+      </button>
+    </div>
   );
 }

@@ -6,6 +6,7 @@ import { verticals, VerticalKey } from '../config/verticals';
 import { useSession } from '../app/SessionProvider';
 import { useNavigate } from '@tanstack/react-router';
 import { LeadForm } from './LeadForm';
+import { montarDiagnosticoDemo } from './demoSession';
 
 const ICONES_MODULO: Record<ModuloChave, React.ComponentType<{ className?: string }>> = {
   clientes: Users,
@@ -45,6 +46,8 @@ export function ResultadoDiagnostico({ resultado, respostas, onRefazer }: Result
     );
   }
 
+  const { setDemoDiagnostico } = useSession();
+
   const handleEntrarNaDemo = () => {
     // 1. Configura o sandboxBusinessConfig
     const config = buildSandboxConfig(respostas.setor, respostas.tamanho);
@@ -54,7 +57,11 @@ export function ResultadoDiagnostico({ resultado, respostas, onRefazer }: Result
     const leads = getDefaultSandboxLeadsForBusiness(config.id);
     setSandboxLeads(leads);
 
-    // 3. Navega para a rota raiz do app (modo sandbox)
+    // 3. Salva o diagnóstico para a sessão de demonstração
+    const diag = montarDiagnosticoDemo(respostas, resultado);
+    setDemoDiagnostico(diag);
+
+    // 4. Navega para a rota raiz do app (modo sandbox)
     navigate({ to: '/' });
   };
 

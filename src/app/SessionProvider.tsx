@@ -8,6 +8,7 @@ import {
 } from '../types';
 import { NICHE_PRESETS } from '../data/presets';
 import { dispatchWebhookEvent, getStoredWebhookConfig } from '../utils/webhookSender';
+import { DiagnosticoDemo, parseDiagnosticoSalvo } from '../demo/demoSession';
 
 const SessionContext = createContext<any>(null);
 
@@ -117,6 +118,29 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [sandboxLeads, setSandboxLeads] = useState<LeadItem[]>(() =>
     readCompanySandboxLeads(sandboxBusinessConfig.id)
   );
+
+  // Demo diagnosis state (loaded from localStorage on init)
+  const [demoDiagnostico, setDemoDiagnosticoState] = useState<DiagnosticoDemo | null>(() => {
+    try {
+      const saved = localStorage.getItem('nech_demo_diagnostico');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return parseDiagnosticoSalvo(parsed);
+      }
+    } catch {
+      // ignora erro de parse
+    }
+    return null;
+  });
+
+  // Persist demoDiagnostico to localStorage
+  useEffect(() => {
+    if (demoDiagnostico === null) {
+      localStorage.removeItem('nech_demo_diagnostico');
+    } else {
+      localStorage.setItem('nech_demo_diagnostico', JSON.stringify(demoDiagnostico));
+    }
+  }, [demoDiagnostico]);
 
   // Save sandbox business config to localStorage
   useEffect(() => {
@@ -269,6 +293,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       }
       return;
     }
+
+    // No modo demo pós-diagnóstico, não buscar leads do widget
+    if (isDemoDiagnostico) return;
 
     if (authStatus?.configured) return;
 
@@ -576,6 +603,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return 'Sandbox Local';
   };
 
+  const isDemoDiagnostico = !isAuthenticatedWorkspace && demoDiagnostico !== null;
+
+  const setDemoDiagnostico = (next: DiagnosticoDemo | null) => {
+    setDemoDiagnosticoState(next);
+  };
+
+  const sairDaDemonstracao = () => {
+    setDemoDiagnosticoState(null);
+    // Restaura sandboxBusinessConfig para o padrão (primeiro preset)
+    setSandboxBusinessConfig(NICHE_PRESETS[0]);
+  };
+
   const value = {
     activeTab,
     setActiveTab,
@@ -618,6 +657,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     handleSaveCompanyConfig,
     handleSendPromptToChat,
     roleDisplayName,
+    demoDiagnostico,
+    setDemoDiagnostico,
+    isDemoDiagnostico,
+    sairDaDemonstracao,
   };
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

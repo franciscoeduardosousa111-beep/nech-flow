@@ -17,7 +17,8 @@ function readDemoVertical(): VerticalKey {
 /**
  * Segmento (vertical) em uso.
  * - Com empresa real aberta: vem do workspace (campo `vertical` da empresa).
- * - Modo demonstração: estado local do navegador (padrão odontologia).
+ * - Modo demonstração pós-diagnóstico: usa o setor do diagnóstico salvo.
+ * - Modo demonstração padrão: estado local do navegador (padrão odontologia).
  */
 export function useVertical(): {
   key: VerticalKey;
@@ -25,12 +26,22 @@ export function useVertical(): {
   isFromCompany: boolean;
   setDemoVertical: (next: VerticalKey) => void;
 } {
-  const { activeWorkspace, isAuthenticatedWorkspace } = useSession();
+  const { activeWorkspace, isAuthenticatedWorkspace, demoDiagnostico, isDemoDiagnostico } = useSession();
   const [demoKey, setDemoKey] = useState<VerticalKey>(readDemoVertical);
 
   const companyValue = isAuthenticatedWorkspace ? activeWorkspace?.company?.vertical : undefined;
   const isFromCompany = isVerticalKey(companyValue);
-  const key: VerticalKey = isVerticalKey(companyValue) ? companyValue : demoKey;
+
+  let key: VerticalKey;
+  if (isFromCompany) {
+    key = companyValue;
+  } else if (isDemoDiagnostico && demoDiagnostico) {
+    // Modo demo pós-diagnóstico: usa o setor do diagnóstico
+    key = demoDiagnostico.setor;
+  } else {
+    // Modo demo padrão (sem diagnóstico)
+    key = demoKey;
+  }
 
   const setDemoVertical = (next: VerticalKey) => {
     if (!isVerticalKey(next)) return;
@@ -44,7 +55,14 @@ export function useVertical(): {
 
   // Módulos ligados pelo SuperAdmin para esta empresa (vazio = padrão do setor).
   const companyModules = isAuthenticatedWorkspace ? activeWorkspace?.company?.enabled_modules : undefined;
-  const data = useMemo(() => comModulosDaEmpresa(verticals[key], companyModules), [key, companyModules]);
+  
+  // No modo demo pós-diagnóstico, usa os módulos do diagnóstico
+  let data: VerticalDefinition;
+  if (isDemoDiagnostico && demoDiagnostico) {
+    data = useMemo(() => comModulosDaEmpresa(verticals[key], demoDiagnostico.modulos), [key, demoDiagnostico?.modulos]);
+  } else {
+    data = useMemo(() => comModulosDaEmpresa(verticals[key], companyModules), [key, companyModules]);
+  }
 
   return { key, data, isFromCompany, setDemoVertical };
 }

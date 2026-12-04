@@ -47,6 +47,7 @@
     "test:demo-previews": "vitest run tests/demoModulePreviews.test.ts",
     "test:demo-clientes": "vitest run tests/demoClientesItens.test.ts",
     "test:quiz": "vitest run tests/quizDiagnostico.test.ts",
+    "test:demo-session": "vitest run tests/demoSession.test.ts",
     "test:leads": "vitest run tests/platformLeads.test.ts"
   },
   "dependencies": {

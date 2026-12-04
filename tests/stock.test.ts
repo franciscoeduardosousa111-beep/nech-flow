@@ -270,8 +270,8 @@ async function main() {
     assert.equal(pathToTab('/estoque/'), 'estoque');
     assert.ok(read('src/app/SessionProvider.tsx').includes("'estoque'"));
     const layout = read('src/app/AppLayout.tsx');
-    assert.ok(layout.includes("label: 'Estoque', to: '/estoque'"));
-    assert.ok(layout.includes("label: 'Financeiro', to: '/financeiro'"), 'Financeiro continua no menu');
+    assert.ok(layout.includes("label: 'Estoque'") && layout.includes("to: '/estoque'"));
+    assert.ok(layout.includes("label: 'Financeiro'") && layout.includes("to: '/financeiro'"), 'Financeiro continua no menu');
     for (const rel of [
       'src/components/stock/StockPanel.tsx',
       'src/components/stock/stockApi.ts',

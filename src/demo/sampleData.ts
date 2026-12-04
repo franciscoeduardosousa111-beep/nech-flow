@@ -457,6 +457,97 @@ const SECTOR_OVERRIDES: Partial<Record<VerticalKey, Partial<SectorSampleData>>> 
   },
 };
 
+/** Indicadores de demonstração para o painel da empresa. */
+export interface DemoIndicators {
+  metrics: {
+    messagesReceived: number;
+    aiReplies: number;
+    conversationsStarted: number;
+    conversationsResolved: number;
+    qualifiedLeads: number;
+    humanHandovers: number;
+    attendanceErrors: number;
+  };
+  usage: {
+    requestsTotal: number;
+    requestsLimit: number;
+    requestsPct: number;
+    totalTokens: number;
+    tokensLimit: number;
+    tokensPct: number;
+    measuredTokens: number;
+    estimatedTokens: number;
+    estimatedCostUsd: number;
+  };
+  plan: {
+    display_name: string;
+    monthly_price_brl: number;
+  };
+  commercial: {
+    subscriptionStatus: 'trial' | 'active' | 'past_due' | 'suspended' | 'cancelled';
+    onboardingStatus: 'setup_pending' | 'configuring' | 'live' | 'paused';
+    trialEndsAt: string | null;
+  };
+  paymentRecords: Array<{
+    id: string;
+    reference_month: string;
+    amount_brl: number;
+    payment_method_note: string;
+    status: 'paid' | 'overdue' | 'waived' | 'pending';
+  }>;
+}
+
+/** Gera indicadores fictícios para demonstração. */
+export function buildDemoIndicators(): DemoIndicators {
+  return {
+    metrics: {
+      messagesReceived: 142,
+      aiReplies: 118,
+      conversationsStarted: 35,
+      conversationsResolved: 28,
+      qualifiedLeads: 12,
+      humanHandovers: 5,
+      attendanceErrors: 2,
+    },
+    usage: {
+      requestsTotal: 118,
+      requestsLimit: 1000,
+      requestsPct: 12,
+      totalTokens: 45280,
+      tokensLimit: 500000,
+      tokensPct: 9,
+      measuredTokens: 38200,
+      estimatedTokens: 7080,
+      estimatedCostUsd: 0.0234,
+    },
+    plan: {
+      display_name: 'Professional',
+      monthly_price_brl: 299,
+    },
+    commercial: {
+      subscriptionStatus: 'trial',
+      onboardingStatus: 'live',
+      trialEndsAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
+    },
+    paymentRecords: [
+      {
+        id: 'demo-pay-1',
+        reference_month: '2025-11',
+        amount_brl: 299.0,
+        payment_method_note: 'PIX',
+        status: 'paid',
+      },
+      {
+        id: 'demo-pay-2',
+        reference_month: '2025-12',
+        amount_brl: 299.0,
+        payment_method_note: 'Cartão de Crédito',
+        status: 'paid',
+      },
+    ],
+  };
+}
+
 /** Função principal: devolve dados de exemplo para um setor. */
 export function buildSectorSample(chave: VerticalKey): SectorSampleData {
   const base = buildSampleForSector(chave);

@@ -18,6 +18,7 @@ import {
   AlertTriangle,
   Lock,
   CheckCircle2,
+  Shield,
 } from 'lucide-react';
 import {
   BusinessConfig,
@@ -51,6 +52,9 @@ interface InboxPanelProps {
     clienteMin: string;
     profissional: string;
   };
+  // Demo mode props
+  isDemoDiagnostico?: boolean;
+  demoConversations?: InboxConversationSummary[];
 }
 
 interface SandboxInboxStore {
@@ -152,8 +156,13 @@ export function InboxPanel({
   isAdminRole = false,
   onSaveLead,
   onRefreshLeads,
+  isDemoDiagnostico = false,
+  demoConversations = [],
 }: InboxPanelProps) {
   const isAuthenticatedWorkspace = Boolean(authAccessToken && activeCompanyId);
+
+  // Demo mode: read-only, no API calls, use demoConversations
+  const demoMode = isDemoDiagnostico;
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -219,6 +228,38 @@ export function InboxPanel({
 
   const loadInboxList = async () => {
     setErrorMsg(null);
+
+    // Demo mode: use demoConversations directly, no API calls
+    if (demoMode) {
+      const list = demoConversations
+        .filter((c) => {
+          if (statusFilter !== 'all' && c.status !== statusFilter) return false;
+          if (periodFilter !== 'all') {
+            const days = periodFilter === 'today' ? 1 : periodFilter === '7d' ? 7 : 30;
+            if (new Date(c.last_message_at).getTime() < Date.now() - days * 86400_000) return false;
+          }
+          if (searchQuery.trim()) {
+            const q = searchQuery.trim().toLowerCase();
+            return (
+              c.contactName.toLowerCase().includes(q) ||
+              (c.contactPhone || '').toLowerCase().includes(q) ||
+              c.last_message_preview.toLowerCase().includes(q)
+            );
+          }
+          return true;
+        })
+        .sort((a, b) => new Date(b.last_message_at).getTime() - new Date(a.last_message_at).getTime());
+
+      setConversations(list);
+      if (list.length > 0 && (!selectedConvId || !list.some((c) => c.id === selectedConvId))) {
+        setSelectedConvId(list[0].id);
+      } else if (list.length === 0) {
+        setSelectedConvId(null);
+        setSelectedDetail(null);
+      }
+      return;
+    }
+
     if (isAuthenticatedWorkspace && authAccessToken && activeCompanyId) {
       try {
         const params = new URLSearchParams();
@@ -278,6 +319,73 @@ export function InboxPanel({
   };
 
   const loadConversationDetail = async (convId: string, overrideWidgetDetails?: InboxConversationDetail[]) => {
+    // Demo mode: find demo conversation and create a mock detail
+    if (demoMode) {
+      const demoConv = demoConversations.find((c) => c.id === convId);
+      if (demoConv) {
+        // Create a mock InboxConversationDetail from the summary
+        const mockDetail: InboxConversationDetail = {
+          conversation: demoConv,
+          contact: {
+            id: demoConv.contact_id,
+            company_id: businessConfig.id,
+            name: demoConv.contactName,
+            phone: demoConv.contactPhone,
+            email: demoConv.contactEmail,
+            metadata: {},
+            created_at: demoConv.last_message_at,
+            updated_at: demoConv.last_message_at,
+          },
+          messages: [
+            {
+              id: `demo-msg-${convId}-1`,
+              company_id: businessConfig.id,
+              conversation_id: convId,
+              sender_type: 'contact',
+              content: demoConv.last_message_preview,
+              used_fallback: false,
+              created_at: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
+            },
+            {
+              id: `demo-msg-${convId}-2`,
+              company_id: businessConfig.id,
+              conversation_id: convId,
+              sender_type: 'bot',
+              content: `Olá! Seja muito bem-vindo(a) à ${businessConfig.nomeEmpresa}. 😊 Como posso ajudar?`,
+              used_fallback: false,
+              created_at: demoConv.last_message_at,
+            },
+          ],
+          lead: {
+            id: demoConv.leadId || `demo-lead-${convId}`,
+            nome: demoConv.contactName,
+            telefone: demoConv.contactPhone,
+            email: demoConv.contactEmail,
+            produtoInteresse: businessConfig.nicho,
+            temperatura: demoConv.leadTemperature,
+            intencao: 'INFORMAÇÃO',
+            status: 'em_atendimento',
+            dataCriacao: new Date().toLocaleDateString('pt-BR'),
+            ultimaMensagem: demoConv.last_message_preview,
+            mensagensTotal: 2,
+          },
+          crmNotes: [
+            {
+              id: `demo-note-${convId}`,
+              company_id: businessConfig.id,
+              conversation_id: convId,
+              note_type: 'status_change',
+              content: 'Conversa de demonstração com dados fictícios.',
+              created_at: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+            },
+          ],
+        };
+        setSelectedDetail(mockDetail);
+        setComposerMode('contact');
+      }
+      return;
+    }
+
     if (isAuthenticatedWorkspace && authAccessToken && activeCompanyId) {
       try {
         const res = await fetch(
@@ -327,6 +435,9 @@ export function InboxPanel({
   }, [selectedConvId]);
 
   useEffect(() => {
+    // Skip polling in demo mode
+    if (demoMode) return;
+
     const timer = window.setInterval(() => {
       if (!isSending) {
         loadInboxList();
@@ -339,11 +450,11 @@ export function InboxPanel({
       }
     }, 5000);
     return () => window.clearInterval(timer);
-  }, [businessConfig.id, activeCompanyId, isAuthenticatedWorkspace, selectedConvId, isSending]);
+  }, [businessConfig.id, activeCompanyId, isAuthenticatedWorkspace, selectedConvId, isSending, demoMode]);
 
   const handleCreateConversation = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newContactName.trim() || isReadOnlyRole) return;
+    if (!newContactName.trim() || isReadOnlyRole || demoMode) return;
     setErrorMsg(null);
 
     if (isAuthenticatedWorkspace && authAccessToken && activeCompanyId) {
@@ -441,7 +552,7 @@ export function InboxPanel({
   };
 
   const handleTakeoverHuman = async () => {
-    if (!selectedDetail || isReadOnlyRole) return;
+    if (!selectedDetail || isReadOnlyRole || demoMode) return;
     setErrorMsg(null);
     setNoticeMsg(null);
     const convId = selectedDetail.conversation.id;
@@ -527,7 +638,7 @@ export function InboxPanel({
   };
 
   const handleReleaseToAi = async () => {
-    if (!selectedDetail || isReadOnlyRole) return;
+    if (!selectedDetail || isReadOnlyRole || demoMode) return;
     setErrorMsg(null);
     setNoticeMsg(null);
     const convId = selectedDetail.conversation.id;
@@ -605,7 +716,7 @@ export function InboxPanel({
   };
 
   const handleResolveConversation = async () => {
-    if (!selectedDetail || isReadOnlyRole) return;
+    if (!selectedDetail || isReadOnlyRole || demoMode) return;
     setErrorMsg(null);
     setNoticeMsg(null);
     const convId = selectedDetail.conversation.id;
@@ -708,7 +819,7 @@ export function InboxPanel({
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedDetail || !messageInput.trim() || isSending || isReadOnlyRole) return;
+    if (!selectedDetail || !messageInput.trim() || isSending || isReadOnlyRole || demoMode) return;
 
     const text = messageInput.trim();
     const convId = selectedDetail.conversation.id;
@@ -912,7 +1023,7 @@ export function InboxPanel({
 
   const handleAddNote = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedDetail || !noteInput.trim() || isReadOnlyRole) return;
+    if (!selectedDetail || !noteInput.trim() || isReadOnlyRole || demoMode) return;
     const convId = selectedDetail.conversation.id;
     const text = noteInput.trim();
 
@@ -1012,7 +1123,14 @@ export function InboxPanel({
         <h2 className="font-display text-3xl font-bold text-gray-900">Mensagens</h2>
       </div>
 
-      {!isAuthenticatedWorkspace && (
+      {demoMode && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 flex items-center gap-2">
+          <Shield className="h-3.5 w-3.5 flex-shrink-0" strokeWidth={2} />
+          <span>Exemplo fictício — nada é salvo</span>
+        </div>
+      )}
+
+      {!isAuthenticatedWorkspace && !demoMode && (
         <div className="rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-950 flex items-start gap-2.5">
           <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
           <div>
@@ -1045,7 +1163,7 @@ export function InboxPanel({
                 </span>
                 <span>Inbox ({conversations.length})</span>
               </h3>
-              {!isReadOnlyRole && (
+              {!isReadOnlyRole && !demoMode && (
                 <button
                   type="button"
                   onClick={() => setShowNewConvModal((v) => !v)}
@@ -1233,7 +1351,7 @@ export function InboxPanel({
                   </div>
                 </div>
 
-                {!isReadOnlyRole ? (
+                {!isReadOnlyRole && !demoMode ? (
                   <div className="flex items-center gap-2 flex-wrap">
                     {selectedDetail.conversation.status === 'resolved' ? (
                       <button
@@ -1344,7 +1462,7 @@ export function InboxPanel({
 
               {/* Message Composer */}
               <form onSubmit={handleSendMessage} className="p-4 border-t border-gray-200 bg-white space-y-2.5">
-                {!isReadOnlyRole && (
+                {!isReadOnlyRole && !demoMode && (
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <div className="flex items-center gap-1 p-1 bg-gray-100 rounded-xl">
                       <button
@@ -1381,12 +1499,12 @@ export function InboxPanel({
                 <div className="flex gap-2">
                   <input
                     type="text"
-                    disabled={isReadOnlyRole || isSending || selectedDetail.conversation.status === 'resolved'}
+                    disabled={isReadOnlyRole || isSending || selectedDetail.conversation.status === 'resolved' || demoMode}
                     value={messageInput}
                     onChange={(e) => setMessageInput(e.target.value)}
                     placeholder={
-                      isReadOnlyRole
-                        ? 'Perfil Visualizador: envio de mensagens bloqueado'
+                      isReadOnlyRole || demoMode
+                        ? 'Modo demonstração: envio de mensagens indisponível'
                         : selectedDetail.conversation.status === 'resolved'
                         ? 'Conversa concluída. Clique em Reabrir para IA para continuar o atendimento.'
                         : composerMode === 'human_agent'
@@ -1485,7 +1603,7 @@ export function InboxPanel({
               </div>
 
               {/* CRM Observations */}
-              {!isReadOnlyRole && (
+              {!isReadOnlyRole && !demoMode && (
                 <form onSubmit={handleAddNote} className="space-y-2 pb-4 border-b border-gray-100">
                   <label className="text-xs font-semibold uppercase tracking-wider text-gray-500 flex items-center gap-1.5">
                     <StickyNote className="w-3.5 h-3.5 text-indigo-600" />
@@ -1506,6 +1624,13 @@ export function InboxPanel({
                     Salvar Observação
                   </button>
                 </form>
+              )}
+
+              {demoMode && (
+                <div className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-xs text-gray-500 flex items-center gap-2">
+                  <Shield className="h-3.5 w-3.5 flex-shrink-0" strokeWidth={2} />
+                  <span>Modo demonstração: anotações não são salvas</span>
+                </div>
               )}
 
               {/* History & Notes Timeline */}

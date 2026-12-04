@@ -16,6 +16,7 @@ import {
   Send,
   Settings,
   Sparkles,
+  Shield,
   Target,
   Trophy,
   Users,
@@ -31,6 +32,7 @@ import {
   LeadItem,
   SupportRequestRecord,
 } from '../types';
+import { buildDemoIndicators, DemoIndicators } from '../demo/sampleData';
 
 interface CompanyDashboardPanelProps {
   businessConfig: BusinessConfig;
@@ -41,6 +43,7 @@ interface CompanyDashboardPanelProps {
   isAdminRole: boolean;
   isReadOnlyRole: boolean;
   onNavigateTab: (tab: 'chat' | 'inbox' | 'widget' | 'nicho' | 'crm' | 'prompt') => void;
+  isDemoDiagnostico?: boolean;
 }
 
 function alertBadgeClass(level: 'ok' | 'approaching' | 'limit_reached') {
@@ -106,6 +109,7 @@ export function CompanyDashboardPanel({
   isAdminRole,
   isReadOnlyRole,
   onNavigateTab,
+  isDemoDiagnostico = false,
 }: CompanyDashboardPanelProps) {
   const isAuthenticatedCompany = Boolean(authAccessToken && activeCompanyId);
   const [data, setData] = useState<CompanyIndicatorsPayload | null>(null);
@@ -120,7 +124,24 @@ export function CompanyDashboardPanel({
   const [isSendingSupport, setIsSendingSupport] = useState(false);
   const [supportSuccess, setSupportSuccess] = useState<string | null>(null);
 
+  const isDemoMode = isDemoDiagnostico;
+
   const loadIndicators = async () => {
+    // Demo mode: use fictional data, no API calls
+    if (isDemoMode) {
+      setIsLoading(true);
+      setErrorMsg(null);
+      try {
+        const demoData = buildDemoIndicators();
+        setData(demoData as unknown as CompanyIndicatorsPayload);
+      } catch (err: any) {
+        setErrorMsg(err?.message || 'Erro ao carregar indicadores de demonstração.');
+      } finally {
+        setIsLoading(false);
+      }
+      return;
+    }
+
     setIsLoading(true);
     setErrorMsg(null);
     try {
@@ -291,19 +312,20 @@ export function CompanyDashboardPanel({
           <button
             type="button"
             onClick={loadIndicators}
-            disabled={isLoading}
-            className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+            disabled={isLoading || isDemoMode}
+            className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-            <span>Atualizar Indicadores</span>
+            <span>{isDemoMode ? 'Demo: indicadores fixos' : 'Atualizar Indicadores'}</span>
           </button>
           <button
             type="button"
-            onClick={() => onNavigateTab('inbox')}
-            className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+            onClick={() => !isDemoMode && onNavigateTab('inbox')}
+            disabled={isDemoMode}
+            className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Inbox className="h-3.5 w-3.5" />
-            <span>Abrir Inbox</span>
+            <span>{isDemoMode ? 'Demo: indisponível' : 'Abrir Inbox'}</span>
           </button>
         </div>
       </div>
@@ -311,6 +333,13 @@ export function CompanyDashboardPanel({
       {errorMsg && (
         <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
           {errorMsg}
+        </div>
+      )}
+
+      {isDemoMode && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 flex items-center gap-2">
+          <Shield className="h-3.5 w-3.5 flex-shrink-0" strokeWidth={2} />
+          <span>Exemplo fictício — nada é salvo</span>
         </div>
       )}
 
@@ -331,8 +360,9 @@ export function CompanyDashboardPanel({
               <button
                 key={item.tab}
                 type="button"
-                onClick={() => onNavigateTab(item.tab)}
-                className="flex cursor-pointer items-center gap-2.5 rounded-2xl border border-gray-200 bg-white p-3 text-left transition-colors hover:border-indigo-300 hover:bg-indigo-50/60"
+                onClick={() => !isDemoMode && onNavigateTab(item.tab)}
+                disabled={isDemoMode}
+                className="flex cursor-pointer items-center gap-2.5 rounded-2xl border border-gray-200 bg-white p-3 text-left transition-colors hover:border-indigo-300 hover:bg-indigo-50/60 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
                   <Icon className="h-4 w-4" />
@@ -592,7 +622,14 @@ export function CompanyDashboardPanel({
             </div>
           )}
 
-          {isReadOnlyRole && (
+          {isDemoMode && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 flex items-center gap-2">
+              <Shield className="w-4 h-4 shrink-0" strokeWidth={2} />
+              <span>Modo demonstração: chamados não são enviados</span>
+            </div>
+          )}
+
+          {isReadOnlyRole && !isDemoMode && (
             <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0" />
               <span>Perfil Visualizador não pode abrir chamados. Solicite a um administrador ou atendente.</span>
@@ -605,7 +642,7 @@ export function CompanyDashboardPanel({
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as any)}
-                disabled={isReadOnlyRole}
+                disabled={isReadOnlyRole || isDemoMode}
                 className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs bg-white"
               >
                 <option value="duvida">Dúvida de uso</option>
@@ -619,7 +656,7 @@ export function CompanyDashboardPanel({
               <select
                 value={priority}
                 onChange={(e) => setPriority(e.target.value as any)}
-                disabled={isReadOnlyRole}
+                disabled={isReadOnlyRole || isDemoMode}
                 className="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs bg-white"
               >
                 <option value="normal">Normal</option>
@@ -635,7 +672,7 @@ export function CompanyDashboardPanel({
               required
               minLength={3}
               maxLength={120}
-              disabled={isReadOnlyRole}
+              disabled={isReadOnlyRole || isDemoMode}
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
               placeholder="Ex: Ajustar horário de atendimento no Widget"
@@ -650,7 +687,7 @@ export function CompanyDashboardPanel({
               minLength={5}
               maxLength={1000}
               rows={3}
-              disabled={isReadOnlyRole}
+              disabled={isReadOnlyRole || isDemoMode}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               placeholder="Descreva o que você precisa ou o comportamento observado..."
@@ -660,11 +697,11 @@ export function CompanyDashboardPanel({
 
           <button
             type="submit"
-            disabled={isSendingSupport || isReadOnlyRole}
-            className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+            disabled={isSendingSupport || isReadOnlyRole || isDemoMode}
+            className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed"
           >
             <Send className="w-3.5 h-3.5" />
-            <span>{isSendingSupport ? 'Enviando...' : 'Enviar Solicitação à Nech Flow'}</span>
+            <span>{isSendingSupport ? 'Enviando...' : isDemoMode ? 'Demo: indisponível' : 'Enviar Solicitação à Nech Flow'}</span>
           </button>
         </form>
 

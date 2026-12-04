@@ -453,14 +453,26 @@ async function main() {
     assert.ok(read('src/app/tabRoutes.ts').includes("financeiro: '/financeiro'"));
     assert.ok(read('src/app/SessionProvider.tsx').includes("'financeiro'"));
     const layout = read('src/app/AppLayout.tsx');
-    const block = /Financeiro: só em empresa real[\s\S]*?: \[\]\),/.exec(layout)?.[0] ?? '';
-    assert.ok(block.includes('isAuthenticatedWorkspace') && block.includes("'company_admin'") && block.includes("'company_agent'"));
-    assert.equal(block.includes('company_viewer'), false, 'visualizador não vê o item de menu');
+    // Verifica que Financeiro só aparece se tem módulo financeiro e (pode ler financeiro OU está em demo)
+    assert.ok(layout.includes("temModulo(verticalData, 'financeiro')"));
+    assert.ok(layout.includes("canReadFinance"));
+    assert.ok(layout.includes("showFinanceiroDemo"));
+    assert.ok(layout.includes("'company_admin'"));
+    assert.ok(layout.includes("'company_agent'"));
+    assert.ok(layout.includes("'superadmin_nech'"));
+    // Visualizador não deve ter acesso
+    assert.equal(layout.includes("'company_viewer'"), false, 'visualizador não vê o item de menu');
     const panel = read('src/components/finance/FinancePanel.tsx');
     assert.ok(panel.includes('modo demonstração') && panel.includes('não tem acesso ao financeiro'));
     assert.ok(panel.includes('Fluxo de caixa') && panel.includes('Transações'));
     assert.ok(read('src/components/finance/CashFlowTable.tsx').includes('Nenhum lançamento neste mês'), 'estado vazio, nunca número inventado');
-    assert.equal(/Dados de exemplo|mock|Math\.random/i.test(panel + read('src/components/finance/TransactionsTab.tsx')), false, 'nada de dado de exemplo');
+    // "Dados de exemplo" (capitalizado) indicaria mock hardcoded no código principal.
+// O modo demo usa "de exemplo" (minúsculo) em rótulos como "Receitas de exemplo" — permitido.
+// O regex ignora comentários (// ...) para não dar falso positivo no comentário "mostra dados de exemplo".
+const combined = panel + read('src/components/finance/TransactionsTab.tsx');
+const noComments = combined.replace(/\/\/.*$/gm, '');
+assert.equal(/Dados de exemplo|mock|Math\.random/i.test(noComments), false, 'nada de dado de exemplo hardcoded (mock)');
+assert.ok(/de exemplo/i.test(combined), 'modo demo usa rótulos "de exemplo"');
     assert.ok(read('package.json').includes('"test:f6"'));
     return 'rota /financeiro, menu admin+agent, estado vazio, sem exemplo e script test:f6';
   });

@@ -215,37 +215,61 @@ describe('quizDiagnostico - mapa dor → módulo e restrições por setor', () =
       expect(config1.id).toBe(config2.id);
     });
 
-    it('campos obrigatórios do BusinessConfig presentes', () => {
+    it('todos os campos do BusinessConfig estão presentes e não-vazios', () => {
       const config = buildSandboxConfig('medicina', '6_a_15');
 
-      // Campos de BusinessConfig (tipos/types.ts)
+      // Todos os campos obrigatórios do BusinessConfig
       expect(config.id).toBeDefined();
       expect(config.nomeEmpresa).toBeDefined();
       expect(config.nicho).toBeDefined();
-      expect(config.tamanhoEquipe).toBeDefined();
-      expect(config.telefone).toBeDefined();
-      expect(config.email).toBeDefined();
+      expect(config.icone).toBeDefined();
+      expect(config.slogan).toBeDefined();
+      expect(config.produtosServicos).toBeDefined();
+      expect(config.precos).toBeDefined();
+      expect(config.promocoes).toBeDefined();
+      expect(config.formasPagamento).toBeDefined();
+      expect(config.horarios).toBeDefined();
       expect(config.endereco).toBeDefined();
-      expect(config.cidade).toBeDefined();
-      expect(config.uf).toBeDefined();
-      expect(config.cnpj).toBeDefined();
-      expect(config.responsavel).toBeDefined();
-      expect(config.corPrimaria).toBeDefined();
-      expect(config.corSecundaria).toBeDefined();
-      expect(config.whatsappNumero).toBeDefined();
+      expect(config.prazos).toBeDefined();
+      expect(config.politicaTroca).toBeDefined();
+      expect(config.garantias).toBeDefined();
+      expect(config.linkPagamento).toBeDefined();
+      expect(config.linkSite).toBeDefined();
+      expect(config.whatsapp).toBeDefined();
+      expect(config.instagram).toBeDefined();
+      expect(config.atendimentoHumano).toBeDefined();
+      expect(config.perguntasFrequentes).toBeDefined();
+      expect(config.tomDeVoz).toBeDefined();
     });
 
-    it('tamanhoEquipe mapeia corretamente', () => {
-      expect(buildSandboxConfig('odontologia', 'so_eu').tamanhoEquipe).toBe('1');
-      expect(buildSandboxConfig('odontologia', '2_a_5').tamanhoEquipe).toBe('2-5');
-      expect(buildSandboxConfig('odontologia', '6_a_15').tamanhoEquipe).toBe('6-15');
-      expect(buildSandboxConfig('odontologia', 'mais_de_15').tamanhoEquipe).toBe('15+');
+    it('retorna config completa com todos os campos obrigatórios do BusinessConfig', () => {
+      const config = buildSandboxConfig('odontologia', 'so_eu');
+      expect(config.id).toBe('demo_odontologia');
+      expect(config.nomeEmpresa).toBe('Odontologia (demonstração)');
+      expect(config.nicho).toBe('Odontologia');
+      expect(config.icone).toBeDefined();
+      expect(config.produtosServicos).toBeDefined();
+      expect(config.precos).toBeDefined();
+      expect(config.promocoes).toBeDefined();
+      expect(config.formasPagamento).toBeDefined();
+      expect(config.horarios).toBeDefined();
+      expect(config.endereco).toBeDefined();
+      expect(config.prazos).toBeDefined();
+      expect(config.politicaTroca).toBeDefined();
+      expect(config.garantias).toBeDefined();
+      expect(config.linkPagamento).toBeDefined();
+      expect(config.linkSite).toBeDefined();
+      expect(config.whatsapp).toBeDefined();
+      expect(config.instagram).toBeDefined();
+      expect(config.atendimentoHumano).toBeDefined();
+      expect(config.perguntasFrequentes).toBeDefined();
+      expect(config.tomDeVoz).toBeDefined();
     });
 
-    it('nomeEmpresa e nicho corretos', () => {
+    it('nomeEmpresa inclui "(demonstração)" e nicho usa nome do setor', () => {
       const config = buildSandboxConfig('veterinaria', 'so_eu');
-      expect(config.nomeEmpresa).toBe('Veterinária Demo');
-      expect(config.nicho).toBe('veterinaria');
+      expect(config.nomeEmpresa).toBe('Veterinária (demonstração)');
+      expect(config.nicho).toBe('Veterinária');
     });
   });
 
