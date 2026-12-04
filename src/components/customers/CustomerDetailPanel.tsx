@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from '@tanstack/react-router';
-import { ArchiveRestore, ArchiveX, ArrowLeft, CalendarDays, Check, Loader2 } from 'lucide-react';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { ArchiveRestore, ArchiveX, ArrowLeft, CalendarDays, Check, Loader2, Shield } from 'lucide-react';
 import { useSession } from '../../app/SessionProvider';
 import { useVertical } from '../../hooks/useVertical';
 import { temModulo } from '../../config/verticals';
@@ -30,7 +30,8 @@ type TabKey =
   | 'documentos';
 
 export function CustomerDetailPanel({ customerId }: { customerId: string }) {
-  const { authAccessToken, activeCompanyId, isAuthenticatedWorkspace, currentWorkspaceRole } = useSession();
+  const { authAccessToken, activeCompanyId, isAuthenticatedWorkspace, currentWorkspaceRole, isDemoDiagnostico } = useSession();
+  const navigate = useNavigate();
   const { key: verticalKey, data: vertical } = useVertical();
   const txt = textosVertical(vertical);
 
@@ -95,6 +96,30 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
       <ArrowLeft className="h-3.5 w-3.5" /> Voltar para {vertical.rotulos.clientes.toLowerCase()}
     </Link>
   );
+
+  const demoBackButton = (
+    <button
+      type="button"
+      onClick={() => navigate({ to: '/clientes' as never })}
+      className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:underline"
+    >
+      <ArrowLeft className="h-3.5 w-3.5" /> Voltar à lista
+    </button>
+  );
+
+  // Modo demo pós-diagnóstico: mostra aviso e botão voltar
+  if (isDemoDiagnostico) {
+    return (
+      <section className="space-y-5">
+        {demoBackButton}
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 flex items-center gap-2">
+          <Shield className="h-3.5 w-3.5 flex-shrink-0" strokeWidth={2} />
+          <span>Exemplo fictício — nada é salvo</span>
+        </div>
+        <p className="text-sm text-gray-700">O detalhe do cadastro está disponível na conta real.</p>
+      </section>
+    );
+  }
 
   if (!isAuthenticatedWorkspace) {
     return (

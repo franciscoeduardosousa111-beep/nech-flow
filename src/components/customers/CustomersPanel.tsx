@@ -110,6 +110,8 @@ export function CustomersPanel() {
               value={searchInput}
               maxLength={80}
               onChange={(e) => setSearchInput(e.target.value)}
+              disabled
+              title="Disponível na conta real"
             />
           </div>
           <select
@@ -120,6 +122,8 @@ export function CustomersPanel() {
               setPage(1);
             }}
             aria-label="Filtrar por situação"
+            disabled
+            title="Disponível na conta real"
           >
             <option value="active">Ativos</option>
             <option value="archived">Arquivados</option>
@@ -141,31 +145,37 @@ export function CustomersPanel() {
                 <thead className="border-b border-gray-100 bg-gray-50 text-xs font-semibold uppercase tracking-wide text-gray-500">
                   <tr>
                     <th className="px-4 py-3">Nome</th>
-                    <th className="px-4 py-3">Telefone</th>
-                    <th className="px-4 py-3">E-mail</th>
-                    <th className="px-4 py-3">Nascimento</th>
+                    <th className="px-4 py-3">Resumo</th>
                     <th className="px-4 py-3">Situação</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  {demoData?.clientes.map((c) => (
-                    <tr key={c.nome} className="hover:bg-indigo-50/40">
-                      <td className="px-4 py-3.5 font-medium text-gray-900">
-                        <div className="flex items-center gap-3">
-                          <Avatar name={c.nome} />
-                          <span>{c.nome}</span>
-                        </div>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3.5 text-gray-700">—</td>
-                      <td className="px-4 py-3.5 text-gray-700">—</td>
-                      <td className="whitespace-nowrap px-4 py-3.5 text-gray-700">—</td>
-                      <td className="px-4 py-3.5">
-                        <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-                          {c.situacao}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
+                  {demoData?.clientes.map((c) => {
+                    const situacaoClass =
+                      c.situacao === 'Ativo'
+                        ? 'bg-emerald-50 text-emerald-700'
+                        : c.situacao === 'Novo'
+                          ? 'bg-indigo-50 text-indigo-700'
+                          : c.situacao === 'Em acompanhamento'
+                            ? 'bg-amber-50 text-amber-700'
+                            : 'bg-gray-50 text-gray-700';
+                    return (
+                      <tr key={c.nome} className="hover:bg-indigo-50/40">
+                        <td className="px-4 py-3.5 font-medium text-gray-900">
+                          <div className="flex items-center gap-3">
+                            <Avatar name={c.nome} />
+                            <span>{c.nome}</span>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 text-gray-700">{c.resumo}</td>
+                        <td className="px-4 py-3.5">
+                          <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${situacaoClass}`}>
+                            {c.situacao}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

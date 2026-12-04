@@ -48,6 +48,7 @@
     "test:demo-clientes": "vitest run tests/demoClientesItens.test.ts",
     "test:quiz": "vitest run tests/quizDiagnostico.test.ts",
     "test:demo-session": "vitest run tests/demoSession.test.ts",
+    "test:demo-telas": "vitest run tests/demoTelasD2.test.ts",
     "test:leads": "vitest run tests/platformLeads.test.ts"
   },
   "dependencies": {

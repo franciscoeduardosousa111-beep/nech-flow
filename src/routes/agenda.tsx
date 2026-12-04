@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
+import { useSession } from '../app/SessionProvider';
 import { AgendaPanel } from '../components/agenda/AgendaPanel';
 import { AppointmentPipeline } from '../components/agenda/AppointmentPipeline';
 
@@ -8,7 +9,13 @@ export const Route = createFileRoute('/agenda')({
 });
 
 function Page() {
+  const { isDemoDiagnostico } = useSession();
   const [mode, setMode] = useState<'calendar' | 'pipeline'>('calendar');
+
+  // No modo demo, não mostra o alternador "Calendário | Funil" e renderiza só AgendaPanel
+  if (isDemoDiagnostico) {
+    return <AgendaPanel />;
+  }
 
   return (
     <div className="space-y-5">

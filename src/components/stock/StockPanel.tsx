@@ -196,23 +196,6 @@ export function StockPanel() {
     }
   };
 
-  if (!isAuthenticatedWorkspace) {
-    return (
-      <div className="mx-auto max-w-3xl rounded-3xl border border-gray-200 bg-white p-6 text-sm text-gray-600 shadow-sm">
-        Entre com uma empresa para ver o estoque.
-      </div>
-    );
-  }
-
-  if (!canMove) {
-    return (
-      <div className="mx-auto flex max-w-3xl items-start gap-3 rounded-3xl border border-amber-200 bg-amber-50 p-6 text-sm text-gray-700">
-        <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
-        <p>Só administradores e atendentes da empresa podem ver o estoque.</p>
-      </div>
-    );
-  }
-
   // Modo demo pós-diagnóstico: mostra dados de exemplo
   if (isDemoDiagnostico) {
     const estoqueDemo = demoData?.financeiro?.estoque ?? [];
@@ -319,6 +302,23 @@ export function StockPanel() {
           </ul>
         </div>
       </section>
+    );
+  }
+
+  if (!isAuthenticatedWorkspace) {
+    return (
+      <div className="mx-auto max-w-3xl rounded-3xl border border-gray-200 bg-white p-6 text-sm text-gray-600 shadow-sm">
+        Entre com uma empresa para ver o estoque.
+      </div>
+    );
+  }
+
+  if (!canMove) {
+    return (
+      <div className="mx-auto flex max-w-3xl items-start gap-3 rounded-3xl border border-amber-200 bg-amber-50 p-6 text-sm text-gray-700">
+        <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+        <p>Só administradores e atendentes da empresa podem ver o estoque.</p>
+      </div>
     );
   }
 
