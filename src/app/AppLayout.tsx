@@ -21,6 +21,9 @@ import {
   RotateCcw,
   LogOut,
   AlertTriangle,
+  TrendingUp,
+  MessageSquare,
+  Plug,
 } from 'lucide-react';
 import { NICHE_PRESETS } from '../data/presets';
 import { useSession } from './SessionProvider';
@@ -30,6 +33,7 @@ import { moduloDaRota } from '../lib/moduleRoutes';
 import { buildCompanySelectorOptions, shouldShowCompanySelector } from '../lib/companySelector';
 import { AppShell, type NavItem } from '../components/AppShell';
 import { DiagnosticoDemo, estadoDoModuloNaDemo, modulosBloqueadosDaDemo, modulosDoMenuNaDemo } from '../demo/demoSession';
+import { ordenarMenu } from './navOrder';
 import { ModuloBloqueadoDemo } from '../demo/ModuloBloqueadoDemo';
 
 const iconClass = 'h-4 w-4 shrink-0';
@@ -74,8 +78,8 @@ export function AppLayout() {
     return modulo && !temModulo(verticalData, modulo) ? modulo : null;
   })();
 
-  // Constrói o menu de navegação
-  const nav = buildNav({
+  // Constrói o menu de navegação e aplica ordenação fixa
+  const nav = ordenarMenu(buildNav({
     verticalData,
     activeLeads,
     isAuthenticatedWorkspace,
@@ -85,7 +89,7 @@ export function AppLayout() {
     demoDiagnostico,
     verticalKey,
     modulosDoMenuNaDemo: isDemoDiagnostico && demoDiagnostico ? modulosDoMenuNaDemo(demoDiagnostico) : null,
-  });
+  }));
 
   const selectClass =
     'appearance-none max-w-[16rem] truncate bg-gray-50 hover:bg-gray-100 border border-gray-200 text-xs text-gray-900 font-semibold rounded-xl pl-3 pr-8 py-2 focus:outline-none focus:border-indigo-500 cursor-pointer';
@@ -239,7 +243,7 @@ function buildNav({
   const isDemoMode = isDemoDiagnostico && demoDiagnostico && modulosDoMenuNaDemo;
 
   const nav: NavItem[] = [
-    { label: 'Indicadores', to: '/', group: 'Visão geral', icon: <LayoutDashboard className={iconClass} /> },
+    { label: 'Indicadores', to: '/', group: 'Início', icon: <LayoutDashboard className={iconClass} /> },
   ];
 
   if (isDemoMode) {
@@ -248,14 +252,14 @@ function buildNav({
     for (const { modulo, locked } of modulosDoMenuNaDemo) {
       switch (modulo) {
         case 'mensagens': {
-          nav.push({ label: 'Mensagens', to: '/mensagens', group: 'Atendimento', icon: <Inbox className={iconClass} />, locked });
+          nav.push({ label: 'Mensagens', to: '/mensagens', group: 'Relacionamento', icon: <MessageSquare className={iconClass} />, locked });
           break;
         }
         case 'clientes': {
           nav.push({
             label: verticalData.rotulos.clientes,
             to: '/clientes',
-            group: 'Atendimento',
+            group: 'Relacionamento',
             icon: <Users className={iconClass} />,
             locked,
           });
@@ -265,7 +269,7 @@ function buildNav({
           nav.push({
             label: verticalData.rotulos.agenda,
             to: '/agenda',
-            group: 'Atendimento',
+            group: 'Relacionamento',
             icon: <CalendarDays className={iconClass} />,
             locked,
           });
@@ -275,8 +279,8 @@ function buildNav({
           nav.push({
             label: 'Vendas',
             to: '/vendas',
-            group: 'Atendimento',
-            icon: <KanbanSquare className={iconClass} />,
+            group: 'Relacionamento',
+            icon: <TrendingUp className={iconClass} />,
             badge: activeLeads.length,
             locked,
           });
@@ -287,14 +291,14 @@ function buildNav({
           nav.push({
             label: 'Financeiro',
             to: '/financeiro',
-            group: 'Atendimento',
+            group: 'Gestão',
             icon: <Wallet className={iconClass} />,
             locked,
           });
           nav.push({
             label: 'Estoque',
             to: '/estoque',
-            group: 'Atendimento',
+            group: 'Gestão',
             icon: <Package className={iconClass} />,
             locked,
           });
@@ -305,7 +309,7 @@ function buildNav({
             label: 'Atendente IA',
             to: '/simulador',
             match: ['/negocio', '/objecoes', '/prompt'],
-            group: 'Atendimento',
+            group: 'Inteligência Artificial',
             icon: <Bot className={iconClass} />,
             locked,
           });
@@ -326,7 +330,7 @@ function buildNav({
 
     // Mensagens
     if (temModulo(verticalData, 'mensagens')) {
-      nav.push({ label: 'Mensagens', to: '/mensagens', group: 'Atendimento', icon: <Inbox className={iconClass} /> });
+      nav.push({ label: 'Mensagens', to: '/mensagens', group: 'Relacionamento', icon: <MessageSquare className={iconClass} /> });
     }
 
     // Clientes
@@ -335,7 +339,7 @@ function buildNav({
       nav.push({
         label: verticalData.rotulos.clientes,
         to: '/clientes',
-        group: 'Atendimento',
+        group: 'Relacionamento',
         icon: <Users className={iconClass} />,
         locked,
       });
@@ -347,7 +351,7 @@ function buildNav({
       nav.push({
         label: verticalData.rotulos.agenda,
         to: '/agenda',
-        group: 'Atendimento',
+        group: 'Relacionamento',
         icon: <CalendarDays className={iconClass} />,
         locked,
       });
@@ -359,8 +363,8 @@ function buildNav({
       nav.push({
         label: 'Vendas',
         to: '/vendas',
-        group: 'Atendimento',
-        icon: <KanbanSquare className={iconClass} />,
+        group: 'Relacionamento',
+        icon: <TrendingUp className={iconClass} />,
         badge: activeLeads.length,
         locked,
       });
@@ -372,7 +376,7 @@ function buildNav({
       nav.push({
         label: 'Financeiro',
         to: '/financeiro',
-        group: 'Atendimento',
+        group: 'Gestão',
         icon: <Wallet className={iconClass} />,
         locked,
       });
@@ -384,7 +388,7 @@ function buildNav({
       nav.push({
         label: 'Estoque',
         to: '/estoque',
-        group: 'Atendimento',
+        group: 'Gestão',
         icon: <Package className={iconClass} />,
         locked,
       });
@@ -397,7 +401,7 @@ function buildNav({
         label: 'Atendente IA',
         to: '/simulador',
         match: ['/negocio', '/objecoes', '/prompt'],
-        group: 'Atendimento',
+        group: 'Inteligência Artificial',
         icon: <Bot className={iconClass} />,
         locked,
       });
@@ -405,7 +409,7 @@ function buildNav({
 
     // Widget do site
     if (temModulo(verticalData, 'mensagens') && !isDemoDiagnostico) {
-      nav.push({ label: 'Widget do site', to: '/integracoes', group: 'Canais', icon: <Globe className={iconClass} /> });
+      nav.push({ label: 'Widget do site', to: '/integracoes', group: 'Configurações', icon: <Plug className={iconClass} /> });
     }
 
     // Plataforma (superadmin)
@@ -419,7 +423,7 @@ function buildNav({
         label: 'Ajustes',
         to: '/ajustes',
         match: ['/equipe', '/contas', '/catalogo', '/tabelas'],
-        group: 'Conta',
+        group: 'Configurações',
         icon: <Settings className={iconClass} />,
       });
     }

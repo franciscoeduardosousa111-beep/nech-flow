@@ -42,6 +42,7 @@
     "test:client-ip": "vitest run tests/clientIp.test.ts",
     "test:module-prices": "vitest run tests/modulePrices.test.ts",
     "test:company-selector": "vitest run tests/companySelector.test.ts",
+    "test:nav-order": "vitest run tests/navOrder.test.ts",
     "test:demo": "vitest run tests/demoSectors.test.ts",
     "test:demo-data": "vitest run tests/demoSampleData.test.ts",
     "test:demo-previews": "vitest run tests/demoModulePreviews.test.ts",

@@ -50,11 +50,11 @@ function NavLink({ item, active }: { item: NavItem; active: boolean; key?: React
   return (
     <Link
       to={item.to as never}
-      className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap ${
+      className={`flex items-center gap-3 rounded-[13px] px-3.5 py-[11px] text-[12px] font-medium transition-colors whitespace-nowrap ${
         isLocked
           ? 'text-slate-500 hover:text-slate-400 cursor-pointer opacity-70'
           : active
-            ? 'bg-highlight text-highlight-foreground font-semibold'
+            ? 'bg-highlight text-highlight-foreground font-semibold shadow-[0_0_0_1px_rgba(255,255,255,0.15)]'
             : 'text-slate-300 hover:bg-slate-800 hover:text-white'
       }`}
       aria-current={active ? 'page' : undefined}
@@ -92,20 +92,20 @@ export function AppShell({ nav, topbar, children }: AppShellProps) {
   return (
     <div className="flex min-h-screen flex-col bg-gray-100 font-sans text-gray-900 md:flex-row md:gap-3 md:p-3">
       {/* Menu lateral flutuante (telas médias e grandes) */}
-      <aside className="sticky top-3 hidden h-[calc(100vh-1.5rem)] w-60 shrink-0 flex-col rounded-[26px] bg-slate-900 pt-3 md:flex">
-        <div className="flex h-16 shrink-0 items-center gap-3 px-5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-highlight text-highlight-foreground">
-            <Activity className="h-5 w-5" strokeWidth={2.5} />
+      <aside className="sticky top-3 hidden h-[calc(100vh-1.5rem)] w-[220px] shrink-0 flex-col rounded-[26px] bg-slate-900 pt-[25px] px-3 pb-[18px] md:flex">
+        <div className="flex h-14 shrink-0 items-center gap-3 px-3.5">
+          <div className="flex h-[35px] w-[35px] items-center justify-center rounded-[12px] bg-highlight text-highlight-foreground">
+            <Activity className="h-6 w-6" strokeWidth={2.5} />
           </div>
-          <span className="font-display text-xl font-semibold text-white">Nech Flow</span>
+          <span className="font-display text-[30px] font-semibold text-white">Nech Flow</span>
         </div>
-        <nav className="flex-1 space-y-4 overflow-y-auto px-3 pb-5 pt-2" aria-label="Menu principal">
+        <nav className="flex-1 space-y-3 overflow-y-auto" aria-label="Menu principal">
           {groups.map(({ group, items }) => (
             <div key={group || '_'}>
               {group && (
-                <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">{group}</p>
+                <p className="px-3.5 pt-3 pb-1.5 text-[9px] font-semibold uppercase tracking-wider text-slate-500">{group}</p>
               )}
-              <div className="space-y-0.5">
+              <div className="space-y-1">
                 {items.map((item) => (
                   <NavLink key={item.to} item={item} active={isItemActive(pathname, item)} />
                 ))}
