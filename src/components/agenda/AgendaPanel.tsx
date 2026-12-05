@@ -6,9 +6,13 @@ import { useVertical } from '../../hooks/useVertical';
 import { textosVertical } from '../../lib/verticalText';
 import { HealthDataNotice } from '../customers/HealthDataNotice';
 import { Avatar } from '../ui/Avatar';
+import { Badge } from '../ui/custom/Badge';
 import { Button } from '../ui/custom/Button';
+import { Card } from '../ui/custom/Card';
+import { EmptyState } from '../ui/custom/EmptyState';
 import { Input } from '../ui/custom/Input';
 import { PageHeading } from '../ui/custom/PageHeading';
+import { Select } from '../ui/custom/Select';
 import {
   APPOINTMENT_STATUS_META,
   APPOINTMENT_STATUS_ORDER,
@@ -131,23 +135,21 @@ export function AgendaPanel() {
         <p className="font-display text-lg font-bold capitalize text-gray-900">Hoje</p>
 
         {agenda.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 rounded-3xl border border-gray-200 bg-white px-5 py-12 text-center shadow-sm">
-            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
-              <CalendarDays className="h-6 w-6" />
-            </span>
-            <p className="text-sm font-semibold text-gray-800">{txt.nenhum} neste período.</p>
-          </div>
+          <Card>
+            <EmptyState icon="calendar" title={`${txt.nenhum} neste período.`} />
+          </Card>
         ) : (
           <div className="space-y-2">
             {agenda.map((a) => (
-              <div key={a.hora + a.cliente} className="rounded-2xl border border-l-4 border-gray-200 bg-white p-5 shadow-sm">
+              <div key={a.hora + a.cliente}>
+                <Card className="!p-5 border-l-4 border-l-blue-500">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex gap-3">
                     <Avatar name={a.cliente} />
                     <div className="space-y-1">
                       <p className="text-sm font-bold text-gray-900">
                         {a.hora}
-                        <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                        <span className="ml-2 rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-semibold text-blue-800">
                           Agendado
                         </span>
                       </p>
@@ -156,6 +158,7 @@ export function AgendaPanel() {
                     </div>
                   </div>
                 </div>
+                </Card>
               </div>
             ))}
           </div>
@@ -415,14 +418,9 @@ export function AgendaPanel() {
                   {r.customer.phone && <p className="text-gray-500">{r.customer.phone}</p>}
                 </div>
                 {canWrite && (
-                  <button
-                    type="button"
-                    disabled={!tz || !date}
-                    onClick={() => startFromRequest(r)}
-                    className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
-                  >
+                  <Button variant="primary" size="sm" disabled={!tz || !date} onClick={() => startFromRequest(r)}>
                     Agendar
-                  </button>
+                  </Button>
                 )}
               </li>
             ))}
@@ -431,7 +429,7 @@ export function AgendaPanel() {
       )}
 
       {creating && canWrite && tz && date && authAccessToken && activeCompanyId && (
-        <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
+        <Card>
           <h3 className="mb-3 text-sm font-bold text-gray-900">{txt.novo}</h3>
           {formError && <ErrorBox message={formError} />}
           <React.Fragment key={prefill ? `pedido-${prefill.contact.id}-${prefill.service}` : 'novo'}>
@@ -466,7 +464,7 @@ export function AgendaPanel() {
               }}
             />
           </React.Fragment>
-        </div>
+        </Card>
       )}
 
       {error && <ErrorBox message={error} />}
@@ -483,13 +481,13 @@ export function AgendaPanel() {
       )}
 
       {tz && !loading && !error && items.length === 0 && view !== 'month' && (
-        <div className="flex flex-col items-center gap-3 rounded-3xl border border-gray-200 bg-white px-5 py-12 text-center shadow-sm">
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
-            <CalendarDays className="h-6 w-6" />
-          </span>
-          <p className="text-sm font-semibold text-gray-800">{txt.nenhum} neste período.</p>
-          {canWrite && <p className="max-w-sm text-xs text-gray-500">Use "{txt.novo}" para começar.</p>}
-        </div>
+        <Card>
+          <EmptyState
+            icon="calendar"
+            title={`${txt.nenhum} neste período.`}
+            description={canWrite ? `Use "${txt.novo}" para começar.` : undefined}
+          />
+        </Card>
       )}
 
       {tz && date && view === 'month' && !loading && !error && (
@@ -642,7 +640,7 @@ function AppointmentRow(props: RowProps) {
 
   if (editing && props.token && props.companyId) {
     return (
-      <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
+      <Card>
         <h3 className="mb-3 text-sm font-bold text-gray-900">Editar {txt.singular}</h3>
         {props.formError && <ErrorBox message={props.formError} />}
         <AppointmentForm
@@ -657,23 +655,19 @@ function AppointmentRow(props: RowProps) {
           onValidationError={props.onValidationError}
           onSubmit={props.onSaveEdit}
         />
-      </div>
+      </Card>
     );
   }
 
   return (
-    <div
-      className={`rounded-2xl border border-l-4 border-gray-200 bg-white p-5 shadow-sm hover:border-indigo-200 ${meta.bar}`}
-    >
+    <Card className={`!p-5 border-l-4 ${meta.bar}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex gap-3">
           <Avatar name={a.customer && !a.customer.anonymized ? a.customer.name : null} />
           <div className="space-y-1">
             <p className="text-sm font-bold text-gray-900">
               {a.all_day ? (
-                <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
-                  Dia inteiro
-                </span>
+                <Badge tone="warning">Dia inteiro</Badge>
               ) : (
                 <>
                   {timeInZone(a.starts_at, timeZone)}–{timeInZone(a.ends_at, timeZone)}
@@ -715,35 +709,27 @@ function AppointmentRow(props: RowProps) {
 
         {canWrite && (
           <div className="flex flex-wrap items-center gap-2">
-            <select
-              className={`${inputClass} py-2 text-xs`}
-              value={a.status}
-              disabled={busy}
-              aria-label="Alterar situação"
-              onChange={(e) => props.onChangeStatus(e.target.value as AppointmentStatus)}
-            >
-              {APPOINTMENT_STATUS_ORDER.map((s) => (
-                <option key={s} value={s}>
-                  {APPOINTMENT_STATUS_META[s].label}
-                </option>
-              ))}
-            </select>
+            <div className="w-36">
+              <Select
+                className="!appearance-auto !pr-3 !text-xs"
+                value={a.status}
+                disabled={busy}
+                aria-label="Alterar situação"
+                options={APPOINTMENT_STATUS_ORDER.map((s) => ({ value: s, label: APPOINTMENT_STATUS_META[s].label }))}
+                onChange={(e) => props.onChangeStatus(e.target.value as AppointmentStatus)}
+              />
+            </div>
             {sendable && (
-              <button
-                type="button"
+              <Button
+                className="border border-green-300 !bg-green-50 !text-green-800 hover:!bg-green-100"
                 onClick={() => setShowConfirm((v) => !v)}
-                className="inline-flex items-center gap-1 rounded-xl border border-green-300 bg-green-50 px-3 py-2 text-xs font-semibold text-green-800 hover:bg-green-100"
               >
                 <MessageCircle className="h-4 w-4" /> Confirmar pelo WhatsApp
-              </button>
+              </Button>
             )}
-            <button
-              type="button"
-              onClick={props.onEdit}
-              className="inline-flex items-center gap-1 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
-            >
+            <Button onClick={props.onEdit}>
               <Pencil className="h-4 w-4" /> Editar
-            </button>
+            </Button>
             {busy && <Loader2 className="h-4 w-4 animate-spin text-gray-400" />}
           </div>
         )}
@@ -759,7 +745,7 @@ function AppointmentRow(props: RowProps) {
           }}
         />
       )}
-    </div>
+    </Card>
   );
 }
 
