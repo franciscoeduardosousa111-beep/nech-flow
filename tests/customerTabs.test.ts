@@ -29,3 +29,18 @@ describe('Etapa 6b-3c - abas Agendamentos e Débitos no visual novo', () => {
     expect(debitos).not.toContain('<Button');
   });
 });
+
+describe('Etapa 6b-3d - tabela de preço do cliente no visual novo', () => {
+  const tabela = ler('CustomerPriceTable.tsx');
+
+  it('usa os componentes do tema', () => {
+    for (const nome of ['<Card', '<Select', '<Button']) expect(tabela).toContain(nome);
+  });
+
+  it('mantém a opção padrão, o bloqueio e o botão só com mudança', () => {
+    expect(tabela).toContain("{ value: '', label: 'Padrão (preço base)' }");
+    expect(tabela).toContain('disabled={disabled || saving}');
+    expect(tabela).toContain('disabled={disabled || !dirty}');
+    expect(tabela).toContain('isLoading={saving}');
+  });
+});

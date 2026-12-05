@@ -1,15 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Loader2 } from 'lucide-react';
 import { useSession } from '../../app/SessionProvider';
+import { Button } from '../ui/custom/Button';
+import { Card } from '../ui/custom/Card';
+import { Select } from '../ui/custom/Select';
 import type { PriceTable } from '../../lib/catalogTypes';
 import {
   fetchCustomerPriceTable,
   fetchPriceTables,
   setCustomerPriceTableRequest,
 } from '../settings/catalogApi';
-
-const selectClass =
-  'w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:bg-gray-100';
 
 /**
  * Tabela de preço do cliente (aba Dados da ficha).
@@ -76,9 +76,9 @@ export function CustomerPriceTable({ customerId, disabled }: { customerId: strin
   const dirty = value !== (saved ?? '');
 
   return (
-    <div className="space-y-3 rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
+    <Card className="space-y-3">
       <div>
-        <p className="text-sm font-bold text-gray-900">Tabela de preço</p>
+        <h3 className="font-display text-base font-semibold text-gray-900">Tabela de preço</h3>
         <p className="text-xs text-gray-500">
           Sem tabela, o cliente paga o preço base do Catálogo. Quem cadastra as tabelas é o administrador, em Ajustes.
         </p>
@@ -101,33 +101,34 @@ export function CustomerPriceTable({ customerId, disabled }: { customerId: strin
         </div>
       ) : (
         <div className="flex flex-col gap-3 sm:flex-row">
-          <select
-            aria-label="Tabela de preço do cliente"
-            className={selectClass}
-            value={value}
-            disabled={disabled || saving}
-            onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
-              setValue(e.target.value);
-              setDone(false);
-            }}
-          >
-            <option value="">Padrão (preço base)</option>
-            {options.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.is_active ? t.name : `${t.name} (desativada)`}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            disabled={disabled || saving || !dirty}
+          <div className="min-w-0 flex-1">
+            {/* !appearance-auto mantém a setinha da lista, que o tema esconde */}
+            <Select
+              aria-label="Tabela de preço do cliente"
+              className="!appearance-auto !pr-3 disabled:!opacity-100 disabled:!bg-gray-100"
+              value={value}
+              disabled={disabled || saving}
+              onChange={(e) => {
+                setValue(e.target.value);
+                setDone(false);
+              }}
+              options={[
+                { value: '', label: 'Padrão (preço base)' },
+                ...options.map((t) => ({ value: t.id, label: t.is_active ? t.name : `${t.name} (desativada)` })),
+              ]}
+            />
+          </div>
+          <Button
+            variant="primary"
+            className="shrink-0"
+            isLoading={saving}
+            disabled={disabled || !dirty}
             onClick={() => void save()}
-            className="shrink-0 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-40"
           >
             {saving ? 'Salvando…' : 'Salvar tabela'}
-          </button>
+          </Button>
         </div>
       )}
-    </div>
+    </Card>
   );
 }
