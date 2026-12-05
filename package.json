@@ -77,6 +77,7 @@
     "test:agenda-pipeline": "vitest run tests/agendaPipeline.test.ts",
     "test:vendas-header": "vitest run tests/vendasHeader.test.ts",
     "test:vendas-board": "vitest run tests/vendasBoard.test.ts",
+    "test:vendas-modal": "vitest run tests/vendasModal.test.ts",
     "test:customer-detail": "vitest run tests/customerDetail.test.ts",
     "test:customer-form": "vitest run tests/customerForm.test.ts",
     "test:customer-tabs": "vitest run tests/customerTabs.test.ts"

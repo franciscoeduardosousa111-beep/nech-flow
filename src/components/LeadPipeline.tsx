@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Users,
   Flame,
@@ -21,7 +22,9 @@ import { Avatar } from './ui/Avatar';
 import { Badge } from './ui/custom/Badge';
 import { Button } from './ui/custom/Button';
 import { Card } from './ui/custom/Card';
+import { Modal } from './ui/custom/Modal';
 import { PageHeading } from './ui/custom/PageHeading';
+import { Select } from './ui/custom/Select';
 import { SearchInput } from './ui/custom/SearchInput';
 import { buildLeadWhatsAppLink } from '../lib/leadWhatsApp';
 
@@ -332,126 +335,107 @@ export function LeadPipeline({
       </div>
 
       {/* Lead Detail Modal */}
-      {selectedLead && (
-        <div className="fixed inset-0 z-50 bg-gray-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border border-gray-200 rounded-3xl max-w-lg w-full p-6 shadow-xl space-y-4">
-            <div className="flex items-center justify-between border-b border-gray-200 pb-3">
-              <div className="flex items-center gap-3">
-                <Avatar name={selectedLead.nome} size="lg" />
-                <div>
-                  <h3 className="font-display font-bold text-gray-900 text-xl">{selectedLead.nome}</h3>
-                  <span className="text-xs text-gray-500">Criado em {selectedLead.dataCriacao}</span>
+      {selectedLead &&
+        createPortal(
+          <Modal
+            isOpen
+            onClose={() => setSelectedLead(null)}
+            title={selectedLead.nome}
+            description={`Criado em ${selectedLead.dataCriacao}`}
+          >
+            <div className="space-y-4 text-xs">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="rounded-2xl border border-gray-200 bg-gray-50 p-3">
+                  <span className="block text-[10px] text-gray-500">WhatsApp:</span>
+                  <span className="font-medium text-gray-900">{selectedLead.telefone || 'Não informado'}</span>
                 </div>
+                <Select
+                  id="lead-temperatura"
+                  label="Temperatura:"
+                  value={selectedLead.temperatura}
+                  disabled={isReadOnlyRole}
+                  onChange={(e) => void moveLead(selectedLead.id, e.target.value as LeadTemperature)}
+                  className="!appearance-auto !pr-3"
+                  options={[
+                    { value: 'FRIO', label: 'Frio' },
+                    { value: 'MORNO', label: 'Morno' },
+                    { value: 'QUENTE', label: 'Quente' },
+                    { value: 'PRONTO', label: 'Pronto' },
+                  ]}
+                />
               </div>
-              <button
-                onClick={() => setSelectedLead(null)}
-                className="text-gray-500 hover:text-gray-800 text-xs px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 transition-colors"
-              >
-                ✕ Fechar
-              </button>
-            </div>
 
-            <div className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-2">
-                <div className="p-3 rounded-2xl bg-gray-50 border border-gray-200">
-                  <span className="text-gray-500 block text-[10px]">WhatsApp:</span>
-                  <span className="text-gray-900 font-medium">{selectedLead.telefone || 'Não informado'}</span>
+              <div className="rounded-2xl border border-gray-200 bg-gray-50 p-3">
+                <span className="block text-[10px] text-gray-500">Produto de Interesse:</span>
+                <span className="font-semibold text-gray-900">{selectedLead.produtoInteresse || 'Não especificado'}</span>
+              </div>
+
+              <div className="rounded-2xl border border-gray-200 bg-gray-50 p-3">
+                <span className="block text-[10px] text-gray-500">Dor / Necessidade Identificada:</span>
+                <p className="mt-0.5 text-gray-700">{selectedLead.necessidade || 'Não registrada'}</p>
+              </div>
+
+              <div className="rounded-2xl border border-gray-200 bg-gray-50 p-3">
+                <span className="block text-[10px] text-gray-500">Última Interação:</span>
+                {selectedLead.ultimaMensagem ? (
+                  <p className="mt-0.5 italic text-gray-600">"{selectedLead.ultimaMensagem}"</p>
+                ) : (
+                  <p className="mt-0.5 text-gray-600">Não registrada</p>
+                )}
+              </div>
+
+              {moveError && (
+                <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                  {moveError}
                 </div>
-                <div className="p-3 rounded-2xl bg-gray-50 border border-gray-200">
-                  <label htmlFor="lead-temperatura" className="text-gray-500 block text-[10px]">
-                    Temperatura:
-                  </label>
-                  <select
-                    id="lead-temperatura"
-                    value={selectedLead.temperatura}
-                    disabled={isReadOnlyRole}
-                    onChange={(e) => void moveLead(selectedLead.id, e.target.value as LeadTemperature)}
-                    className="mt-0.5 w-full rounded-lg border border-gray-200 bg-white px-2 py-1 text-xs font-bold text-indigo-600 disabled:opacity-60"
-                  >
-                    <option value="FRIO">Frio</option>
-                    <option value="MORNO">Morno</option>
-                    <option value="QUENTE">Quente</option>
-                    <option value="PRONTO">Pronto</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="p-3 rounded-2xl bg-gray-50 border border-gray-200">
-                <span className="text-gray-500 block text-[10px]">Produto de Interesse:</span>
-                <span className="text-gray-900 font-semibold">{selectedLead.produtoInteresse}</span>
-              </div>
-
-              <div className="p-3 rounded-2xl bg-gray-50 border border-gray-200">
-                <span className="text-gray-500 block text-[10px]">Dor / Necessidade Identificada:</span>
-                <p className="text-gray-700 mt-0.5">{selectedLead.necessidade || 'Não registrada'}</p>
-              </div>
-
-              <div className="p-3 rounded-2xl bg-gray-50 border border-gray-200">
-                <span className="text-gray-500 block text-[10px]">Última Interação:</span>
-                <p className="text-gray-600 italic mt-0.5">"{selectedLead.ultimaMensagem}"</p>
-              </div>
-            </div>
-
-            {moveError && (
-              <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-                {moveError}
-              </div>
-            )}
-
-            <div className="flex items-center justify-between pt-2">
-              {isReadOnlyRole ? (
-                <span />
-              ) : (
-                <button
-                  onClick={() => {
-                    onDeleteLead(selectedLead.id);
-                    setSelectedLead(null);
-                  }}
-                  className="text-rose-600 hover:text-rose-700 text-xs flex items-center gap-1 font-medium"
-                >
-                  <Trash2 className="w-3.5 h-3.5" /> Excluir Lead
-                </button>
               )}
 
-              {(() => {
-  const link = buildLeadWhatsAppLink(
-    selectedLead.telefone,
-    `Olá ${selectedLead.nome}! Aqui é da ${businessConfig.nomeEmpresa}. Vi que você estava interessado em ${selectedLead.produtoInteresse}. Como posso te ajudar a concluir?`
-  );
-  if (!link) {
-    return (
-      <span className="text-xs px-2 py-0.5 rounded-full bg-gray-200 text-gray-500 font-semibold">
-        Lead sem telefone válido
-      </span>
-    );
-  }
-  if (isDemoDiagnostico) {
-    return (
-      <button
-        type="button"
-        disabled
-        title="Disponível na conta real"
-        className="px-4 py-2.5 bg-gray-100 text-gray-400 font-semibold text-xs rounded-xl flex items-center gap-1.5 cursor-not-allowed"
-      >
-        <PhoneCall className="w-3.5 h-3.5" /> Disponível na conta real
-      </button>
-    );
-  }
-  return (
-    <a
-      href={link}
-      target="_blank"
-      rel="noreferrer"
-      className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs rounded-xl flex items-center gap-1.5 shadow-sm"
-    >
-      <PhoneCall className="w-3.5 h-3.5" /> Abrir Conversa no WhatsApp
-    </a>
-  );
-})()}
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                {isReadOnlyRole ? (
+                  <span />
+                ) : (
+                  <Button
+                    variant="danger"
+                    onClick={() => {
+                      onDeleteLead(selectedLead.id);
+                      setSelectedLead(null);
+                    }}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" /> Excluir Lead
+                  </Button>
+                )}
+
+                {(() => {
+                  const link = buildLeadWhatsAppLink(
+                    selectedLead.telefone,
+                    `Olá ${selectedLead.nome}! Aqui é da ${businessConfig.nomeEmpresa}. Vi que você estava interessado em ${selectedLead.produtoInteresse}. Como posso te ajudar a concluir?`
+                  );
+                  if (!link) {
+                    return <Badge>Lead sem telefone válido</Badge>;
+                  }
+                  if (isDemoDiagnostico) {
+                    return (
+                      <Button disabled title="Disponível na conta real">
+                        <PhoneCall className="w-3.5 h-3.5" /> Disponível na conta real
+                      </Button>
+                    );
+                  }
+                  return (
+                    <a
+                      href={link}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex min-h-[38px] items-center justify-center gap-2 rounded-[12px] bg-emerald-600 px-4 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-emerald-700"
+                    >
+                      <PhoneCall className="w-3.5 h-3.5" /> Abrir Conversa no WhatsApp
+                    </a>
+                  );
+                })()}
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </Modal>,
+          document.body
+        )}
     </div>
   );
 }
