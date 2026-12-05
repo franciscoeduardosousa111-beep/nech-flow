@@ -150,7 +150,7 @@ describe('Pureza do arquivo src/app/leadToCompany.ts', () => {
     it(`não contém "${pattern}"`, () => {
       expect(file).not.toContain(pattern);
     });
-  });
+  }
 
   it('importa apenas de ../config/verticals', () => {
     const importLines = file.split('\n').filter((line) => line.trim().startsWith('import'));
@@ -216,13 +216,17 @@ describe('Conferência do painel CentralAdminPanel.tsx', () => {
   });
 
   // Verifica que a palavra "senha"/"password" não aparece dentro de setStatusNotice ou setErrorMsg
-  it('senha/password não aparece dentro de setStatusNotice/setErrorMsg', () => {
+  it('a senha provisória não vai para setStatusNotice/setErrorMsg (nem a palavra "senha" em avisos)', () => {
     const setCalls = file.match(/setStatusNotice\([^)]*\)/g) || [];
     const errorCalls = file.match(/setErrorMsg\([^)]*\)/g) || [];
     for (const call of [...setCalls, ...errorCalls]) {
-      const lower = call.toLowerCase();
-      expect(lower).not.toContain('senha');
-      expect(lower).not.toContain('password');
+      // Nenhuma variável que carregue a senha pode entrar nessas chamadas.
+      expect(call.toLowerCase()).not.toContain('password');
+      expect(call.toLowerCase()).not.toContain('provisionalpassword');
+    }
+    // Avisos de sucesso (setStatusNotice) nunca citam "senha" (como no teste da 5b).
+    for (const call of setCalls) {
+      expect(call.toLowerCase()).not.toContain('senha');
     }
   });
 

@@ -6,7 +6,10 @@ export interface LeadForCompanyForm {
   adminName: string;
 }
 
-export function leadToCompanyForm(lead: { name?: unknown; sector?: unknown; recommended_modules?: unknown }): LeadForCompanyForm {
+export function leadToCompanyForm(rawLead: { name?: unknown; sector?: unknown; recommended_modules?: unknown }): LeadForCompanyForm {
+  // Entrada não confiável: null, número etc. viram objeto vazio (nunca lança).
+  const lead: { name?: unknown; sector?: unknown; recommended_modules?: unknown } =
+    rawLead !== null && typeof rawLead === 'object' ? rawLead : {};
   // vertical: lead.sector se isVerticalKey, senão 'servicos'
   const vertical = isVerticalKey(lead.sector) ? lead.sector : 'servicos';
 
