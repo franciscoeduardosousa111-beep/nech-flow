@@ -26,6 +26,11 @@ import {
 import { StatCard } from './ui/StatCard';
 import { BusinessIndicators } from './dashboard/BusinessIndicators';
 import { PendingList } from './dashboard/PendingList';
+import { PageHeading } from './ui/custom/PageHeading';
+import { Tabs } from './ui/custom/Tabs';
+import { Badge } from './ui/custom/Badge';
+import { Button } from './ui/custom/Button';
+import { EmptyState } from './ui/custom/EmptyState';
 import {
   BusinessConfig,
   CompanyIndicatorsPayload,
@@ -125,6 +130,8 @@ export function CompanyDashboardPanel({
   const [supportSuccess, setSupportSuccess] = useState<string | null>(null);
 
   const isDemoMode = isDemoDiagnostico;
+
+  const [dashTab, setDashTab] = useState<'indicadores' | 'relatorios' | 'tarefas'>('indicadores');
 
   const loadIndicators = async () => {
     // Demo mode: use fictional data, no API calls
@@ -287,64 +294,79 @@ export function CompanyDashboardPanel({
   return (
     <div className="space-y-6">
       {/* Cabeçalho da página */}
-      <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-display text-3xl font-semibold text-gray-900">Indicadores</h1>
-            <span
-              className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
-                isAuthenticatedCompany
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                  : 'border-amber-200 bg-amber-50 text-amber-800'
-              }`}
-            >
-              {isAuthenticatedCompany ? 'Dados Reais (PostgreSQL)' : 'Sessão Local (Sandbox)'}
-            </span>
-          </div>
-          <p className="mt-1 text-sm font-medium text-gray-700">{businessConfig.nomeEmpresa}</p>
-          <p className="mt-0.5 text-xs text-gray-500">
-            Acompanhamento do atendente inteligente, consumo de IA, status comercial e suporte Nech Flow
-            {companyRole ? ` · Seu perfil: ${companyRole}` : ''}
-          </p>
-        </div>
+      <div>
+        {/* Selo de origem dos dados */}
+        <Badge
+          tone={isDemoMode ? 'warning' : isAuthenticatedCompany ? 'success' : 'warning'}
+          className="mb-2"
+        >
+          {isDemoMode ? 'Exemplo fictício' : isAuthenticatedCompany ? 'Dados reais' : 'Dados de exemplo'}
+        </Badge>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={loadIndicators}
-            disabled={isLoading || isDemoMode}
-            className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-            <span>{isDemoMode ? 'Demo: indicadores fixos' : 'Atualizar Indicadores'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => !isDemoMode && onNavigateTab('inbox')}
-            disabled={isDemoMode}
-            className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <Inbox className="h-3.5 w-3.5" />
-            <span>{isDemoMode ? 'Demo: indisponível' : 'Abrir Inbox'}</span>
-          </button>
-        </div>
+        <PageHeading
+          title="Indicadores"
+          subtitle={
+            `${businessConfig.nomeEmpresa} · Um panorama dos resultados e das oportunidades do seu negócio.`
+            + (companyRole ? ` · Seu perfil: ${companyRole}` : '')
+          }
+          actions={
+            <>
+              <Button
+                type="button"
+                variant="default"
+                size="sm"
+                onClick={loadIndicators}
+                disabled={isLoading || isDemoMode}
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+                {isDemoMode ? 'Demo: indicadores fixos' : 'Atualizar Indicadores'}
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={() => !isDemoMode && onNavigateTab('inbox')}
+                disabled={isDemoMode}
+              >
+                <Inbox className="h-3.5 w-3.5" />
+                {isDemoMode ? 'Demo: indisponível' : 'Abrir Inbox'}
+              </Button>
+            </>
+          }
+        />
+
+        {errorMsg && (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+            {errorMsg}
+          </div>
+        )}
+
+        {isDemoMode && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 flex items-center gap-2">
+            <Shield className="h-3.5 w-3.5 flex-shrink-0" strokeWidth={2} />
+            <span>Exemplo fictício — nada é salvo</span>
+          </div>
+        )}
+
+        {/* Abas */}
+        <Tabs
+          ariaLabel="Seções dos Indicadores"
+          activeId={dashTab}
+          onChange={(id) => setDashTab(id as 'indicadores' | 'relatorios' | 'tarefas')}
+          items={[
+            { id: 'indicadores', label: 'Indicadores' },
+            { id: 'relatorios', label: 'Relatórios' },
+            { id: 'tarefas', label: 'Tarefas' },
+          ]}
+          withMarginBottom
+        />
       </div>
 
-      {errorMsg && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
-          {errorMsg}
-        </div>
-      )}
-
-      {isDemoMode && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 flex items-center gap-2">
-          <Shield className="h-3.5 w-3.5 flex-shrink-0" strokeWidth={2} />
-          <span>Exemplo fictício — nada é salvo</span>
-        </div>
-      )}
-
-      {/* Atalhos rápidos */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      {/* Aba Indicadores */}
+      {dashTab === 'indicadores' && (
+        <>
+          {/* Atalhos rápidos */}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {[
           { tab: 'chat' as const, label: 'Testar Atendente', icon: Bot, show: true },
           { tab: 'inbox' as const, label: 'Inbox & Humano', icon: Inbox, show: true },
@@ -869,6 +891,32 @@ export function CompanyDashboardPanel({
               </div>
             </div>
           </div>
+        </>
+      )}
+
+      {/* Aba Relatórios */}
+      {dashTab === 'relatorios' && (
+        <EmptyState
+          icon="file-text"
+          title="Relatórios em breve"
+          description="Os relatórios do seu negócio vão aparecer aqui. Por enquanto, acompanhe os números na aba Indicadores."
+        />
+      )}
+
+      {/* Aba Tarefas */}
+      {dashTab === 'tarefas' && (
+        <>
+          {isAuthenticatedCompany && !isReadOnlyRole && authAccessToken && activeCompanyId ? (
+            <PendingList token={authAccessToken} companyId={activeCompanyId} />
+          ) : (
+            <EmptyState
+              icon="inbox"
+              title="Sem tarefas por aqui"
+              description={isDemoMode
+                ? 'Na demonstração as tarefas são só um exemplo e não são exibidas.'
+                : 'As tarefas pendentes aparecem aqui para quem administra ou atende a empresa.'}
+            />
+          )}
         </>
       )}
     </div>
