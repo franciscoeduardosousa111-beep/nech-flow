@@ -74,3 +74,67 @@ describe('Etapa 6h-2a - Objeções e Simulador no visual novo', () => {
     }
   });
 });
+
+const editor = read('src/components/BusinessEditor.tsx');
+
+describe('Etapa 6h-2b - Configuração (BusinessEditor) no visual novo', () => {
+  it('usa os componentes do tema', () => {
+    for (const nome of ['Button', 'Card', 'Input', 'Modal']) {
+      expect(editor).toContain(`/ui/custom/${nome}'`);
+    }
+    expect(editor).toContain('<Card');
+    expect(editor).toContain('<Button');
+    expect(editor).toContain('<Input');
+  });
+
+  it('a lógica de salvar, gerar com IA e importar continua a mesma', () => {
+    expect(editor).toContain("fetch('/api/test-configs'");
+    expect(editor).toContain("fetch('/api/generate-business-preset'");
+    expect(editor).toContain('nicheDescription: aiPromptInput');
+    expect(editor).toContain('? await onSaveCompanyConfig(formData)');
+    expect(editor).toContain(': await registerSandboxConfigOnServer(formData)');
+    expect(editor).toContain('if (isConfigReadOnly) return;');
+    expect(editor).toContain('Modelo carregado nos campos. Clique em Salvar para aplicar ao atendente.');
+    expect(editor).toContain('sandbox_${candidate.id}_${Date.now()}');
+  });
+
+  it('os 18 campos da base continuam ligados ao estado', () => {
+    const campos = [
+      'nomeEmpresa', 'nicho', 'slogan', 'tomDeVoz', 'produtosServicos', 'precos', 'promocoes',
+      'formasPagamento', 'horarios', 'endereco', 'prazos', 'garantias', 'politicaTroca',
+      'whatsapp', 'instagram', 'linkPagamento', 'atendimentoHumano', 'perguntasFrequentes',
+    ];
+    for (const c of campos) {
+      const viaCampo = editor.includes(`'${c}'`) && (editor.includes(`textField('`) || editor.includes('TextAreaField'));
+      expect(viaCampo, c).toBe(true);
+      const ligado = new RegExp(`handleFieldChange\\('${c}'|, '${c}'`).test(editor);
+      expect(ligado, c).toBe(true);
+    }
+  });
+
+  it('visualizador: todo campo respeita isConfigReadOnly e continua legível', () => {
+    expect(editor).toContain('disabled={isConfigReadOnly}');
+    expect(editor).toContain('disabled:!opacity-100');
+    expect(editor).toContain('Seu perfil só pode consultar a base de conhecimento.');
+    expect(editor).not.toContain('disabled:opacity-50 px-4'); // botão cru antigo sumiu
+  });
+
+  it('a janela de importar JSON é um Modal do tema por portal e não fecha ao clicar no fundo', () => {
+    expect(editor).toContain("import { createPortal } from 'react-dom'");
+    expect(editor).toContain('isOpen={showImportModal}');
+    expect(editor).toContain('closeOnOverlayClick={false}');
+    expect(editor).toContain('document.body');
+    expect(editor).not.toContain('fixed inset-0');
+  });
+
+  it('não lê armazenamento do navegador, não usa chave privada nem timer de envio', () => {
+    expect(editor).not.toContain('localStorage');
+    expect(editor).not.toContain('sessionStorage');
+    expect(editor).not.toContain('VITE_');
+    expect(editor).not.toContain('setInterval');
+  });
+
+  it('todo <button> tem type explícito', () => {
+    expect((editor.match(/<button\b(?![^>]*\btype=)/g) || []).length).toBe(0);
+  });
+});

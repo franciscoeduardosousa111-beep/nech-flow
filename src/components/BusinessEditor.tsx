@@ -21,6 +21,11 @@ import {
 import { BusinessConfig } from '../types';
 import { NICHE_PRESETS } from '../data/presets';
 import { getNicheIcon } from './NicheIcon';
+import { createPortal } from 'react-dom';
+import { Button } from './ui/custom/Button';
+import { Card } from './ui/custom/Card';
+import { Input } from './ui/custom/Input';
+import { Modal } from './ui/custom/Modal';
 
 interface BusinessEditorProps {
   currentConfig: BusinessConfig;
@@ -109,6 +114,39 @@ function convertCustomJsonToBusinessConfig(data: any): BusinessConfig {
     perguntasFrequentes: faqItems.join('\n\n') || 'P: Como faço para encomendar?\nR: Envie os itens e horários desejados pelo WhatsApp.',
     tomDeVoz: empresa.tomDeVoz || 'Acolhedor, simpático, simples e vendedor sem ser insistente.'
   };
+}
+
+// Visualizador (somente leitura): o campo bloqueado continua legível.
+const READONLY_CLASS = 'disabled:!opacity-100 disabled:!bg-gray-100 disabled:!text-gray-500 disabled:cursor-not-allowed';
+
+interface TextAreaFieldProps {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  disabled?: boolean;
+  rows: number;
+  mono?: boolean;
+  placeholder?: string;
+}
+
+function TextAreaField({ label, value, onChange, disabled, rows, mono, placeholder }: TextAreaFieldProps) {
+  const id = React.useId();
+  return (
+    <div className="w-full">
+      <label htmlFor={id} className="mb-1.5 block text-xs font-medium text-gray-700">
+        {label}
+      </label>
+      <textarea
+        id={id}
+        rows={rows}
+        value={value}
+        placeholder={placeholder}
+        onChange={(e) => onChange(e.target.value)}
+        disabled={disabled}
+        className={`w-full rounded-[12px] border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm leading-relaxed text-gray-900 placeholder:text-gray-400 transition-colors hover:border-gray-300 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 ${mono ? 'font-mono' : ''} ${READONLY_CLASS}`}
+      />
+    </div>
+  );
 }
 
 export function BusinessEditor({
@@ -299,12 +337,44 @@ export function BusinessEditor({
           <AlertTriangle className="w-4 h-4 shrink-0" />
           <span>{editorNotice.text}</span>
         </div>
-        <button onClick={() => setEditorNotice(null)} aria-label="Fechar aviso" className="font-bold opacity-70 hover:opacity-100">
+        <button type="button" onClick={() => setEditorNotice(null)} aria-label="Fechar aviso" className="font-bold opacity-70 hover:opacity-100">
           ✕
         </button>
       </div>
     );
   };
+
+  const textField = (label: string, field: keyof BusinessConfig, opts?: { placeholder?: string; span2?: boolean }) => (
+    <div className={opts?.span2 ? 'md:col-span-2' : undefined}>
+      <Input
+        label={label}
+        type="text"
+        value={(formData[field] as string | undefined) || ''}
+        onChange={(e) => handleFieldChange(field, e.target.value)}
+        placeholder={opts?.placeholder}
+        disabled={isConfigReadOnly}
+        className={READONLY_CLASS}
+      />
+    </div>
+  );
+
+  const SUB_TABS = [
+    { id: 'geral', label: 'Identidade e negócio', icon: Building2 },
+    { id: 'produtos', label: 'Produtos e preços', icon: DollarSign },
+    { id: 'politicas', label: 'Horários e prazos', icon: ShieldCheck },
+    { id: 'canais', label: 'Contato e atendimento humano', icon: PhoneCall },
+  ] as const;
+
+  const saveButtonLabel = (savedText: string, idleText: string) =>
+    savedFeedback ? (
+      <>
+        <Check className="w-4 h-4" /> {savedText}
+      </>
+    ) : (
+      <>
+        <Save className="w-4 h-4" /> {idleText}
+      </>
+    );
 
   return (
     <div className="space-y-6">
@@ -314,8 +384,8 @@ export function BusinessEditor({
         </div>
       )}
 
-      {/* Top Bar: 1-Click Niche Presets */}
-      <div className="bg-white border border-gray-200 rounded-3xl p-6 shadow-sm">
+      {/* Modelos prontos por nicho, importar/exportar e gerador com IA */}
+      <Card>
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-200 pb-4 mb-4">
           <div>
             <h3 className="font-display font-bold text-gray-900 text-lg flex items-center gap-2">
@@ -328,52 +398,37 @@ export function BusinessEditor({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
+            <Button
               onClick={() => {
                 setImportError(null);
                 setShowImportModal(true);
               }}
               disabled={isConfigReadOnly}
-              className="disabled:cursor-not-allowed disabled:opacity-50 px-4 py-2.5 rounded-xl bg-white hover:bg-gray-50 text-gray-700 text-sm font-semibold flex items-center gap-2 border border-gray-200 transition-colors"
             >
               <Upload className="w-4 h-4" /> Importar JSON
-            </button>
-            <button
-              onClick={exportJson}
-              className="px-4 py-2.5 rounded-xl bg-white hover:bg-gray-50 text-gray-700 text-sm font-semibold flex items-center gap-2 border border-gray-200 transition-colors"
-            >
+            </Button>
+            <Button onClick={exportJson}>
               <Download className="w-4 h-4" /> Exportar JSON
-            </button>
-            <button
-              onClick={handleSave}
-              disabled={isConfigReadOnly}
-              className="disabled:cursor-not-allowed disabled:opacity-50 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold flex items-center gap-2 transition-colors"
-            >
-              {savedFeedback ? (
-                <>
-                  <Check className="w-4 h-4" /> Salvo com sucesso!
-                </>
-              ) : (
-                <>
-                  <Save className="w-4 h-4" /> Salvar base
-                </>
-              )}
-            </button>
+            </Button>
+            <Button variant="primary" onClick={handleSave} disabled={isConfigReadOnly}>
+              {saveButtonLabel('Salvo com sucesso!', 'Salvar base')}
+            </Button>
           </div>
         </div>
 
         {renderNotice('save')}
 
-        {/* Niche Presets Buttons */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-9 gap-2">
           {NICHE_PRESETS.map((preset) => {
             const isSelected = formData.id === preset.id;
             return (
               <button
+                type="button"
                 key={preset.id}
+                aria-pressed={isSelected}
                 onClick={() => handleSelectPreset(preset)}
                 disabled={isConfigReadOnly}
-                className={`disabled:cursor-not-allowed disabled:opacity-60 p-3 rounded-2xl border flex flex-col items-center justify-center text-center gap-1.5 transition-all text-xs font-medium ${
+                className={`disabled:cursor-not-allowed disabled:opacity-60 p-3 rounded-2xl border flex flex-col items-center justify-center text-center gap-1.5 transition-all text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
                   isSelected
                     ? 'bg-indigo-50 border-indigo-500 text-indigo-700 shadow-xs font-bold'
                     : 'bg-gray-50 border-gray-200 text-gray-600 hover:text-gray-900 hover:border-indigo-200 hover:bg-indigo-50/50'
@@ -388,28 +443,31 @@ export function BusinessEditor({
           })}
         </div>
 
-        {/* AI Custom Niche Generator */}
         <div className="mt-5 pt-4 border-t border-gray-200">
-          <label className="text-xs font-semibold text-gray-700 flex items-center gap-1.5 mb-2">
+          <div className="text-xs font-semibold text-gray-700 flex items-center gap-1.5 mb-2">
             <Sparkles className="w-4 h-4 text-indigo-600" />
             <span>Gerar a base de conhecimento de qualquer outro nicho com IA:</span>
-          </label>
+          </div>
           <div className="flex flex-col sm:flex-row gap-2">
-            <input
-              type="text"
-              value={aiPromptInput}
-              disabled={isConfigReadOnly}
-              onChange={(e) => setAiPromptInput(e.target.value)}
-              placeholder="Ex: Pet Shop & Hotelzinho Canino 24h, Fotógrafo de Casamento, Energia Solar Residencial..."
-              className="flex-1 bg-white border border-gray-200 rounded-xl px-4 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:border-indigo-500"
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') handleAiGenerate();
-              }}
-            />
-            <button
+            <div className="flex-1">
+              <Input
+                type="text"
+                value={aiPromptInput}
+                disabled={isConfigReadOnly}
+                onChange={(e) => setAiPromptInput(e.target.value)}
+                placeholder="Ex: Pet Shop & Hotelzinho Canino 24h, Fotógrafo de Casamento, Energia Solar Residencial..."
+                aria-label="Descreva o nicho para gerar a base com IA"
+                className={READONLY_CLASS}
+                onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => {
+                  if (e.key === 'Enter') handleAiGenerate();
+                }}
+              />
+            </div>
+            <Button
+              variant="primary"
               onClick={handleAiGenerate}
               disabled={isConfigReadOnly || isGeneratingAi || !aiPromptInput.trim()}
-              className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm flex items-center justify-center gap-2 disabled:opacity-50 transition-all shrink-0"
+              className="shrink-0 !min-h-[40px]"
             >
               {isGeneratingAi ? (
                 <>
@@ -420,375 +478,183 @@ export function BusinessEditor({
                   <Zap className="w-4 h-4" /> Criar com IA
                 </>
               )}
-            </button>
+            </Button>
           </div>
 
           {renderNotice('ai')}
         </div>
-      </div>
+      </Card>
 
-      {/* Main Form Tabs */}
-      <div className="bg-white border border-gray-200 rounded-3xl p-6 shadow-sm">
-        {/* Navigation Sub-Tabs (em pílula, subordinadas às abas do Atendente IA) */}
+      {/* Formulário da base de conhecimento, em quatro partes */}
+      <Card>
         <div className="mb-6 overflow-x-auto">
-        <div className="inline-flex gap-1 rounded-2xl bg-gray-100 p-1">
-          {[
-            { id: 'geral', label: 'Identidade e negócio', icon: Building2 },
-            { id: 'produtos', label: 'Produtos e preços', icon: DollarSign },
-            { id: 'politicas', label: 'Horários e prazos', icon: ShieldCheck },
-            { id: 'canais', label: 'Contato e atendimento humano', icon: PhoneCall },
-          ].map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all whitespace-nowrap ${
-                  isActive
-                    ? 'bg-white text-indigo-700 shadow-sm'
-                    : 'text-gray-500 hover:text-gray-800'
-                }`}
-              >
-                <Icon className="w-4 h-4" />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
+          <div role="tablist" aria-label="Partes da base de conhecimento" className="inline-flex gap-1 rounded-2xl bg-gray-100 p-1">
+            {SUB_TABS.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                    isActive ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-500 hover:text-gray-800'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        {/* Tab 1: Identidade & Geral */}
-        {activeTab === 'geral' && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="md:col-span-2">
-            <h3 className="font-display text-lg font-bold text-gray-900">Identidade e negócio</h3>
-            <p className="text-xs text-gray-500 mt-0.5">Quem é a empresa e como o atendente deve falar.</p>
-          </div>
-            <div>
-              <label className="text-xs font-semibold text-gray-700 block mb-1.5">
-                Nome da Empresa:
-              </label>
-              <input
-                type="text"
-                value={formData.nomeEmpresa}
-                onChange={(e) => handleFieldChange('nomeEmpresa', e.target.value)}
-                disabled={isConfigReadOnly}
-                className="w-full disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
-              />
-            </div>
-
-            <div>
-              <label className="text-xs font-semibold text-gray-700 block mb-1.5">
-                Nicho / Segmento:
-              </label>
-              <input
-                type="text"
-                value={formData.nicho}
-                onChange={(e) => handleFieldChange('nicho', e.target.value)}
-                disabled={isConfigReadOnly}
-                className="w-full disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
-              />
-            </div>
-
-            <div className="md:col-span-2">
-              <label className="text-xs font-semibold text-gray-700 block mb-1.5">
-                Slogan / Proposta de Valor:
-              </label>
-              <input
-                type="text"
-                value={formData.slogan || ''}
-                onChange={(e) => handleFieldChange('slogan', e.target.value)}
-                placeholder="Ex: Seu melhor sorriso com tecnologia de ponta..."
-                disabled={isConfigReadOnly}
-                className="w-full disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
-              />
-            </div>
-
-            <div className="md:col-span-2">
-              <label className="text-xs font-semibold text-gray-700 block mb-1.5">
-                Tom de Voz Comercial Desejado:
-              </label>
-              <input
-                type="text"
-                value={formData.tomDeVoz || ''}
-                onChange={(e) => handleFieldChange('tomDeVoz', e.target.value)}
-                placeholder="Ex: Consultivo, empático, acolhedor, elegante, formal..."
-                disabled={isConfigReadOnly}
-                className="w-full disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
-              />
-            </div>
-          </div>
-        )}
-
-        {/* Tab 2: Produtos, Preços & Promoções */}
-        {activeTab === 'produtos' && (
-          <div className="space-y-4">
-            <div>
-              <h3 className="font-display text-lg font-bold text-gray-900">Produtos e preços</h3>
-              <p className="text-xs text-gray-500 mt-0.5">O que a empresa vende, quanto custa e como se paga.</p>
-            </div>
-            <div>
-              <label className="text-xs font-semibold text-gray-700 block mb-1.5">
-                Produtos / serviços disponíveis (base oficial do atendente):
-              </label>
-              <textarea
-                rows={5}
-                value={formData.produtosServicos}
-                onChange={(e) => handleFieldChange('produtosServicos', e.target.value)}
-                disabled={isConfigReadOnly}
-                className="w-full disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 bg-white border border-gray-200 rounded-xl p-3.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500 font-mono leading-relaxed"
-              />
-            </div>
-
+        <div role="tabpanel">
+          {activeTab === 'geral' && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="text-xs font-semibold text-gray-700 block mb-1.5">
-                  Tabela de Preços / Planos:
-                </label>
-                <textarea
-                  rows={4}
-                  value={formData.precos}
-                  onChange={(e) => handleFieldChange('precos', e.target.value)}
-                  disabled={isConfigReadOnly}
-                  className="w-full disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 bg-white border border-gray-200 rounded-xl p-3.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500 font-mono"
-                />
+              <div className="md:col-span-2">
+                <h3 className="font-display text-lg font-bold text-gray-900">Identidade e negócio</h3>
+                <p className="text-xs text-gray-500 mt-0.5">Quem é a empresa e como o atendente deve falar.</p>
               </div>
+              {textField('Nome da Empresa:', 'nomeEmpresa')}
+              {textField('Nicho / Segmento:', 'nicho')}
+              {textField('Slogan / Proposta de Valor:', 'slogan', {
+                placeholder: 'Ex: Seu melhor sorriso com tecnologia de ponta...',
+                span2: true,
+              })}
+              {textField('Tom de Voz Comercial Desejado:', 'tomDeVoz', {
+                placeholder: 'Ex: Consultivo, empático, acolhedor, elegante, formal...',
+                span2: true,
+              })}
+            </div>
+          )}
 
+          {activeTab === 'produtos' && (
+            <div className="space-y-4">
               <div>
-                <label className="text-xs font-semibold text-gray-700 block mb-1.5">
-                  Promoções & Condições Especiais:
-                </label>
-                <textarea
+                <h3 className="font-display text-lg font-bold text-gray-900">Produtos e preços</h3>
+                <p className="text-xs text-gray-500 mt-0.5">O que a empresa vende, quanto custa e como se paga.</p>
+              </div>
+              <TextAreaField
+                label="Produtos / serviços disponíveis (base oficial do atendente):"
+                rows={5}
+                mono
+                value={formData.produtosServicos}
+                onChange={(v) => handleFieldChange('produtosServicos', v)}
+                disabled={isConfigReadOnly}
+              />
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <TextAreaField
+                  label="Tabela de Preços / Planos:"
+                  rows={4}
+                  mono
+                  value={formData.precos}
+                  onChange={(v) => handleFieldChange('precos', v)}
+                  disabled={isConfigReadOnly}
+                />
+                <TextAreaField
+                  label="Promoções & Condições Especiais:"
                   rows={4}
                   value={formData.promocoes}
-                  onChange={(e) => handleFieldChange('promocoes', e.target.value)}
+                  onChange={(v) => handleFieldChange('promocoes', v)}
                   disabled={isConfigReadOnly}
-                  className="w-full disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 bg-white border border-gray-200 rounded-xl p-3.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div>
+                <Input
+                  label="Formas de Pagamento Aceitas:"
+                  type="text"
+                  value={formData.formasPagamento}
+                  onChange={(e) => handleFieldChange('formasPagamento', e.target.value)}
+                  disabled={isConfigReadOnly}
+                  className={READONLY_CLASS}
                 />
               </div>
             </div>
+          )}
 
-            <div>
-              <label className="text-xs font-semibold text-gray-700 block mb-1.5">
-                Formas de Pagamento Aceitas:
-              </label>
-              <input
-                type="text"
-                value={formData.formasPagamento}
-                onChange={(e) => handleFieldChange('formasPagamento', e.target.value)}
-                disabled={isConfigReadOnly}
-                className="w-full disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500"
-              />
-            </div>
-          </div>
-        )}
-
-        {/* Tab 3: Horários, Prazos & Garantias */}
-        {activeTab === 'politicas' && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="md:col-span-2">
-            <h3 className="font-display text-lg font-bold text-gray-900">Horários e prazos</h3>
-            <p className="text-xs text-gray-500 mt-0.5">Quando e onde atender, prazos, garantias e trocas.</p>
-          </div>
-            <div>
-              <label className="text-xs font-semibold text-gray-700 block mb-1.5">
-                Horários de Funcionamento & Atendimento:
-              </label>
-              <input
-                type="text"
-                value={formData.horarios}
-                onChange={(e) => handleFieldChange('horarios', e.target.value)}
-                disabled={isConfigReadOnly}
-                className="w-full disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500"
-              />
-            </div>
-
-            <div>
-              <label className="text-xs font-semibold text-gray-700 block mb-1.5">
-                Endereço / Localização:
-              </label>
-              <input
-                type="text"
-                value={formData.endereco}
-                onChange={(e) => handleFieldChange('endereco', e.target.value)}
-                disabled={isConfigReadOnly}
-                className="w-full disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500"
-              />
-            </div>
-
-            <div>
-              <label className="text-xs font-semibold text-gray-700 block mb-1.5">
-                Prazos de Entrega / Agendamento:
-              </label>
-              <input
-                type="text"
-                value={formData.prazos}
-                onChange={(e) => handleFieldChange('prazos', e.target.value)}
-                disabled={isConfigReadOnly}
-                className="w-full disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500"
-              />
-            </div>
-
-            <div>
-              <label className="text-xs font-semibold text-gray-700 block mb-1.5">
-                Garantias Reais:
-              </label>
-              <input
-                type="text"
-                value={formData.garantias}
-                onChange={(e) => handleFieldChange('garantias', e.target.value)}
-                disabled={isConfigReadOnly}
-                className="w-full disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500"
-              />
-            </div>
-
-            <div className="md:col-span-2">
-              <label className="text-xs font-semibold text-gray-700 block mb-1.5">
-                Política de Troca / Retoque / Cancelamento:
-              </label>
-              <textarea
-                rows={2}
-                value={formData.politicaTroca}
-                onChange={(e) => handleFieldChange('politicaTroca', e.target.value)}
-                disabled={isConfigReadOnly}
-                className="w-full disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 bg-white border border-gray-200 rounded-xl p-3 text-sm text-gray-900 focus:outline-none focus:border-indigo-500"
-              />
-            </div>
-          </div>
-        )}
-
-        {/* Tab 4: Canais, FAQ & Transbordo */}
-        {activeTab === 'canais' && (
-          <div className="space-y-4">
-            <div>
-              <h3 className="font-display text-lg font-bold text-gray-900">Contato e atendimento humano</h3>
-              <p className="text-xs text-gray-500 mt-0.5">Canais, perguntas frequentes e quando passar para uma pessoa.</p>
-            </div>
+          {activeTab === 'politicas' && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="text-xs font-semibold text-gray-700 block mb-1.5">
-                  WhatsApp Comercial Oficial:
-                </label>
-                <input
-                  type="text"
-                  value={formData.whatsapp}
-                  onChange={(e) => handleFieldChange('whatsapp', e.target.value)}
-                  disabled={isConfigReadOnly}
-                  className="w-full disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500"
-                />
+              <div className="md:col-span-2">
+                <h3 className="font-display text-lg font-bold text-gray-900">Horários e prazos</h3>
+                <p className="text-xs text-gray-500 mt-0.5">Quando e onde atender, prazos, garantias e trocas.</p>
               </div>
-
-              <div>
-                <label className="text-xs font-semibold text-gray-700 block mb-1.5">
-                  Instagram / Redes:
-                </label>
-                <input
-                  type="text"
-                  value={formData.instagram || ''}
-                  onChange={(e) => handleFieldChange('instagram', e.target.value)}
+              {textField('Horários de Funcionamento & Atendimento:', 'horarios')}
+              {textField('Endereço / Localização:', 'endereco')}
+              {textField('Prazos de Entrega / Agendamento:', 'prazos')}
+              {textField('Garantias Reais:', 'garantias')}
+              <div className="md:col-span-2">
+                <TextAreaField
+                  label="Política de Troca / Retoque / Cancelamento:"
+                  rows={2}
+                  value={formData.politicaTroca}
+                  onChange={(v) => handleFieldChange('politicaTroca', v)}
                   disabled={isConfigReadOnly}
-                  className="w-full disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-gray-700 block mb-1.5">
-                  Link de Pagamento / Checkout / Agendamento:
-                </label>
-                <input
-                  type="text"
-                  value={formData.linkPagamento || ''}
-                  onChange={(e) => handleFieldChange('linkPagamento', e.target.value)}
-                  disabled={isConfigReadOnly}
-                  className="w-full disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-gray-700 block mb-1.5">
-                  Regras para passar para atendimento humano:
-                </label>
-                <input
-                  type="text"
-                  value={formData.atendimentoHumano}
-                  onChange={(e) => handleFieldChange('atendimentoHumano', e.target.value)}
-                  disabled={isConfigReadOnly}
-                  className="w-full disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 bg-white border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500"
                 />
               </div>
             </div>
+          )}
 
-            <div>
-              <label className="text-xs font-semibold text-gray-700 block mb-1.5">
-                Perguntas Frequentes (FAQ):
-              </label>
-              <textarea
+          {activeTab === 'canais' && (
+            <div className="space-y-4">
+              <div>
+                <h3 className="font-display text-lg font-bold text-gray-900">Contato e atendimento humano</h3>
+                <p className="text-xs text-gray-500 mt-0.5">Canais, perguntas frequentes e quando passar para uma pessoa.</p>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {textField('WhatsApp Comercial Oficial:', 'whatsapp')}
+                {textField('Instagram / Redes:', 'instagram')}
+                {textField('Link de Pagamento / Checkout / Agendamento:', 'linkPagamento')}
+                {textField('Regras para passar para atendimento humano:', 'atendimentoHumano')}
+              </div>
+
+              <TextAreaField
+                label="Perguntas Frequentes (FAQ):"
                 rows={4}
+                mono
                 value={formData.perguntasFrequentes}
-                onChange={(e) => handleFieldChange('perguntasFrequentes', e.target.value)}
+                onChange={(v) => handleFieldChange('perguntasFrequentes', v)}
                 disabled={isConfigReadOnly}
-                className="w-full disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 bg-white border border-gray-200 rounded-xl p-3.5 text-sm text-gray-900 focus:outline-none focus:border-indigo-500 font-mono leading-relaxed"
               />
             </div>
-          </div>
-        )}
+          )}
+        </div>
 
-        {/* Save Footer */}
         {renderNotice('save')}
-        <div className="mt-6 pt-4 border-t border-gray-200 flex items-center justify-between gap-3">
+        <div className="mt-6 pt-4 border-t border-gray-200 flex flex-wrap items-center justify-between gap-3">
           <div className="text-xs text-gray-500">
             Depois de editar, clique em Salvar para o atendente usar as mudanças.
           </div>
-          <button
-            onClick={handleSave}
-            disabled={isConfigReadOnly}
-            className="disabled:cursor-not-allowed disabled:opacity-50 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm flex items-center gap-2 transition-all"
-          >
-            {savedFeedback ? (
-              <>
-                <Check className="w-4 h-4" /> Alterações salvas!
-              </>
-            ) : (
-              <>
-                <Save className="w-4 h-4" /> Salvar base de conhecimento
-              </>
-            )}
-          </button>
+          <Button variant="primary" onClick={handleSave} disabled={isConfigReadOnly}>
+            {saveButtonLabel('Alterações salvas!', 'Salvar base de conhecimento')}
+          </Button>
         </div>
-      </div>
+      </Card>
 
-      {/* JSON Import Modal */}
-      {showImportModal && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
-          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-gray-200 space-y-4">
-            <div className="flex items-center justify-between border-b border-gray-200 pb-3">
-              <div className="flex items-center gap-2">
-                <div className="w-10 h-10 rounded-2xl bg-indigo-50 flex items-center justify-center text-indigo-600">
-                  <Upload className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="font-display font-bold text-gray-900 text-base">Importar base de conhecimento em JSON</h3>
-                  <p className="text-xs text-gray-500">Cole seu JSON de empresa/produtos ou carregue um arquivo .json</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setShowImportModal(false)}
-                className="text-gray-400 hover:text-gray-600 text-sm font-bold p-1"
-              >
-                ✕
-              </button>
-            </div>
-
+      {/* Janela: importar JSON (por portal, para ficar acima do menu e do topo) */}
+      {createPortal(
+        <Modal
+          isOpen={showImportModal}
+          onClose={() => setShowImportModal(false)}
+          title="Importar base de conhecimento em JSON"
+          description="Cole seu JSON de empresa/produtos ou carregue um arquivo .json"
+          size="wide"
+          closeOnOverlayClick={false}
+        >
+          <div className="space-y-4">
             {importError && (
-              <div className="bg-red-50 text-red-700 text-xs p-3 rounded-xl border border-red-200">
+              <div role="alert" className="bg-red-50 text-red-700 text-xs p-3 rounded-xl border border-red-200">
                 {importError}
               </div>
             )}
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-semibold text-gray-700">Cole o JSON estruturado:</label>
+                <span className="text-xs font-semibold text-gray-700">Cole o JSON estruturado:</span>
                 <label className="text-xs text-indigo-600 hover:text-indigo-800 font-semibold cursor-pointer flex items-center gap-1">
                   <Upload className="w-3.5 h-3.5" /> Carregar arquivo .json
                   <input
@@ -803,28 +669,21 @@ export function BusinessEditor({
                 rows={10}
                 value={importJsonText}
                 onChange={(e) => setImportJsonText(e.target.value)}
+                aria-label="JSON estruturado da base de conhecimento"
                 placeholder='{\n  "empresa": { "nome": "...", "nicho": "..." },\n  "produtos": [ ... ],\n  "motorDeVendas": { ... }\n}'
-                className="w-full bg-white border border-gray-200 rounded-xl p-3 text-xs font-mono text-gray-900 focus:outline-none focus:border-indigo-500"
+                className="w-full rounded-[12px] border border-gray-200 bg-gray-50 p-3 text-xs font-mono text-gray-900 placeholder:text-gray-400 transition-colors hover:border-gray-300 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
               />
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-100">
-              <button
-                onClick={() => setShowImportModal(false)}
-                className="px-4 py-2.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 text-sm font-semibold"
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={handleApplyImportedJson}
-                disabled={!importJsonText.trim()}
-                className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-sm font-semibold flex items-center gap-2"
-              >
+              <Button onClick={() => setShowImportModal(false)}>Cancelar</Button>
+              <Button variant="primary" onClick={handleApplyImportedJson} disabled={!importJsonText.trim()}>
                 <Check className="w-4 h-4" /> Aplicar e salvar base
-              </button>
+              </Button>
             </div>
           </div>
-        </div>
+        </Modal>,
+        document.body
       )}
     </div>
   );
