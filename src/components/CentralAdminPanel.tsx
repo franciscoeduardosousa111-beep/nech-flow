@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import { Badge } from './ui/custom/Badge';
 import { Button } from './ui/custom/Button';
+import { Input } from './ui/custom/Input';
+import { Select } from './ui/custom/Select';
 import { Tabs } from './ui/custom/Tabs';
 import {
   AuthSessionProfile,
@@ -288,10 +290,14 @@ export function CentralAdminPanel({
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [newName, setNewName] = useState('');
   const [newSlug, setNewSlug] = useState('');
-  const [newNiche, setNewNiche] = useState('');
+  const [newVertical, setNewVertical] = useState<ModuloVertical>('odontologia');
+  const [newEnabledModules, setNewEnabledModules] = useState<ModuloVertical[]>(verticals.odontologia.modulos);
   const [newPlan, setNewPlan] = useState<'starter' | 'pro' | 'enterprise'>('starter');
   const [newPresetId, setNewPresetId] = useState(NICHE_PRESETS[0]?.id || '');
+  const [newAdminEmail, setNewAdminEmail] = useState('');
+  const [newAdminName, setNewAdminName] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  const [createdAdminAccess, setCreatedAdminAccess] = useState<{ companyName: string; email: string; password: string } | null>(null);
 
   // Edit company inline state
   const [editingCompany, setEditingCompany] = useState<CentralCompanySummary | null>(null);
@@ -434,6 +440,11 @@ export function CentralAdminPanel({
     loadDemoLeads();
   }, [isConfigured, authAccessToken, isSuperAdmin, useDemoMode]);
 
+  // Limpar o card "Empresa criada" ao trocar de aba
+  useEffect(() => {
+    setCreatedAdminAccess(null);
+  }, [subTab]);
+
   const handleInspectCompany = async (company: CentralCompanySummary) => {
     if (overview?.isDemonstrationData) {
       setSelectedDetail({
@@ -482,6 +493,20 @@ export function CentralAdminPanel({
     setIsSaving(true);
     setErrorMsg(null);
 
+    // Validar módulos: não permitir lista vazia
+    if (newEnabledModules.length === 0) {
+      setErrorMsg('Deixe ao menos um módulo ligado.');
+      setIsSaving(false);
+      return;
+    }
+
+    // Determinar enabled_modules: null se for igual ao padrão do setor, senão a lista
+    const defaultModules = verticals[newVertical].modulos;
+    const isDefaultModules =
+      newEnabledModules.length === defaultModules.length &&
+      defaultModules.every((m) => newEnabledModules.includes(m));
+    const enabled_modules = isDefaultModules ? null : newEnabledModules;
+
     try {
       const res = await fetch('/api/central/companies', {
         method: 'POST',
@@ -491,20 +516,36 @@ export function CentralAdminPanel({
         },
         body: JSON.stringify({
           name: newName,
-          slug: newSlug || undefined,
-          niche: newNiche,
+          vertical: newVertical,
           plan_tier: newPlan,
+          enabled_modules,
+          admin_email: newAdminEmail,
+          admin_name: newAdminName || undefined,
+          slug: newSlug || undefined,
           presetId: newPresetId,
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error || 'Erro ao criar empresa.');
 
+      // Limpar campos do formulário
       setNewName('');
       setNewSlug('');
-      setNewNiche('');
+      setNewVertical('odontologia');
+      setNewEnabledModules(verticals.odontologia.modulos);
+      setNewPlan('starter');
+      setNewPresetId(NICHE_PRESETS[0]?.id || '');
+      setNewAdminEmail('');
+      setNewAdminName('');
       setShowCreateForm(false);
-      setStatusNotice('Empresa criada com sucesso e configurada em modo Trial.');
+
+      // Guardar acesso do admin criado (senha provisória só aparece aqui)
+      setCreatedAdminAccess({
+        companyName: data.company.name,
+        email: data.admin.email,
+        password: data.provisionalPassword,
+      });
+
       await loadOverview();
     } catch (err: any) {
       setErrorMsg(err?.message || 'Falha ao cadastrar empresa.');
@@ -826,89 +867,177 @@ export function CentralAdminPanel({
 
     {/* Create Company Form */}
     {showCreateForm && isConfigured && isSuperAdmin && (
-        <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
-          <h3 className="font-display text-lg font-bold text-gray-900">Nova empresa</h3>
-          <p className="mb-4 text-xs text-gray-500">Cadastre uma empresa cliente com o modelo base e o plano.</p>
+      <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
+        <h3 className="font-display text-lg font-bold text-gray-900">Nova empresa</h3>
+        <p className="mb-4 text-xs text-gray-500">Cadastre uma empresa cliente com o modelo base e o plano.</p>
         <form
           onSubmit={handleCreateCompany}
-          className="grid grid-cols-1 md:grid-cols-5 gap-3 items-end"
+          className="grid grid-cols-1 md:grid-cols-2 gap-4"
         >
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold text-gray-700">Nome da empresa</label>
-            <input
-              type="text"
+          <div className="md:col-span-2">
+            <Input
+              label="Nome da empresa"
               required
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder="Ex: Clínica Sorriso Real"
-              className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm focus:border-indigo-500 focus:outline-none"
+            />
+          </div>
+          <div className="md:col-span-2">
+            <Select
+              label="Setor"
+              value={newVertical}
+              onChange={(e) => {
+                const v = e.target.value as ModuloVertical;
+                setNewVertical(v);
+                setNewEnabledModules(verticals[v].modulos);
+              }}
+              options={verticalList.map((v) => ({ value: v.id, label: v.nome }))}
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-gray-700">Slug (opcional)</label>
-            <input
-              type="text"
+            <Select
+              label="Plano"
+              value={newPlan}
+              onChange={(e) => setNewPlan(e.target.value as 'starter' | 'pro' | 'enterprise')}
+              options={[
+                { value: 'starter', label: 'Starter' },
+                { value: 'pro', label: 'Pro' },
+                { value: 'enterprise', label: 'Enterprise' },
+              ]}
+            />
+          </div>
+          <div className="md:col-span-2">
+            <label className="mb-1.5 block text-xs font-semibold text-gray-700">Módulos ligados</label>
+            <div className="flex flex-wrap gap-2 mb-2">
+              {MODULOS_DISPONIVEIS.map((mod) => (
+                <label key={mod} className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={newEnabledModules.includes(mod)}
+                    onChange={(e) => {
+                      const next = e.target.checked
+                        ? [...newEnabledModules, mod]
+                        : newEnabledModules.filter((m) => m !== mod);
+                      if (next.length > 0) setNewEnabledModules(next);
+                    }}
+                    className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                  />
+                  <span className="text-sm text-gray-700">{ROTULOS_DOS_MODULOS[mod]}</span>
+                </label>
+              ))}
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setNewEnabledModules(verticals[newVertical].modulos)}
+              className="text-xs"
+            >
+              Usar padrão do setor
+            </Button>
+            {newEnabledModules.length === 0 && (
+              <p className="mt-1 text-xs text-red-600">Deixe ao menos um módulo ligado.</p>
+            )}
+          </div>
+          <div className="md:col-span-2">
+            <Input
+              label="E-mail do administrador"
+              type="email"
+              required
+              value={newAdminEmail}
+              onChange={(e) => setNewAdminEmail(e.target.value)}
+              placeholder="admin@empresa.com"
+              hint="Este e-mail será o login do cliente."
+            />
+          </div>
+          <div className="md:col-span-2">
+            <Input
+              label="Nome do administrador (opcional)"
+              value={newAdminName}
+              onChange={(e) => setNewAdminName(e.target.value)}
+              placeholder="Nome do administrador"
+            />
+          </div>
+          <div>
+            <Input
+              label="Slug (opcional)"
               value={newSlug}
               onChange={(e) => setNewSlug(e.target.value)}
               placeholder="clinica-sorriso-real"
-              className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm focus:border-indigo-500 focus:outline-none font-mono"
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-gray-700">Nicho / Segmento</label>
-            <input
-              type="text"
-              required
-              value={newNiche}
-              onChange={(e) => setNewNiche(e.target.value)}
-              placeholder="Ex: Odontologia"
-              className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm focus:border-indigo-500 focus:outline-none"
+            <Select
+              label="Modelo base do atendente"
+              value={newPresetId}
+              onChange={(e) => setNewPresetId(e.target.value)}
+              options={NICHE_PRESETS.map((p) => ({ value: p.id, label: p.nicho.split('&')[0].trim() }))}
             />
           </div>
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold text-gray-700">Modelo Base + Plano</label>
-            <div className="flex gap-1.5">
-              <select
-                value={newPresetId}
-                onChange={(e) => setNewPresetId(e.target.value)}
-                className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm focus:border-indigo-500 focus:outline-none"
-              >
-                {NICHE_PRESETS.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.nicho.split('&')[0].trim()}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={newPlan}
-                onChange={(e) => setNewPlan(e.target.value as any)}
-                className="rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm focus:border-indigo-500 focus:outline-none"
-              >
-                <option value="starter">Starter</option>
-                <option value="pro">Pro</option>
-                <option value="enterprise">Enterprise</option>
-              </select>
-            </div>
-          </div>
-          <div className="flex gap-2">
-            <button
+          <div className="md:col-span-2 flex gap-2">
+            <Button
               type="submit"
-              disabled={isSaving}
-              className="flex-1 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60 cursor-pointer"
+              variant="primary"
+              isLoading={isSaving}
+              disabled={newEnabledModules.length === 0}
+              className="flex-1"
             >
-              {isSaving ? 'Criando...' : 'Cadastrar'}
-            </button>
-            <button
+              Cadastrar
+            </Button>
+            <Button
               type="button"
+              variant="default"
               onClick={() => setShowCreateForm(false)}
-              className="py-2 px-3 rounded-xl border border-gray-200 px-3 py-2.5 text-sm focus:border-indigo-500 focus:outline-none font-semibold text-gray-600 cursor-pointer"
             >
               Cancelar
-            </button>
+            </Button>
           </div>
         </form>
+      </div>
+    )}
+
+    {/* Cartão "Empresa criada" */}
+    {createdAdminAccess && isConfigured && isSuperAdmin && (
+      <div className="rounded-3xl border border-emerald-200 bg-emerald-50 p-6 shadow-sm">
+        <div className="flex items-center gap-2 mb-4">
+          <Badge tone="success">Empresa criada</Badge>
+          <span className="font-semibold text-gray-900">{createdAdminAccess.companyName}</span>
         </div>
-      )}
+        <div className="space-y-2 text-sm">
+          <div>
+            <span className="font-medium text-gray-700">E-mail: </span>
+            <span className="font-mono text-gray-900">{createdAdminAccess.email}</span>
+          </div>
+          <div>
+            <span className="font-medium text-gray-700">Senha provisória: </span>
+            <span className="font-mono text-gray-900 bg-white px-2 py-1 rounded border">{createdAdminAccess.password}</span>
+          </div>
+        </div>
+        <p className="mt-3 text-xs text-amber-700">
+          Esta senha aparece só agora. Envie ao cliente por um canal seguro. Ela é a senha provisória do administrador.
+        </p>
+        <div className="mt-4 flex gap-2">
+          <Button
+            variant="default"
+            size="sm"
+            onClick={() => {
+              navigator.clipboard.writeText(`E-mail: ${createdAdminAccess.email}\nSenha: ${createdAdminAccess.password}`);
+              setStatusNotice('Acesso copiado para a área de transferência.');
+            }}
+          >
+            Copiar acesso
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => setCreatedAdminAccess(null)}
+          >
+            Já anotei
+          </Button>
+        </div>
+      </div>
+    )}
 
       {/* SUBTAB: HEALTH (Always accessible in local dev or SuperAdmin without exposing secrets) */}
       {subTab === 'health' && (

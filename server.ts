@@ -47,6 +47,7 @@ import {
   createCompanyInboxConversation,
   createCompanyPaymentRecordAdmin,
   createCompanySupportRequest,
+  createCompanyWithAdminLogin,
   createCompanyWithDefaultAgent,
   deleteCompanyLead,
   ensureWidgetVisitorConversation,
@@ -1392,14 +1393,15 @@ app.get('/api/central/overview', sameOriginTestGuard, requireAuth, requireSuperA
   }
 });
 
-app.post('/api/central/companies', sameOriginTestGuard, requireAuth, requireSuperAdmin, async (req, res) => {
+app.post('/api/central/companies', sameOriginTestGuard, configRateLimiter, requireAuth, requireSuperAdmin, async (req, res) => {
   try {
-    const created = await createCompanyWithDefaultAgent(
+    const result = await createCompanyWithAdminLogin(
       req.authContext!.actor,
       req.authContext!.accessToken,
       req.body || {}
     );
-    return res.status(201).json({ company: created });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(201).json(result);
   } catch (err: any) {
     return handleTenantRouteError(res, err, 'Erro ao criar empresa.');
   }

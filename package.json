@@ -59,6 +59,7 @@
     "test:platform-shell": "vitest run tests/platformShell.test.tsx",
     "test:platform-companies": "vitest run tests/platformCompanies.test.tsx",
     "test:platform-tabs": "vitest run tests/platformTabs.test.tsx",
+    "test:new-company": "vitest run tests/newCompany.test.ts",
     "test:leads": "vitest run tests/platformLeads.test.ts",
     "test:access": "vitest run tests/access.test.ts",
     "test:session": "vitest run tests/session.test.ts",

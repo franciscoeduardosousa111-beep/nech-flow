@@ -103,8 +103,16 @@ import {
   normalizeTimeValue,
   validateCompanySettingsPatch,
   type CompanySettingsUpdate,
+  COMPANY_VERTICALS,
+  type CompanyVerticalKey,
 } from './companySettings';
 import { validateEnabledModules, type CompanyModuleKey } from './companyModules';
+import {
+  validateNewCompanyInput,
+  generateProvisionalPassword,
+  provisionCompanyWithAdmin,
+  type NewCompanyInput,
+} from './newCompany';
 import { normalizeEnabledModules } from './moduleGuard';
 import { validateModulePricePatch } from './modulePrices';
 import { defaultModulePrices, normalizeModulePriceRows, type ModulePrice } from '../src/lib/modulePricing';
@@ -755,6 +763,8 @@ export async function createCompanyWithDefaultAgent(
     plan_tier?: 'starter' | 'pro' | 'enterprise';
     presetId?: string;
     trial_days?: number;
+    vertical?: CompanyVerticalKey;
+    enabled_modules?: CompanyModuleKey[] | null;
   }
 ): Promise<CompanyRecord> {
   assertSuperAdminActor(actor);
@@ -784,21 +794,25 @@ export async function createCompanyWithDefaultAgent(
   const trialEndsAt =
     trialDays > 0 ? new Date(Date.now() + trialDays * 24 * 60 * 60 * 1000).toISOString() : null;
 
+  const insertData: Record<string, unknown> = {
+    name,
+    slug,
+    niche,
+    status: 'active',
+    plan_tier: planTier,
+    onboarding_status: 'configuring',
+    subscription_status: 'trial',
+    trial_ends_at: trialEndsAt,
+    monthly_ai_requests_limit: planRef.monthly_ai_requests_limit,
+    monthly_tokens_limit: planRef.monthly_tokens_limit,
+    created_by: actor.userId,
+  };
+  if (input.vertical) insertData.vertical = input.vertical;
+  if (input.enabled_modules !== undefined) insertData.enabled_modules = input.enabled_modules;
+
   const { data: company, error: companyErr } = await db
     .from('companies')
-    .insert({
-      name,
-      slug,
-      niche,
-      status: 'active',
-      plan_tier: planTier,
-      onboarding_status: 'configuring',
-      subscription_status: 'trial',
-      trial_ends_at: trialEndsAt,
-      monthly_ai_requests_limit: planRef.monthly_ai_requests_limit,
-      monthly_tokens_limit: planRef.monthly_tokens_limit,
-      created_by: actor.userId,
-    })
+    .insert(insertData)
     .select('*')
     .single();
 
@@ -828,6 +842,103 @@ export async function createCompanyWithDefaultAgent(
   });
 
   return company as CompanyRecord;
+}
+
+export async function createCompanyWithAdminLogin(
+  actor: TenantActor,
+  accessToken: string,
+  rawBody: unknown
+): Promise<{
+  company: { id: string; [key: string]: unknown };
+  admin: { userId: string; email: string; fullName: string };
+  provisionalPassword: string;
+}> {
+  assertSuperAdminActor(actor);
+
+  const validation = validateNewCompanyInput(rawBody);
+  if (!validation.ok) {
+    throw new TenantAccessError(400, validation.code, validation.message);
+  }
+
+  const input = validation.value;
+  const niche = verticals[input.vertical].nome;
+
+  const adminClient = getSupabaseAdminClient();
+
+  const deps = {
+    createAuthUser: async ({ email, password, fullName }: { email: string; password: string; fullName: string }) => {
+      const { data, error } = await adminClient.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+        user_metadata: { full_name: fullName },
+      });
+      if (error) {
+        const message = String(error.message || '');
+        if (error.code === 'email_exists' || message.includes('already') || message.includes('exists')) {
+          const err = new Error('EMAIL_ALREADY_IN_USE');
+          (err as any).code = 'EMAIL_ALREADY_IN_USE';
+          throw err;
+        }
+        throw new TenantAccessError(500, 'AUTH_CREATE_FAILED', 'Falha ao criar usuário de autenticação.');
+      }
+      return { userId: data.user.id };
+    },
+    deleteAuthUser: async (userId: string) => {
+      await adminClient.auth.admin.deleteUser(userId);
+    },
+    createCompany: async (companyInput: NewCompanyInput) => {
+      return createCompanyWithDefaultAgent(actor, accessToken, {
+        name: companyInput.name,
+        slug: companyInput.slug,
+        niche,
+        plan_tier: companyInput.plan_tier,
+        presetId: companyInput.presetId,
+        trial_days: companyInput.trial_days,
+        vertical: companyInput.vertical,
+        enabled_modules: companyInput.enabled_modules,
+      });
+    },
+    deleteCompany: async (companyId: string) => {
+      // Check if agent_configs has ON DELETE CASCADE in migration 001
+      // If it does, deleting companies is enough. Otherwise, delete agent_configs first.
+      // Based on migration 001, agent_configs has company_id with foreign key but no explicit CASCADE shown.
+      // Safe to delete agent_configs first, then companies.
+      await adminClient.from('agent_configs').delete().eq('company_id', companyId);
+      await adminClient.from('companies').delete().eq('id', companyId);
+    },
+    insertProfile: async ({ userId, email, fullName }: { userId: string; email: string; fullName: string }) => {
+      await adminClient.from('platform_profiles').insert({
+        id: userId,
+        email,
+        full_name: fullName,
+        global_role: 'standard_user',
+        is_active: true,
+      });
+    },
+    insertMembership: async ({ companyId, userId }: { companyId: string; userId: string }) => {
+      await adminClient.from('company_members').insert({
+        company_id: companyId,
+        user_id: userId,
+        role: 'company_admin',
+        is_active: true,
+      });
+    },
+    generatePassword: generateProvisionalPassword,
+    log: (event: { code: string; [key: string]: unknown }) => {
+      // Log only IDs and codes, never the password
+      void writeSystemLogIfConfigured({
+        company_id: null,
+        level: 'info',
+        source: 'system',
+        reason_code: event.code,
+        message: `Provisionamento: ${event.code}`,
+        details: event,
+      });
+    },
+  };
+
+  return provisionCompanyWithAdmin(deps, input);
 }
 
 export async function updateCompanyAdmin(
