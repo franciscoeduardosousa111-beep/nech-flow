@@ -1,11 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { Loader2, Save, Search } from 'lucide-react';
+import { Save, Search } from 'lucide-react';
 import type { Appointment, AppointmentStatus, CustomerSummary } from '../../types';
 import { useVertical } from '../../hooks/useVertical';
 import { textosVertical } from '../../lib/verticalText';
 import { APPOINTMENT_STATUS_META, APPOINTMENT_STATUS_ORDER } from '../../lib/appointmentFormat';
 import { addDays, dateInZone, timeInZone, zonedToUtc } from '../../lib/zonedTime';
 import { fetchCustomers } from '../customers/customersApi';
+import { Button } from '../ui/custom/Button';
+import { Input } from '../ui/custom/Input';
+import { Select } from '../ui/custom/Select';
+import { Toggle } from '../ui/custom/Toggle';
 import type { AppointmentWritePayload } from './appointmentsApi';
 
 type FormState = {
@@ -19,9 +23,9 @@ type FormState = {
   allDay: boolean;
 };
 
-const inputClass =
-  'w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500';
-const labelClass = 'block text-xs font-semibold text-gray-700 space-y-1';
+// Área de texto no mesmo desenho do Input do tema (não existe Textarea em ui/custom).
+const textareaClass =
+  'w-full rounded-[12px] border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 transition-colors hover:border-gray-300 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:cursor-not-allowed disabled:opacity-50';
 
 /** "09:00" + 30 -> "09:30" (limitado a 23:59). */
 export function addMinutesToTime(time: string, minutes: number): string {
@@ -91,6 +95,7 @@ export function AppointmentForm({
 }: Props) {
   const { data: vertical } = useVertical();
   const txt = textosVertical(vertical);
+  const notesId = React.useId();
   const [form, setForm] = useState<FormState>(() => {
     const base = toForm(initial, timeZone, defaultDate);
     return !initial && prefill ? { ...base, service: prefill.service, notes: prefill.notes } : base;
@@ -152,107 +157,64 @@ export function AppointmentForm({
       )}
 
       <div className="grid gap-3 md:grid-cols-2">
-        <label className={labelClass}>
-          Data
-          <input
-            type="date"
-            className={inputClass}
-            value={form.date}
-            onChange={(e) => change('date', e.target.value)}
-          />
-        </label>
-        <label className={labelClass}>
-          Início
-          <input
-            type="time"
-            className={inputClass}
-            value={form.start}
-            disabled={form.allDay}
-            onChange={(e) => changeStart(e.target.value)}
-          />
-        </label>
-        <label className={labelClass}>
-          Término
-          <input
-            type="time"
-            className={inputClass}
-            value={form.end}
-            disabled={form.allDay}
-            onChange={(e) => change('end', e.target.value)}
-          />
-        </label>
-        <label className={labelClass}>
-          Dia inteiro
-          <input
-            type="checkbox"
-            checked={form.allDay}
-            onChange={(e) => change('allDay', e.target.checked)}
-          />
-        </label>
+        <Input label="Data" type="date" value={form.date} onChange={(e) => change('date', e.target.value)} />
+        <Input
+          label="Início"
+          type="time"
+          value={form.start}
+          disabled={form.allDay}
+          onChange={(e) => changeStart(e.target.value)}
+        />
+        <Input
+          label="Término"
+          type="time"
+          value={form.end}
+          disabled={form.allDay}
+          onChange={(e) => change('end', e.target.value)}
+        />
+        <div className="flex items-end pb-2">
+          <Toggle label="Dia inteiro" checked={form.allDay} onChange={(checked) => change('allDay', checked)} />
+        </div>
       </div>
 
       <div className="grid gap-3 md:grid-cols-2">
-        <label className={labelClass}>
-          {txt.profissional}
-          <input
-            className={inputClass}
-            value={form.professional}
-            onChange={(e) => change('professional', e.target.value)}
-          />
-        </label>
-        <label className={labelClass}>
-          Serviço ou motivo
-          <input
-            className={inputClass}
-            value={form.service}
-            onChange={(e) => change('service', e.target.value)}
-          />
-        </label>
+        <Input
+          label={txt.profissional}
+          value={form.professional}
+          onChange={(e) => change('professional', e.target.value)}
+        />
+        <Input label="Serviço ou motivo" value={form.service} onChange={(e) => change('service', e.target.value)} />
       </div>
 
       {initial && (
-        <label className={labelClass}>
-          Situação
-          <select
-            className={inputClass}
-            value={form.status}
-            onChange={(e) => change('status', e.target.value as AppointmentStatus)}
-          >
-            {APPOINTMENT_STATUS_ORDER.map((s) => (
-              <option key={s} value={s}>
-                {APPOINTMENT_STATUS_META[s].label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Select
+          label="Situação"
+          className="!appearance-auto !pr-3"
+          value={form.status}
+          options={APPOINTMENT_STATUS_ORDER.map((s) => ({ value: s, label: APPOINTMENT_STATUS_META[s].label }))}
+          onChange={(e) => change('status', e.target.value as AppointmentStatus)}
+        />
       )}
 
-      <label className={labelClass}>
-        Observações internas
+      <div>
+        <label htmlFor={notesId} className="mb-1.5 block text-xs font-medium text-gray-700">
+          Observações internas
+        </label>
         <textarea
-          className={inputClass}
+          id={notesId}
+          className={textareaClass}
           rows={3}
           value={form.notes}
           onChange={(e) => change('notes', e.target.value)}
         />
-      </label>
+      </div>
 
       <div className="flex items-center gap-2">
-        <button
-          type="submit"
-          disabled={saving}
-          className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
-        >
-          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+        <Button variant="primary" type="submit" disabled={saving} isLoading={saving}>
+          {!saving && <Save className="h-4 w-4" />}
           {submitLabel}
-        </button>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-semibold"
-        >
-          Cancelar
-        </button>
+        </Button>
+        <Button onClick={onCancel}>Cancelar</Button>
       </div>
     </form>
   );
@@ -306,39 +268,38 @@ export function CustomerPicker({
 
   if (picked) {
     return (
-      <div className="flex items-center gap-2 text-sm">
-        <span className="font-medium">{picked.name}</span>
-        <button type="button" className="text-xs text-indigo-600" onClick={() => onPick(null)}>
+      <div className="flex flex-wrap items-center gap-2 text-sm text-gray-700">
+        <span>{txt.cliente}:</span>
+        <span className="font-medium text-gray-900">{picked.name}</span>
+        <Button variant="ghost" size="sm" onClick={() => onPick(null)}>
           trocar
-        </button>
+        </Button>
       </div>
     );
   }
 
   return (
     <div className="space-y-2">
-      <label className={labelClass}>
-        {txt.cliente}
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-          <input
-            className={`${inputClass} pl-9`}
-            placeholder={`Buscar ${txt.clienteMin}...`}
-            value={term}
-            onChange={(e) => setTerm(e.target.value)}
-            disabled={disabled}
-          />
-        </div>
-      </label>
+      <div className="relative">
+        <Search className="pointer-events-none absolute bottom-[12px] left-3 z-10 h-4 w-4 text-gray-400" aria-hidden="true" />
+        <Input
+          label={txt.cliente}
+          className="!pl-9"
+          placeholder={`Buscar ${txt.clienteMin}...`}
+          value={term}
+          onChange={(e) => setTerm(e.target.value)}
+          disabled={disabled}
+        />
+      </div>
       {loading && <div className="text-xs text-gray-500">Carregando…</div>}
       {error && <div className="text-xs text-red-600">{error}</div>}
       {!loading && !error && results.length > 0 && (
-        <ul className="max-h-48 overflow-auto rounded-xl border border-gray-200">
+        <ul className="max-h-48 overflow-auto rounded-[12px] border border-gray-200 bg-white">
           {results.map((c) => (
             <li key={c.id}>
               <button
                 type="button"
-                className="w-full px-3 py-2 text-left text-sm hover:bg-gray-50"
+                className="w-full px-3 py-2 text-left text-sm text-gray-900 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500"
                 onClick={() => onPick({ id: c.id, name: c.name })}
               >
                 {c.name}
