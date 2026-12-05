@@ -155,7 +155,10 @@ describe('Etapa 6a-1 - CompanyDashboardPanel.tsx - Cabeçalho e Abas', () => {
   describe('Regra dos hooks - dashTab no topo', () => {
     it('useState do dashTab aparece antes do primeiro "return ("', () => {
       const dashTabIndex = content.indexOf('const [dashTab, setDashTab] = useState');
-      const firstReturnIndex = content.indexOf('return (');
+      // O arquivo tem componentes auxiliares antes; vale o primeiro return DEPOIS do início do painel.
+      const panelStart = content.indexOf('export function CompanyDashboardPanel');
+      expect(panelStart).toBeGreaterThan(0);
+      const firstReturnIndex = content.indexOf('return (', panelStart);
       expect(dashTabIndex).toBeGreaterThan(0);
       expect(firstReturnIndex).toBeGreaterThan(0);
       expect(dashTabIndex).toBeLessThan(firstReturnIndex);

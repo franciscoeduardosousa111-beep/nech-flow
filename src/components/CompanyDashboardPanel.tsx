@@ -294,11 +294,11 @@ export function CompanyDashboardPanel({
   return (
     <div className="space-y-6">
       {/* Cabeçalho da página */}
-      <div>
+      <div className="space-y-4">
         {/* Selo de origem dos dados */}
         <Badge
           tone={isDemoMode ? 'warning' : isAuthenticatedCompany ? 'success' : 'warning'}
-          className="mb-2"
+          className="inline-flex"
         >
           {isDemoMode ? 'Exemplo fictício' : isAuthenticatedCompany ? 'Dados reais' : 'Dados de exemplo'}
         </Badge>
@@ -310,7 +310,7 @@ export function CompanyDashboardPanel({
             + (companyRole ? ` · Seu perfil: ${companyRole}` : '')
           }
           actions={
-            <>
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
                 variant="default"
@@ -331,7 +331,7 @@ export function CompanyDashboardPanel({
                 <Inbox className="h-3.5 w-3.5" />
                 {isDemoMode ? 'Demo: indisponível' : 'Abrir Inbox'}
               </Button>
-            </>
+            </div>
           }
         />
 
@@ -358,7 +358,6 @@ export function CompanyDashboardPanel({
             { id: 'relatorios', label: 'Relatórios' },
             { id: 'tarefas', label: 'Tarefas' },
           ]}
-          withMarginBottom
         />
       </div>
 
@@ -774,7 +773,6 @@ export function CompanyDashboardPanel({
       {/* Indicadores REAIS de financeiro, agenda e clientes: empresa logada, administrador e atendente */}
       {isAuthenticatedCompany && !isReadOnlyRole && authAccessToken && activeCompanyId && (
         <>
-          <PendingList token={authAccessToken} companyId={activeCompanyId} />
           <BusinessIndicators token={authAccessToken} companyId={activeCompanyId} />
         </>
       )}
@@ -891,6 +889,8 @@ export function CompanyDashboardPanel({
               </div>
             </div>
           </div>
+        </>
+      )}
         </>
       )}
 
