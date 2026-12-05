@@ -14,6 +14,7 @@ import { Route as SplatRouteImport } from './routes/$'
 import { Route as AgendaRouteImport } from './routes/agenda'
 import { Route as AjudaRouteImport } from './routes/ajuda'
 import { Route as AjustesRouteImport } from './routes/ajustes'
+import { Route as AtendenteIaRouteImport } from './routes/atendente-ia'
 import { Route as CatalogoRouteImport } from './routes/catalogo'
 import { Route as ContasRouteImport } from './routes/contas'
 import { Route as DemonstracaoRouteImport } from './routes/demonstracao'
@@ -57,6 +58,11 @@ const AjudaRoute = AjudaRouteImport.update({
 const AjustesRoute = AjustesRouteImport.update({
   id: '/ajustes',
   path: '/ajustes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AtendenteIaRoute = AtendenteIaRouteImport.update({
+  id: '/atendente-ia',
+  path: '/atendente-ia',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CatalogoRoute = CatalogoRouteImport.update({
@@ -161,6 +167,7 @@ export interface FileRoutesByFullPath {
   '/agenda': typeof AgendaRoute
   '/ajuda': typeof AjudaRoute
   '/ajustes': typeof AjustesRoute
+  '/atendente-ia': typeof AtendenteIaRoute
   '/catalogo': typeof CatalogoRoute
   '/contas': typeof ContasRoute
   '/demonstracao': typeof DemonstracaoRoute
@@ -187,6 +194,7 @@ export interface FileRoutesByTo {
   '/agenda': typeof AgendaRoute
   '/ajuda': typeof AjudaRoute
   '/ajustes': typeof AjustesRoute
+  '/atendente-ia': typeof AtendenteIaRoute
   '/catalogo': typeof CatalogoRoute
   '/contas': typeof ContasRoute
   '/demonstracao': typeof DemonstracaoRoute
@@ -214,6 +222,7 @@ export interface FileRoutesById {
   '/agenda': typeof AgendaRoute
   '/ajuda': typeof AjudaRoute
   '/ajustes': typeof AjustesRoute
+  '/atendente-ia': typeof AtendenteIaRoute
   '/catalogo': typeof CatalogoRoute
   '/contas': typeof ContasRoute
   '/demonstracao': typeof DemonstracaoRoute
@@ -242,6 +251,7 @@ export interface FileRouteTypes {
     | '/agenda'
     | '/ajuda'
     | '/ajustes'
+    | '/atendente-ia'
     | '/catalogo'
     | '/contas'
     | '/demonstracao'
@@ -268,6 +278,7 @@ export interface FileRouteTypes {
     | '/agenda'
     | '/ajuda'
     | '/ajustes'
+    | '/atendente-ia'
     | '/catalogo'
     | '/contas'
     | '/demonstracao'
@@ -294,6 +305,7 @@ export interface FileRouteTypes {
     | '/agenda'
     | '/ajuda'
     | '/ajustes'
+    | '/atendente-ia'
     | '/catalogo'
     | '/contas'
     | '/demonstracao'
@@ -321,6 +333,7 @@ export interface RootRouteChildren {
   AgendaRoute: typeof AgendaRoute
   AjudaRoute: typeof AjudaRoute
   AjustesRoute: typeof AjustesRoute
+  AtendenteIaRoute: typeof AtendenteIaRoute
   CatalogoRoute: typeof CatalogoRoute
   ContasRoute: typeof ContasRoute
   DemonstracaoRoute: typeof DemonstracaoRoute
@@ -377,6 +390,13 @@ declare module '@tanstack/react-router' {
       path: '/ajustes'
       fullPath: '/ajustes'
       preLoaderRoute: typeof AjustesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/atendente-ia': {
+      id: '/atendente-ia'
+      path: '/atendente-ia'
+      fullPath: '/atendente-ia'
+      preLoaderRoute: typeof AtendenteIaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/catalogo': {
@@ -521,6 +541,7 @@ const rootRouteChildren: RootRouteChildren = {
   AgendaRoute: AgendaRoute,
   AjudaRoute: AjudaRoute,
   AjustesRoute: AjustesRoute,
+  AtendenteIaRoute: AtendenteIaRoute,
   CatalogoRoute: CatalogoRoute,
   ContasRoute: ContasRoute,
   DemonstracaoRoute: DemonstracaoRoute,

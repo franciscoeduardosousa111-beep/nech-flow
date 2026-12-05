@@ -9,6 +9,7 @@ const ROTAS_POR_MODULO: Array<[string, ModuloVertical]> = [
   ['/integracoes', 'mensagens'],
   ['/financeiro', 'financeiro'],
   ['/estoque', 'financeiro'],
+  ['/atendente-ia', 'ia'],
   ['/simulador', 'ia'],
   ['/negocio', 'ia'],
   ['/objecoes', 'ia'],

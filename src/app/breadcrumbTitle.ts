@@ -13,6 +13,7 @@ const TITULOS_FIXOS: Record<string, string> = {
   '/mensagens': 'Mensagens',
   '/financeiro': 'Financeiro',
   '/estoque': 'Estoque',
+  '/atendente-ia': 'Atendente IA',
   '/simulador': 'Atendente IA',
   '/negocio': 'Atendente IA',
   '/objecoes': 'Atendente IA',

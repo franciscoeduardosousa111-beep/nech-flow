@@ -15,6 +15,8 @@ import {
 import { BusinessConfig } from '../types';
 import { buildSystemPrompt } from '../utils/promptGenerator';
 import { WebhookConfigPanel } from './WebhookConfigPanel';
+import { Button } from './ui/custom/Button';
+import { Card } from './ui/custom/Card';
 import { getStoredWebhookConfig } from '../utils/webhookSender';
 
 interface PromptInspectorProps {
@@ -55,7 +57,7 @@ export function PromptInspector({
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="bg-white border border-gray-200 rounded-3xl p-6 shadow-sm">
+      <Card>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-200 pb-4 mb-4">
           <div>
             <h3 className="font-display font-bold text-gray-900 text-lg flex items-center gap-2">
@@ -68,16 +70,10 @@ export function PromptInspector({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              onClick={downloadPromptTxt}
-              className="px-4 py-2.5 rounded-xl bg-white hover:bg-gray-50 text-gray-700 text-sm font-semibold flex items-center gap-2 border border-gray-200 transition-colors"
-            >
+            <Button onClick={downloadPromptTxt}>
               <Download className="w-4 h-4" /> Baixar .txt
-            </button>
-            <button
-              onClick={copyPrompt}
-              className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold flex items-center gap-2 transition-colors"
-            >
+            </Button>
+            <Button variant="primary" onClick={copyPrompt}>
               {copied ? (
                 <>
                   <Check className="w-4 h-4" /> Copiado!
@@ -87,7 +83,7 @@ export function PromptInspector({
                   <Copy className="w-4 h-4" /> Copiar prompt
                 </>
               )}
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -122,7 +118,7 @@ export function PromptInspector({
             </button>
           ))}
         </div>
-      </div>
+      </Card>
 
       {/* Tab: Webhook Configuration Panel */}
       {activeTab === 'webhook' && (
@@ -151,7 +147,7 @@ export function PromptInspector({
       {/* Tab: Integration Guide */}
       {activeTab === 'integracao' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="bg-white border border-gray-200 rounded-3xl p-6 shadow-sm space-y-3">
+          <Card className="space-y-3">
             <h4 className="font-display font-bold text-gray-900 text-sm flex items-center gap-2">
               <Webhook className="w-4 h-4 text-indigo-600" />
               <span>1. Integração no WhatsApp Oficial ou Evolution API</span>
@@ -164,9 +160,9 @@ export function PromptInspector({
               <div>• <strong>Response Format:</strong> JSON Object (para capturar intenção e leads automaticamente)</div>
               <div>• <strong>Segurança (Fase 1):</strong> Restrito ao ambiente de testes via <code>businessId</code> resolvido no servidor</div>
             </div>
-          </div>
+          </Card>
 
-          <div className="bg-white border border-gray-200 rounded-3xl p-6 shadow-sm space-y-3">
+          <Card className="space-y-3">
             <h4 className="font-display font-bold text-gray-900 text-sm flex items-center gap-2">
               <Code2 className="w-4 h-4 text-indigo-600" />
               <span>2. Chamada de API REST (Ambiente de Testes)</span>
@@ -181,7 +177,7 @@ export function PromptInspector({
     ]
   }'`}
             </pre>
-          </div>
+          </Card>
         </div>
       )}
 

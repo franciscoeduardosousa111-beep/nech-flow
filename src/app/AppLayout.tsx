@@ -316,7 +316,7 @@ function buildNav({
           nav.push({
             label: 'Atendente IA',
             to: '/simulador',
-            match: ['/negocio', '/objecoes', '/prompt'],
+            match: ['/atendente-ia', '/negocio', '/objecoes', '/prompt'],
             group: 'Inteligência Artificial',
             icon: <Bot className={iconClass} />,
             locked,
@@ -408,7 +408,7 @@ function buildNav({
       nav.push({
         label: 'Atendente IA',
         to: '/simulador',
-        match: ['/negocio', '/objecoes', '/prompt'],
+        match: ['/atendente-ia', '/negocio', '/objecoes', '/prompt'],
         group: 'Inteligência Artificial',
         icon: <Bot className={iconClass} />,
         locked,

@@ -1,49 +1,40 @@
 import React from 'react';
-import { Link, useRouterState } from '@tanstack/react-router';
+import { useNavigate, useRouterState } from '@tanstack/react-router';
+import { PageHeading } from './ui/custom/PageHeading';
+import { Tabs } from './ui/custom/Tabs';
+import { ASSISTANT_TABS, assistantTabFor, assistantTabPath } from '../app/assistantTabs';
 
-// As quatro telas do Atendente IA continuam sendo rotas próprias; esta barra só liga uma à outra.
-const ASSISTANT_TABS: Array<{ label: string; to: string }> = [
-  { label: 'Simulador', to: '/simulador' },
-  { label: 'Base de conhecimento', to: '/negocio' },
-  { label: 'Quebra de objeções', to: '/objecoes' },
-  { label: 'Prompt e API', to: '/prompt' },
-];
+const TAB_ITEMS = ASSISTANT_TABS.map((tab) => ({ id: tab.id, label: tab.label }));
 
-function isActive(pathname: string, to: string): boolean {
-  const clean = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
-  return clean === to || clean.startsWith(`${to}/`);
-}
-
-/** Cabeçalho "Atendente IA" com as abas, em volta de cada uma das quatro telas. */
+/** Cabeçalho "Atendente IA" com as cinco abas, em volta de cada tela. Cada aba é uma rota própria. */
 export function AssistantShell({ children }: { children: React.ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const navigate = useNavigate();
+  const active = assistantTabFor(pathname);
+
+  const handleChange = (id: string) => {
+    const to = assistantTabPath(id);
+    if (!to || id === active) return;
+    void navigate({ to: to as never });
+  };
 
   return (
     <section className="space-y-5">
-      <div>
-        <p className="text-xs font-medium text-gray-500">Seu atendente, do jeito do seu negócio</p>
-        <h2 className="font-display text-3xl font-bold text-gray-900">Atendente IA</h2>
+      <PageHeading title="Atendente IA" subtitle="Seu atendente, do jeito do seu negócio" />
+
+      <div className="overflow-x-auto">
+        <Tabs
+          items={TAB_ITEMS}
+          activeId={active}
+          onChange={handleChange}
+          ariaLabel="Seções do Atendente IA"
+          className="min-w-max"
+        />
       </div>
 
-      <nav aria-label="Seções do Atendente IA" className="flex flex-wrap gap-1 border-b border-gray-200">
-        {ASSISTANT_TABS.map((tab) => {
-          const active = isActive(pathname, tab.to);
-          return (
-            <Link
-              key={tab.to}
-              to={tab.to as never}
-              aria-current={active ? 'page' : undefined}
-              className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold ${
-                active ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-gray-500 hover:text-gray-800'
-              }`}
-            >
-              {tab.label}
-            </Link>
-          );
-        })}
-      </nav>
-
-      <div>{children}</div>
+      <div role="tabpanel" id={`panel-${active}`} aria-labelledby={`tab-${active}`}>
+        {children}
+      </div>
     </section>
   );
 }
