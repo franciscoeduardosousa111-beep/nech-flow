@@ -7,7 +7,6 @@ import {
   validateEnabledModules,
   type CompanyModuleKey,
 } from './companyModules';
-import { verticals } from '../src/config/verticals';
 
 export interface NewCompanyInput {
   name: string;
@@ -77,7 +76,7 @@ export function validateNewCompanyInput(body: unknown): ValidateNewCompanyInputR
 
   // name
   const nameResult = normalizeName(input.name, 'name', 2, 120);
-  if (!nameResult.ok) return { ok: false, code: nameResult.code, message: nameResult.message };
+  if (nameResult.ok === false) return { ok: false, code: nameResult.code, message: nameResult.message };
 
   // vertical
   const verticalRaw = input.vertical;
@@ -95,25 +94,26 @@ export function validateNewCompanyInput(body: unknown): ValidateNewCompanyInputR
   let slug: string | undefined;
   if ('slug' in input && input.slug !== undefined && input.slug !== null && input.slug !== '') {
     const slugResult = normalizeName(input.slug, 'slug', 2, 60);
-    if (!slugResult.ok) return { ok: false, code: slugResult.code, message: slugResult.message };
+    if (slugResult.ok === false) return { ok: false, code: slugResult.code, message: slugResult.message };
     slug = slugResult.value;
   }
 
   // enabled_modules
-  const modulesResult = validateEnabledModules(input.enabled_modules);
-  if (!modulesResult.ok) return { ok: false, code: modulesResult.code, message: modulesResult.message };
+  // Ausente (undefined) = usar o padrão do setor, igual a null.
+  const modulesResult = validateEnabledModules(input.enabled_modules === undefined ? null : input.enabled_modules);
+  if (modulesResult.ok === false) return { ok: false, code: modulesResult.code, message: modulesResult.message };
   const enabled_modules = modulesResult.value;
 
   // admin_email
   const emailResult = normalizeEmail(input.admin_email);
-  if (!emailResult.ok) return { ok: false, code: emailResult.code, message: emailResult.message };
+  if (emailResult.ok === false) return { ok: false, code: emailResult.code, message: emailResult.message };
 
   // admin_name (opcional)
   let admin_name: string | undefined;
   if ('admin_name' in input && input.admin_name !== undefined && input.admin_name !== null && input.admin_name !== '') {
-    const nameResult = normalizeName(input.admin_name, 'admin_name', 1, 120);
-    if (!nameResult.ok) return { ok: false, code: nameResult.code, message: nameResult.message };
-    admin_name = nameResult.value;
+    const adminNameResult = normalizeName(input.admin_name, 'admin_name', 1, 120);
+    if (adminNameResult.ok === false) return { ok: false, code: adminNameResult.code, message: adminNameResult.message };
+    admin_name = adminNameResult.value;
   }
 
   // presetId (opcional)
@@ -155,31 +155,26 @@ export function validateNewCompanyInput(body: unknown): ValidateNewCompanyInputR
   };
 }
 
+function pick(chars: string): string {
+  return chars[crypto.randomInt(chars.length)];
+}
+
 export function generateProvisionalPassword(): string {
-  const length = PROVISIONAL_PASSWORD_MIN_LENGTH;
-  const bytes = crypto.randomBytes(length);
-  let password = '';
-  let hasUpper = false;
-  let hasLower = false;
-  let hasNumber = false;
-  let hasSymbol = false;
-
-  for (let i = 0; i < length; i++) {
-    const char = PASSWORD_ALPHABET[bytes[i] % PASSWORD_ALPHABET.length];
-    password += char;
-    if (/[A-Z]/.test(char)) hasUpper = true;
-    else if (/[a-z]/.test(char)) hasLower = true;
-    else if (/[0-9]/.test(char)) hasNumber = true;
-    else hasSymbol = true;
+  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const lower = 'abcdefghijkmnpqrstuvwxyz';
+  const digits = '23456789';
+  const symbols = '!@#$%&*?';
+  // Uma de cada classe garantida; o resto sorteado do alfabeto inteiro.
+  const chars = [pick(upper), pick(lower), pick(digits), pick(symbols)];
+  while (chars.length < PROVISIONAL_PASSWORD_MIN_LENGTH) {
+    chars.push(pick(PASSWORD_ALPHABET));
   }
-
-  // Garantir pelo menos um de cada tipo
-  if (!hasUpper) password = 'A' + password.slice(1);
-  if (!hasLower) password = 'a' + password.slice(1);
-  if (!hasNumber) password = '2' + password.slice(1);
-  if (!hasSymbol) password = '!' + password.slice(1);
-
-  return password;
+  // Embaralha (Fisher-Yates com sorteio seguro) para a ordem não ser previsível.
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join('');
 }
 
 export interface ProvisionDeps {

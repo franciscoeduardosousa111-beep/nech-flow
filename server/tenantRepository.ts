@@ -111,9 +111,11 @@ import {
   validateNewCompanyInput,
   generateProvisionalPassword,
   provisionCompanyWithAdmin,
+  ProvisionError,
   type NewCompanyInput,
 } from './newCompany';
 import { normalizeEnabledModules } from './moduleGuard';
+import { verticals } from '../src/config/verticals';
 import { validateModulePricePatch } from './modulePrices';
 import { defaultModulePrices, normalizeModulePriceRows, type ModulePrice } from '../src/lib/modulePricing';
 import {
@@ -856,7 +858,7 @@ export async function createCompanyWithAdminLogin(
   assertSuperAdminActor(actor);
 
   const validation = validateNewCompanyInput(rawBody);
-  if (!validation.ok) {
+  if (validation.ok === false) {
     throw new TenantAccessError(400, validation.code, validation.message);
   }
 
@@ -885,10 +887,12 @@ export async function createCompanyWithAdminLogin(
       return { userId: data.user.id };
     },
     deleteAuthUser: async (userId: string) => {
-      await adminClient.auth.admin.deleteUser(userId);
+      // supabase-js devolve { error } em vez de lançar: é preciso conferir.
+      const { error } = await adminClient.auth.admin.deleteUser(userId);
+      if (error) throw new Error('AUTH_DELETE_FAILED');
     },
     createCompany: async (companyInput: NewCompanyInput) => {
-      return createCompanyWithDefaultAgent(actor, accessToken, {
+      const created = await createCompanyWithDefaultAgent(actor, accessToken, {
         name: companyInput.name,
         slug: companyInput.slug,
         niche,
@@ -898,31 +902,31 @@ export async function createCompanyWithAdminLogin(
         vertical: companyInput.vertical,
         enabled_modules: companyInput.enabled_modules,
       });
+      return { ...created };
     },
     deleteCompany: async (companyId: string) => {
-      // Check if agent_configs has ON DELETE CASCADE in migration 001
-      // If it does, deleting companies is enough. Otherwise, delete agent_configs first.
-      // Based on migration 001, agent_configs has company_id with foreign key but no explicit CASCADE shown.
-      // Safe to delete agent_configs first, then companies.
-      await adminClient.from('agent_configs').delete().eq('company_id', companyId);
-      await adminClient.from('companies').delete().eq('id', companyId);
+      // agent_configs.company_id tem ON DELETE CASCADE (migration 001): apagar a empresa basta.
+      const { error } = await adminClient.from('companies').delete().eq('id', companyId);
+      if (error) throw new Error('COMPANY_DELETE_FAILED');
     },
     insertProfile: async ({ userId, email, fullName }: { userId: string; email: string; fullName: string }) => {
-      await adminClient.from('platform_profiles').insert({
+      const { error } = await adminClient.from('platform_profiles').insert({
         id: userId,
         email,
         full_name: fullName,
         global_role: 'standard_user',
         is_active: true,
       });
+      if (error) throw new Error('PROFILE_INSERT_FAILED');
     },
     insertMembership: async ({ companyId, userId }: { companyId: string; userId: string }) => {
-      await adminClient.from('company_members').insert({
+      const { error } = await adminClient.from('company_members').insert({
         company_id: companyId,
         user_id: userId,
         role: 'company_admin',
         is_active: true,
       });
+      if (error) throw new Error('MEMBERSHIP_INSERT_FAILED');
     },
     generatePassword: generateProvisionalPassword,
     log: (event: { code: string; [key: string]: unknown }) => {
@@ -938,7 +942,15 @@ export async function createCompanyWithAdminLogin(
     },
   };
 
-  return provisionCompanyWithAdmin(deps, input);
+  try {
+    return await provisionCompanyWithAdmin(deps, input);
+  } catch (err) {
+    // Erros já conhecidos (ex.: e-mail em uso) viram resposta clara, não 500 genérico.
+    if (err instanceof ProvisionError) {
+      throw new TenantAccessError(err.statusCode, err.code, err.message);
+    }
+    throw err;
+  }
 }
 
 export async function updateCompanyAdmin(

@@ -39,7 +39,9 @@ import {
   isVerticalKey,
   modulosEfetivos,
   verticals,
+  verticalList,
   type ModuloVertical,
+  type VerticalKey,
 } from '../config/verticals';
 import {
   defaultModulePrices,
@@ -290,7 +292,7 @@ export function CentralAdminPanel({
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [newName, setNewName] = useState('');
   const [newSlug, setNewSlug] = useState('');
-  const [newVertical, setNewVertical] = useState<ModuloVertical>('odontologia');
+  const [newVertical, setNewVertical] = useState<VerticalKey>('odontologia');
   const [newEnabledModules, setNewEnabledModules] = useState<ModuloVertical[]>(verticals.odontologia.modulos);
   const [newPlan, setNewPlan] = useState<'starter' | 'pro' | 'enterprise'>('starter');
   const [newPresetId, setNewPresetId] = useState(NICHE_PRESETS[0]?.id || '');
@@ -888,7 +890,7 @@ export function CentralAdminPanel({
               label="Setor"
               value={newVertical}
               onChange={(e) => {
-                const v = e.target.value as ModuloVertical;
+                const v = e.target.value as VerticalKey;
                 setNewVertical(v);
                 setNewEnabledModules(verticals[v].modulos);
               }}

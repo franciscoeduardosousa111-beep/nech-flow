@@ -1,5 +1,5 @@
-import { readFileSync } from 'fs';
-import { resolve } from 'path';
+import { readFileSync, readdirSync } from 'fs';
+import { resolve, join } from 'path';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   validateNewCompanyInput,
@@ -44,7 +44,7 @@ describe('Etapa 5b — newCompany.ts', () => {
         admin_email: 'test@test.com',
       });
       expect(result.ok).toBe(false);
-      if (!result.ok) expect(result.code).toBe('INVALID_FIELD');
+      if (result.ok === false) expect(result.code).toBe('INVALID_FIELD');
     });
 
     it('recusa setor desconhecido', () => {
@@ -54,7 +54,7 @@ describe('Etapa 5b — newCompany.ts', () => {
         admin_email: 'test@test.com',
       });
       expect(result.ok).toBe(false);
-      if (!result.ok) expect(result.code).toBe('INVALID_VERTICAL');
+      if (result.ok === false) expect(result.code).toBe('INVALID_VERTICAL');
     });
 
     it('recusa plano inválido (usa padrão starter)', () => {
@@ -75,7 +75,7 @@ describe('Etapa 5b — newCompany.ts', () => {
         admin_email: 'invalido',
       });
       expect(result.ok).toBe(false);
-      if (!result.ok) expect(result.code).toBe('INVALID_EMAIL');
+      if (result.ok === false) expect(result.code).toBe('INVALID_EMAIL');
     });
 
     it('recusa e-mail vazio', () => {
@@ -85,7 +85,7 @@ describe('Etapa 5b — newCompany.ts', () => {
         admin_email: '',
       });
       expect(result.ok).toBe(false);
-      if (!result.ok) expect(result.code).toBe('INVALID_EMAIL');
+      if (result.ok === false) expect(result.code).toBe('INVALID_EMAIL');
     });
 
     it('recusa e-mail muito longo', () => {
@@ -96,7 +96,7 @@ describe('Etapa 5b — newCompany.ts', () => {
         admin_email: longEmail,
       });
       expect(result.ok).toBe(false);
-      if (!result.ok) expect(result.code).toBe('INVALID_EMAIL');
+      if (result.ok === false) expect(result.code).toBe('INVALID_EMAIL');
     });
 
     it('recusa enabled_modules com módulo desconhecido', () => {
@@ -107,7 +107,7 @@ describe('Etapa 5b — newCompany.ts', () => {
         enabled_modules: ['modulo_inexistente'],
       });
       expect(result.ok).toBe(false);
-      if (!result.ok) expect(result.code).toBe('INVALID_MODULES');
+      if (result.ok === false) expect(result.code).toBe('INVALID_MODULES');
     });
 
     it('recusa enabled_modules com lista vazia', () => {
@@ -118,7 +118,7 @@ describe('Etapa 5b — newCompany.ts', () => {
         enabled_modules: [],
       });
       expect(result.ok).toBe(false);
-      if (!result.ok) expect(result.code).toBe('INVALID_MODULES');
+      if (result.ok === false) expect(result.code).toBe('INVALID_MODULES');
     });
 
     it('aceita enabled_modules: null', () => {
@@ -399,9 +399,30 @@ describe('Etapa 5b — newCompany.ts', () => {
       expect(newCompanyTs).not.toContain('VITE_');
     });
 
-    it('src/ NÃO contém SUPABASE_SERVICE_ROLE_KEY (recursivo)', () => {
-      // Verificar apenas o arquivo CentralAdminPanel.tsx como amostra representativa
-      expect(centralAdminPanelTsx).not.toContain('SUPABASE_SERVICE_ROLE_KEY');
+    it('src/ não lê a chave de serviço (só cita o NOME da variável em avisos de configuração)', () => {
+      const walk = (dir: string): string[] =>
+        readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+          e.isDirectory() ? walk(join(dir, e.name)) : /\.(ts|tsx)$/.test(e.name) ? [join(dir, e.name)] : []
+        );
+      for (const file of walk('src')) {
+        const text = readFileSync(file, 'utf-8');
+        expect(text, file).not.toMatch(/process\.env\.SUPABASE_SERVICE_ROLE_KEY/);
+        expect(text, file).not.toMatch(/import\.meta\.env\.[A-Z_]*SERVICE_ROLE/);
+        expect(text, file).not.toMatch(/VITE_[A-Z_]*SERVICE_ROLE/);
+      }
+    });
+
+    it('tenantRepository confere o { error } do Supabase em cada gravação do provisionamento e traduz ProvisionError', () => {
+      const repo = tenantRepositoryTs;
+      const start = repo.indexOf('export async function createCompanyWithAdminLogin');
+      const end = repo.indexOf('export async function updateCompanyAdmin');
+      const block = repo.slice(start, end);
+      expect(block).toContain("throw new Error('PROFILE_INSERT_FAILED')");
+      expect(block).toContain("throw new Error('MEMBERSHIP_INSERT_FAILED')");
+      expect(block).toContain("throw new Error('COMPANY_DELETE_FAILED')");
+      expect(block).toContain("throw new Error('AUTH_DELETE_FAILED')");
+      expect(block).toContain('err instanceof ProvisionError');
+      expect(repo).toMatch(/import \{ verticals \} from '\.\.\/src\/config\/verticals'/);
     });
 
     it('CentralAdminPanel.tsx contém handleCreateCompany, {/* Create Company Form */}, Nova Empresa, admin_email, Já anotei, Copiar acesso, Esta senha aparece só agora', () => {
