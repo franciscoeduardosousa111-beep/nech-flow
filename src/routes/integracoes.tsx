@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useSession } from '../app/SessionProvider';
-import { WidgetChannelPanel } from '../components/WidgetChannelPanel';
+import { ChannelsPanel } from '../components/ChannelsPanel';
 
 export const Route = createFileRoute('/integracoes')({
   component: Page,
@@ -50,7 +50,7 @@ function Page() {
   } = useSession();
 
   return (
-    <WidgetChannelPanel
+    <ChannelsPanel
       businessConfig={activeBusinessConfig}
       authAccessToken={isAuthenticatedWorkspace ? authAccessToken : null}
       activeCompanyId={isAuthenticatedWorkspace ? activeCompanyId : null}

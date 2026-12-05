@@ -13,7 +13,7 @@ const ORDEM_FIXA: Record<string, number> = {
   '/financeiro': 6,          // Financeiro
   '/estoque': 7,             // Estoque
   '/simulador': 8,           // Atendente IA
-  '/integracoes': 9,         // Widget do site
+  '/integracoes': 9,         // Canais e integrações
   '/ajustes': 10,            // Ajustes
   '/plataforma': 11,         // Plataforma
   '/ajuda': 12,              // Ajuda

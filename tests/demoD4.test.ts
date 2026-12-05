@@ -163,8 +163,9 @@ describe('Etapa D4 - AppLayout.tsx: fonte usa modulosDoMenuNaDemo', () => {
     expect(financeiroBlock).toContain('locked');
   });
 
-  it('Widget do site continua com !isDemoDiagnostico', () => {
-    expect(content).toContain('Widget do site');
+  it('Canais e integrações (antigo Widget do site) continua com !isDemoDiagnostico', () => {
+    // Etapa 6i: o item do menu foi renomeado de "Widget do site" para "Canais e integrações".
+    expect(content).toContain("label: 'Canais e integrações', to: '/integracoes'");
     expect(content).toContain('!isDemoDiagnostico');
   });
 

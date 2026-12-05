@@ -81,7 +81,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: 'Widget do site',
     summary: 'Coloca o atendente em qualquer site com um código de instalação.',
     steps: [
-      'Clique em "Copiar código" na tela Widget do site.',
+      'Clique em "Copiar código" na tela Canais e integrações, aba Site.',
       'No painel do seu site (WordPress, Wix, Shopify, Nuvemshop ou HTML), cole o código antes da tag </body>.',
       'Gerar um novo identificador público invalida o código anterior. Faça isso só se precisar e depois atualize o código no site.',
     ],
@@ -220,7 +220,7 @@ export const HELP_FAQS: HelpFaq[] = [
   {
     id: 'faq-widget-parou',
     question: 'Gerei um novo identificador do widget e o site parou de responder.',
-    answer: 'Gerar um novo identificador invalida o código antigo. Copie o código novo em Widget do site e cole de novo no seu site.',
+    answer: 'Gerar um novo identificador invalida o código antigo. Copie o código novo em Canais e integrações (aba Site) e cole de novo no seu site.',
     audience: 'all',
   },
   {

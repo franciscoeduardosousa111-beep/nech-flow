@@ -14,6 +14,54 @@ import {
   Lock,
 } from 'lucide-react';
 import { BusinessConfig, WebWidgetAppearanceConfig, WebWidgetChannelView } from '../types';
+import { Badge } from './ui/custom/Badge';
+import { Button } from './ui/custom/Button';
+import { Card } from './ui/custom/Card';
+import { Input } from './ui/custom/Input';
+import { Select } from './ui/custom/Select';
+import { Toggle } from './ui/custom/Toggle';
+
+// Campo bloqueado (perfil sem permissão) continua legível.
+const READONLY_CLASS = 'disabled:!opacity-100 disabled:!bg-gray-100 disabled:!text-gray-500 disabled:cursor-not-allowed';
+
+function TextAreaField({
+  label,
+  value,
+  onChange,
+  disabled,
+  rows,
+  maxLength,
+  placeholder,
+  mono,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  disabled?: boolean;
+  rows: number;
+  maxLength?: number;
+  placeholder?: string;
+  mono?: boolean;
+}) {
+  const id = React.useId();
+  return (
+    <div className="w-full">
+      <label htmlFor={id} className="mb-1.5 block text-xs font-medium text-gray-700">
+        {label}
+      </label>
+      <textarea
+        id={id}
+        rows={rows}
+        maxLength={maxLength}
+        value={value}
+        placeholder={placeholder}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+        className={`w-full rounded-[12px] border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition-colors hover:border-gray-300 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 ${mono ? 'font-mono' : ''} ${READONLY_CLASS}`}
+      />
+    </div>
+  );
+}
 
 interface WidgetChannelPanelProps {
   businessConfig: BusinessConfig;
@@ -177,16 +225,12 @@ export function WidgetChannelPanel({
     }
   };
 
+  const safeColor = /^#[0-9a-fA-F]{6}$/.test(config.primaryColor) ? config.primaryColor : '#4F46E5';
+
   return (
     <div className="space-y-5">
-      {/* Cabeçalho da página */}
-      <div>
-        <p className="text-xs font-medium text-gray-500">Seu atendente, dentro do seu site</p>
-        <h2 className="font-display text-3xl font-bold text-gray-900">Widget do site</h2>
-      </div>
-
       {/* Estado do canal */}
-      <div className="bg-white border border-gray-200 rounded-3xl p-6 shadow-sm">
+      <Card>
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
@@ -194,15 +238,7 @@ export function WidgetChannelPanel({
               <h3 className="font-display text-lg font-bold text-gray-900">
                 Chat de atendimento para o site
               </h3>
-              <span
-                className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
-                  isEnabled
-                    ? 'bg-emerald-100 text-emerald-700'
-                    : 'bg-gray-200 text-gray-600'
-                }`}
-              >
-                {isEnabled ? 'Ativo' : 'Desativado'}
-              </span>
+              <Badge tone={isEnabled ? 'success' : 'muted'}>{isEnabled ? 'Ativo' : 'Desativado'}</Badge>
             </div>
             <p className="text-xs text-gray-500 mt-1">
               Coloque o atendente da <strong>{businessConfig.nomeEmpresa}</strong> em qualquer site com um código público e isolado. As conversas chegam na tela Mensagens.
@@ -215,7 +251,7 @@ export function WidgetChannelPanel({
                 href={`/widget-test.html?widgetId=${encodeURIComponent(widgetId)}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-4 py-2.5 rounded-xl bg-white hover:bg-gray-50 text-gray-700 text-sm font-semibold flex items-center gap-2 border border-gray-200 transition-colors"
+                className="inline-flex items-center justify-center gap-2 min-h-[38px] px-4 py-[9px] rounded-[12px] bg-gray-100 hover:bg-gray-200 text-gray-900 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
               >
                 <ExternalLink className="w-4 h-4" />
                 <span>Abrir página de teste</span>
@@ -224,7 +260,7 @@ export function WidgetChannelPanel({
           </div>
         </div>
 
-        {/* Honest environment readiness notice */}
+        {/* Aviso honesto sobre o ambiente */}
         <div
           className={`mt-4 p-3.5 rounded-2xl border text-xs flex items-start gap-2.5 ${
             isAuthenticatedWorkspace
@@ -259,94 +295,76 @@ export function WidgetChannelPanel({
             </span>
           </div>
         )}
-      </div>
+      </Card>
 
       {errorMsg && (
-        <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 font-medium">
+        <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 font-medium">
           {errorMsg}
         </div>
       )}
 
       {successMsg && (
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800 font-medium">
+        <div role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800 font-medium">
           {successMsg}
         </div>
       )}
 
       {loading ? (
-        <div className="bg-white border border-gray-200 rounded-3xl p-8 text-center text-sm text-gray-500">
+        <Card className="!p-8 text-center text-sm text-gray-500">
           Carregando as configurações do widget...
-        </div>
+        </Card>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Left: Configuration & Installation */}
+          {/* Esquerda: configuração e instalação */}
           <div className="lg:col-span-7 space-y-5">
-            {/* Public ID & Activation */}
-            <div className="bg-white border border-gray-200 rounded-3xl p-6 shadow-sm space-y-4">
+            {/* Identificação e segurança */}
+            <Card className="space-y-4">
               <div className="flex items-center justify-between gap-3 border-b border-gray-100 pb-3">
                 <h3 className="font-display text-base font-bold text-gray-900 flex items-center gap-2">
                   <Power className="w-4 h-4 text-indigo-600" />
                   <span>Identificação e segurança</span>
                 </h3>
-                <label className="inline-flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={isEnabled}
-                    disabled={!isAdminRole}
-                    onChange={(e) => setIsEnabled(e.target.checked)}
-                    className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
-                  />
-                  <span className="text-xs font-semibold text-gray-700">Widget habilitado</span>
-                </label>
+                <Toggle label="Widget habilitado" checked={isEnabled} disabled={!isAdminRole} onChange={setIsEnabled} />
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1.5">
-                  Identificador público do widget (não contém segredos)
-                </label>
-                <div className="flex items-center gap-2">
-                  <input
+              <div className="flex items-end gap-2">
+                <div className="flex-1">
+                  <Input
+                    label="Identificador público do widget (não contém segredos)"
                     type="text"
                     readOnly
                     value={widgetId || 'Será gerado ao salvar'}
-                    className="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2.5 text-sm font-mono text-gray-800"
+                    className="font-mono"
                   />
-                  {widgetId && (
-                    <button
-                      type="button"
-                      onClick={() => copyText(widgetId, 'id')}
-                      className="px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-sm font-semibold text-gray-700 flex items-center gap-1.5"
-                    >
-                      {copiedId ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
-                      <span>{copiedId ? 'Copiado' : 'Copiar'}</span>
-                    </button>
-                  )}
-                  {isAuthenticatedWorkspace && isAdminRole && widgetId && (
-                    <button
-                      type="button"
-                      onClick={() => handleSave(true)}
-                      disabled={saving}
-                      title="Gerar novo identificador público (invalida o código anterior)"
-                      className="px-3.5 py-2.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-sm font-semibold text-amber-800 flex items-center gap-1.5"
-                    >
-                      <RefreshCw className="w-4 h-4" />
-                      <span>Rotacionar ID</span>
-                    </button>
-                  )}
                 </div>
+                {widgetId && (
+                  <Button onClick={() => copyText(widgetId, 'id')} className="!min-h-[40px]">
+                    {copiedId ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+                    <span>{copiedId ? 'Copiado' : 'Copiar'}</span>
+                  </Button>
+                )}
+                {isAuthenticatedWorkspace && isAdminRole && widgetId && (
+                  <Button
+                    onClick={() => handleSave(true)}
+                    disabled={saving}
+                    title="Gerar novo identificador público (invalida o código anterior)"
+                    className="!min-h-[40px] !bg-amber-50 !text-amber-800 border border-amber-200 hover:!bg-amber-100"
+                  >
+                    <RefreshCw className="w-4 h-4" />
+                    <span>Rotacionar ID</span>
+                  </Button>
+                )}
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1.5">
-                  Domínios autorizados (um por linha; sites fora da lista são bloqueados)
-                </label>
-                <textarea
+                <TextAreaField
+                  label="Domínios autorizados (um por linha; sites fora da lista são bloqueados)"
                   rows={3}
+                  mono
                   value={allowedOriginsText}
                   disabled={!isAdminRole}
-                  onChange={(e) => setAllowedOriginsText(e.target.value)}
+                  onChange={setAllowedOriginsText}
                   placeholder={'https://www.suaempresa.com.br\nhttps://suaempresa.com.br'}
-                  className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm font-mono text-gray-800 focus:outline-none focus:border-indigo-500 disabled:bg-gray-50"
                 />
                 <p className="text-[11px] text-gray-500 mt-1">
                   Informe só domínios reais do cliente, sem curingas <code>*</code>. O servidor bloqueia sozinho os sites que não estiverem na lista.
@@ -367,10 +385,10 @@ export function WidgetChannelPanel({
                   Permitir testes na página de demonstração deste servidor Nech Flow (desmarque para restringir só aos domínios listados acima).
                 </span>
               </label>
-            </div>
+            </Card>
 
-            {/* Appearance & Welcome Message */}
-            <div className="bg-white border border-gray-200 rounded-3xl p-6 shadow-sm space-y-4">
+            {/* Aparência e mensagem inicial */}
+            <Card className="space-y-4">
               <div className="border-b border-gray-100 pb-3">
                 <h3 className="font-display text-base font-bold text-gray-900 flex items-center gap-2">
                   <Palette className="w-4 h-4 text-indigo-600" />
@@ -379,135 +397,106 @@ export function WidgetChannelPanel({
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1.5">
-                    Título no widget
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={80}
-                    disabled={!isAdminRole}
-                    value={config.title}
-                    onChange={(e) => setConfig((p) => ({ ...p, title: e.target.value }))}
-                    className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:border-indigo-500 disabled:bg-gray-50"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1.5">
-                    Subtítulo
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={80}
-                    disabled={!isAdminRole}
-                    value={config.subtitle}
-                    onChange={(e) => setConfig((p) => ({ ...p, subtitle: e.target.value }))}
-                    className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:border-indigo-500 disabled:bg-gray-50"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1.5">
-                  Mensagem inicial de boas-vindas
-                </label>
-                <textarea
-                  rows={2}
-                  maxLength={400}
+                <Input
+                  label="Título no widget"
+                  type="text"
+                  maxLength={80}
                   disabled={!isAdminRole}
-                  value={config.welcomeMessage}
-                  onChange={(e) => setConfig((p) => ({ ...p, welcomeMessage: e.target.value }))}
-                  className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:border-indigo-500 disabled:bg-gray-50"
+                  value={config.title}
+                  onChange={(e) => setConfig((p) => ({ ...p, title: e.target.value }))}
+                  className={READONLY_CLASS}
+                />
+                <Input
+                  label="Subtítulo"
+                  type="text"
+                  maxLength={80}
+                  disabled={!isAdminRole}
+                  value={config.subtitle}
+                  onChange={(e) => setConfig((p) => ({ ...p, subtitle: e.target.value }))}
+                  className={READONLY_CLASS}
                 />
               </div>
 
+              <TextAreaField
+                label="Mensagem inicial de boas-vindas"
+                rows={2}
+                maxLength={400}
+                disabled={!isAdminRole}
+                value={config.welcomeMessage}
+                onChange={(v) => setConfig((p) => ({ ...p, welcomeMessage: v }))}
+              />
+
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1.5">
-                    Cor principal
-                  </label>
+                  <span className="mb-1.5 block text-xs font-medium text-gray-700">Cor principal</span>
                   <div className="flex items-center gap-2">
                     <input
                       type="color"
+                      aria-label="Escolher a cor principal"
                       disabled={!isAdminRole}
                       value={config.primaryColor}
                       onChange={(e) => setConfig((p) => ({ ...p, primaryColor: e.target.value }))}
-                      className="w-11 h-11 rounded-xl border border-gray-200 cursor-pointer p-1 bg-white"
+                      className="w-11 h-10 shrink-0 rounded-[12px] border border-gray-200 cursor-pointer p-1 bg-white disabled:cursor-not-allowed"
                     />
-                    <input
+                    <Input
                       type="text"
+                      aria-label="Cor principal em código"
                       maxLength={7}
                       disabled={!isAdminRole}
                       value={config.primaryColor}
                       onChange={(e) => setConfig((p) => ({ ...p, primaryColor: e.target.value }))}
-                      className="flex-1 border border-gray-200 rounded-xl px-3 py-2.5 text-sm font-mono text-gray-800 disabled:bg-gray-50"
+                      className={`font-mono ${READONLY_CLASS}`}
                     />
                   </div>
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1.5">
-                    Posição na tela
-                  </label>
-                  <select
-                    disabled={!isAdminRole}
-                    value={config.position}
-                    onChange={(e) =>
-                      setConfig((p) => ({
-                        ...p,
-                        position: e.target.value === 'bottom-left' ? 'bottom-left' : 'bottom-right',
-                      }))
-                    }
-                    className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-800 bg-white disabled:bg-gray-50"
-                  >
-                    <option value="bottom-right">Canto inferior direito</option>
-                    <option value="bottom-left">Canto inferior esquerdo</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1.5">
-                    Texto do campo
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={100}
-                    disabled={!isAdminRole}
-                    value={config.placeholder}
-                    onChange={(e) => setConfig((p) => ({ ...p, placeholder: e.target.value }))}
-                    className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm text-gray-800 disabled:bg-gray-50"
-                  />
-                </div>
+                <Select
+                  label="Posição na tela"
+                  disabled={!isAdminRole}
+                  value={config.position}
+                  onChange={(e) =>
+                    setConfig((p) => ({
+                      ...p,
+                      position: e.target.value === 'bottom-left' ? 'bottom-left' : 'bottom-right',
+                    }))
+                  }
+                  options={[
+                    { value: 'bottom-right', label: 'Canto inferior direito' },
+                    { value: 'bottom-left', label: 'Canto inferior esquerdo' },
+                  ]}
+                  className={`!appearance-auto !pr-3 ${READONLY_CLASS}`}
+                />
+                <Input
+                  label="Texto do campo"
+                  type="text"
+                  maxLength={100}
+                  disabled={!isAdminRole}
+                  value={config.placeholder}
+                  onChange={(e) => setConfig((p) => ({ ...p, placeholder: e.target.value }))}
+                  className={READONLY_CLASS}
+                />
               </div>
 
               {isAdminRole && (
                 <div className="pt-2 flex justify-end">
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => handleSave(false)}
-                    className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-sm font-semibold transition-colors cursor-pointer"
-                  >
+                  <Button variant="primary" disabled={saving} onClick={() => handleSave(false)}>
                     {saving ? 'Salvando...' : 'Salvar configurações do widget'}
-                  </button>
+                  </Button>
                 </div>
               )}
-            </div>
+            </Card>
 
-            {/* Installation Snippet */}
-            <div className="bg-white border border-gray-200 rounded-3xl p-6 shadow-sm space-y-3">
+            {/* Código de instalação */}
+            <Card className="space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <h3 className="font-display text-base font-bold text-gray-900 flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-indigo-600" />
                   <span>Código de instalação</span>
                 </h3>
                 {widgetId && (
-                  <button
-                    type="button"
-                    onClick={() => copyText(installSnippet, 'snippet')}
-                    className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold flex items-center gap-2 cursor-pointer shrink-0"
-                  >
+                  <Button variant="primary" onClick={() => copyText(installSnippet, 'snippet')} className="shrink-0">
                     {copiedSnippet ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                     <span>{copiedSnippet ? 'Código copiado!' : 'Copiar código'}</span>
-                  </button>
+                  </Button>
                 )}
               </div>
 
@@ -521,21 +510,19 @@ export function WidgetChannelPanel({
                 <p>2. No painel do site (WordPress, Wix, Shopify, Nuvemshop ou HTML), cole o código antes da tag <code>&lt;/body&gt;</code>.</p>
                 <p>3. Certifique-se de que o domínio do site esteja listado em <strong>Domínios autorizados</strong> acima.</p>
               </div>
-            </div>
+            </Card>
           </div>
 
-          {/* Right: Visual Preview Card */}
+          {/* Direita: prévia do widget */}
           <div className="lg:col-span-5">
-            <div className="bg-white border border-gray-200 rounded-3xl p-6 shadow-sm sticky top-24 space-y-4">
+            <Card className="sticky top-24 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="font-display text-base font-bold text-gray-900 flex items-center gap-2">
                   <MessageSquare className="w-4 h-4 text-indigo-600" />
                   <span>Prévia do widget</span>
                 </h3>
                 <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
-                    Conversa de exemplo
-                  </span>
+                  <Badge tone="warning">Conversa de exemplo</Badge>
                   <span className="text-[11px] text-gray-500">
                     {config.position === 'bottom-left' ? 'Esquerda' : 'Direita'}
                   </span>
@@ -546,7 +533,7 @@ export function WidgetChannelPanel({
                 <div className="w-full max-w-[340px] bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden">
                   <div
                     className="px-4 py-3 text-white flex items-center justify-between"
-                    style={{ backgroundColor: /^#[0-9a-fA-F]{6}$/.test(config.primaryColor) ? config.primaryColor : '#4F46E5' }}
+                    style={{ backgroundColor: safeColor }}
                   >
                     <div>
                       <div className="text-xs font-bold">{config.title || businessConfig.nomeEmpresa}</div>
@@ -561,7 +548,7 @@ export function WidgetChannelPanel({
                     </div>
                     <div
                       className="text-white rounded-xl rounded-br-sm p-2.5 text-xs max-w-[80%] ml-auto"
-                      style={{ backgroundColor: /^#[0-9a-fA-F]{6}$/.test(config.primaryColor) ? config.primaryColor : '#4F46E5' }}
+                      style={{ backgroundColor: safeColor }}
                     >
                       Olá! Gostaria de informações e valores.
                     </div>
@@ -576,7 +563,7 @@ export function WidgetChannelPanel({
                     </div>
                     <div
                       className="px-3 py-1.5 rounded-lg text-[11px] font-bold text-white"
-                      style={{ backgroundColor: /^#[0-9a-fA-F]{6}$/.test(config.primaryColor) ? config.primaryColor : '#4F46E5' }}
+                      style={{ backgroundColor: safeColor }}
                     >
                       Enviar
                     </div>
@@ -590,7 +577,7 @@ export function WidgetChannelPanel({
                 >
                   <div
                     className="w-12 h-12 rounded-full text-white flex items-center justify-center shadow-lg text-lg"
-                    style={{ backgroundColor: /^#[0-9a-fA-F]{6}$/.test(config.primaryColor) ? config.primaryColor : '#4F46E5' }}
+                    style={{ backgroundColor: safeColor }}
                   >
                     💬
                   </div>
@@ -601,7 +588,7 @@ export function WidgetChannelPanel({
                 <p>• Prompts internos, regras de vendas e chaves de API ficam só no servidor.</p>
                 <p>• Todas as conversas entram automaticamente na tela <strong>Mensagens</strong>, com opção de pausar a IA.</p>
               </div>
-            </div>
+            </Card>
           </div>
         </div>
       )}

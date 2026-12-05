@@ -326,7 +326,7 @@ function buildNav({
       }
     }
 
-    // Widget do site, Plataforma, Ajustes continuam escondidos na demo
+    // Canais e integrações, Plataforma, Ajustes continuam escondidos na demo
   } else {
     // ========== EMPRESA REAL / SANDBOX SEM DIAGNÓSTICO ==========
     // Determina quais módulos estão bloqueados (apenas no modo demo - mas aqui não é demo)
@@ -415,9 +415,9 @@ function buildNav({
       });
     }
 
-    // Widget do site
+    // Canais e integrações (antes "Widget do site")
     if (temModulo(verticalData, 'mensagens') && !isDemoDiagnostico) {
-      nav.push({ label: 'Widget do site', to: '/integracoes', group: 'Configurações', icon: <Plug className={iconClass} /> });
+      nav.push({ label: 'Canais e integrações', to: '/integracoes', group: 'Configurações', icon: <Plug className={iconClass} /> });
     }
 
     // Plataforma (superadmin)

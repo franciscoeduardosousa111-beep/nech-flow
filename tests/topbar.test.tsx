@@ -18,7 +18,7 @@ describe('Etapa 3b - título do caminho (breadcrumb)', () => {
     expect(tituloDaRota('/mensagens', rotulos)).toBe('Mensagens');
     expect(tituloDaRota('/financeiro', rotulos)).toBe('Financeiro');
     expect(tituloDaRota('/estoque', rotulos)).toBe('Estoque');
-    expect(tituloDaRota('/integracoes', rotulos)).toBe('Widget do site');
+    expect(tituloDaRota('/integracoes', rotulos)).toBe('Canais e integrações');
     expect(tituloDaRota('/ajuda', rotulos)).toBe('Ajuda');
     expect(tituloDaRota('/plataforma', rotulos)).toBe('Plataforma');
   });

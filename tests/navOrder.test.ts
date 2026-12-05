@@ -12,7 +12,7 @@ describe('ordenarMenu', () => {
     { label: 'Financeiro', to: '/financeiro', group: 'Gestão' },
     { label: 'Estoque', to: '/estoque', group: 'Gestão' },
     { label: 'Atendente IA', to: '/simulador', group: 'Inteligência Artificial' },
-    { label: 'Widget do site', to: '/integracoes', group: 'Configurações' },
+    { label: 'Canais e integrações', to: '/integracoes', group: 'Configurações' },
     { label: 'Ajustes', to: '/ajustes', group: 'Configurações' },
     { label: 'Plataforma', to: '/plataforma', group: 'Plataforma' },
     { label: 'Ajuda', to: '/ajuda', group: 'Conta' },
