@@ -15,16 +15,35 @@ interface ModalProps {
   closeOnEscape?: boolean;
 }
 
+// Elementos que recebem foco pelo teclado (desabilitados ficam de fora).
+const FOCUSABLE_SELECTOR = [
+  'button:not(:disabled)',
+  '[href]',
+  'input:not(:disabled):not([type="hidden"])',
+  'select:not(:disabled)',
+  'textarea:not(:disabled)',
+  '[tabindex]:not([tabindex="-1"])',
+].join(',');
+
+function getFocusableElements(root: HTMLElement | null): HTMLElement[] {
+  if (!root) return [];
+  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (element) => !element.closest('[hidden], [inert]')
+  );
+}
+
 /**
  * Modal acessível no estilo do protótipo.
  * - Esc fecha (closeOnEscape)
- * - Trava de foco com Tab
+ * - Trava de foco com Tab (ignora desabilitados e escondidos)
  * - Devolve o foco ao fechar
- * - Bloqueia rolagem do body e restaura
+ * - Bloqueia a rolagem da página e restaura o valor anterior
  * - Clique fora fecha (closeOnOverlayClick)
- * - role="dialog" aria-modal no painel (não no wrapper)
- * - Modos: default (centralizado), wide (largura maior), drawer (lateral direita)
+ * - role="dialog" e aria-modal ficam no painel
+ * - Modos: default (centralizado), wide (mais largo), drawer (lateral direita)
  * Sem timer.
+ *
+ * IMPORTANTE: todos os hooks ficam ANTES do "return null" (regra dos hooks do React).
  */
 export function Modal({
   isOpen,
@@ -37,26 +56,31 @@ export function Modal({
   closeOnOverlayClick = true,
   closeOnEscape = true,
 }: ModalProps) {
-  const modalRef = React.useRef<HTMLDivElement>(null);
-  const previousActiveElement = React.useRef<HTMLElement | null>(null);
-  const bodyOverflow = React.useRef<string>('');
+  const panelRef = React.useRef<HTMLDivElement>(null);
+  const titleId = React.useId();
+  const descriptionId = React.useId();
 
-  // Refs para valores atuais usados no listener de keydown
+  // Valores atuais lidos pelo listener sem refazer o efeito principal
   const onCloseRef = React.useRef(onClose);
   const closeOnEscapeRef = React.useRef(closeOnEscape);
 
   React.useEffect(() => {
     onCloseRef.current = onClose;
-  }, [onClose]);
-
-  React.useEffect(() => {
     closeOnEscapeRef.current = closeOnEscape;
-  }, [closeOnEscape]);
+  }, [onClose, closeOnEscape]);
 
-  // Focus trap
-  const handleKeyDown = React.useCallback(
-    (event: KeyboardEvent) => {
-      if (!isOpen) return;
+  // Efeito principal: SÓ depende de isOpen
+  React.useEffect(() => {
+    if (!isOpen) return;
+
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      // Com mais de um modal aberto, só o de cima reage
+      const dialogs = document.querySelectorAll('[role="dialog"]');
+      if (dialogs.item(dialogs.length - 1) !== panelRef.current) return;
 
       if (event.key === 'Escape' && closeOnEscapeRef.current) {
         event.preventDefault();
@@ -65,77 +89,56 @@ export function Modal({
       }
 
       if (event.key === 'Tab') {
-        const focusableElements = modalRef.current?.querySelectorAll<HTMLElement>(
-          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-        );
-
-        if (!focusableElements || focusableElements.length === 0) return;
-
-        const firstElement = focusableElements[0];
-        const lastElement = focusableElements[focusableElements.length - 1];
-
-        if (event.shiftKey && document.activeElement === firstElement) {
+        const focusable = getFocusableElements(panelRef.current);
+        if (focusable.length === 0) {
           event.preventDefault();
-          lastElement.focus();
-        } else if (!event.shiftKey && document.activeElement === lastElement) {
+          return;
+        }
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        const active = document.activeElement;
+
+        if (event.shiftKey && (active === first || !panelRef.current?.contains(active))) {
           event.preventDefault();
-          firstElement.focus();
+          last.focus();
+        } else if (!event.shiftKey && (active === last || !panelRef.current?.contains(active))) {
+          event.preventDefault();
+          first.focus();
         }
       }
-    },
-    [isOpen]
-  );
-
-  // Efeito principal: SÓ depende de isOpen
-  React.useEffect(() => {
-    if (!isOpen) {
-      // Modal nasce fechado: NÃO toca em body.style.overflow nem em foco
-      return;
-    }
-
-    // Abre: guarda elemento ativo, overflow do body, adiciona listener, foca
-    previousActiveElement.current = document.activeElement as HTMLElement;
-
-    bodyOverflow.current = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    };
 
     document.addEventListener('keydown', handleKeyDown);
 
-    // Foca primeiro elemento focável (ou autoFocus) - usa requestAnimationFrame
-    let rafId: number;
-    const focusFirst = () => {
-      const focusable = modalRef.current?.querySelector<HTMLElement>(
-        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-      );
-      focusable?.focus();
-    };
-    rafId = requestAnimationFrame(focusFirst);
+    // Foco inicial uma única vez (se algum campo com autoFocus já tomou o foco, respeita)
+    const frameId = requestAnimationFrame(() => {
+      const panel = panelRef.current;
+      if (!panel || panel.contains(document.activeElement)) return;
+      (getFocusableElements(panel)[0] ?? panel).focus();
+    });
 
     return () => {
-      // Cleanup/fechamento: remove listener, restaura overflow, devolve foco
-      cancelAnimationFrame(rafId);
+      cancelAnimationFrame(frameId);
       document.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = bodyOverflow.current;
-      previousActiveElement.current?.focus();
+      document.body.style.overflow = previousOverflow;
+      if (previouslyFocused && document.contains(previouslyFocused)) {
+        previouslyFocused.focus();
+      }
     };
   }, [isOpen]);
 
   if (!isOpen) return null;
 
-  // IDs únicos para acessibilidade
-  const titleId = React.useId();
-  const descriptionId = React.useId();
-
   const sizeClasses: Record<ModalSize, string> = {
-    default: 'max-w-lg',
-    wide: 'max-w-3xl',
-    drawer: 'max-w-md w-full',
+    default: 'max-w-lg rounded-[24px]',
+    wide: 'max-w-3xl rounded-[24px]',
+    drawer: 'h-full max-w-md rounded-l-[24px]',
   };
 
   const layoutClasses: Record<ModalSize, string> = {
-    default: 'items-center justify-center',
-    wide: 'items-center justify-center',
-    drawer: 'items-end justify-end',
+    default: 'items-center justify-center p-5',
+    wide: 'items-center justify-center p-5',
+    drawer: 'items-stretch justify-end',
   };
 
   const animationClasses: Record<ModalSize, string> = {
@@ -145,51 +148,50 @@ export function Modal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex" aria-hidden="true">
-      {/* Overlay */}
+    <div className={`fixed inset-0 z-[70] flex ${layoutClasses[size]}`}>
+      {/* Fundo escuro (atrás do painel) */}
       <div
-        className="fixed inset-0 bg-black/40 animate-in fade-in duration-200"
+        className="absolute inset-0 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
         onClick={closeOnOverlayClick ? onClose : undefined}
         aria-hidden="true"
       />
 
-      {/* Modal Content - role="dialog" e aria-modal ficam AQUI no painel */}
+      {/* Painel (acima do fundo): role="dialog" e aria-modal ficam AQUI */}
       <div
-        ref={modalRef}
-        className={`${layoutClasses[size]} ${animationClasses[size]} w-full mx-4 my-8 ${sizeClasses[size]}`}
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
+        tabIndex={-1}
+        className={`relative flex max-h-full w-full flex-col overflow-y-auto bg-white shadow-xl focus:outline-none ${sizeClasses[size]} ${animationClasses[size]}`}
       >
-        <div className="w-full rounded-[24px] bg-white shadow-xl">
-          {/* Header */}
-          <div className="flex items-start justify-between gap-4 border-b border-gray-200 p-6">
-            <div>
-              <h2 id={titleId} className="font-display text-lg font-semibold text-gray-900">
-                {title}
-              </h2>
-              {description && (
-                <p id={descriptionId} className="mt-1 text-sm text-gray-500">
-                  {description}
-                </p>
-              )}
-            </div>
-            {showCloseButton && (
-              <button
-                type="button"
-                onClick={onClose}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-                aria-label="Fechar"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
+        {/* Cabeçalho */}
+        <div className="flex items-start justify-between gap-4 border-b border-gray-200 p-6">
+          <div>
+            <h2 id={titleId} className="font-display text-lg font-semibold text-gray-900">
+              {title}
+            </h2>
+            {description && (
+              <p id={descriptionId} className="mt-1 text-sm text-gray-500">
+                {description}
+              </p>
             )}
           </div>
-
-          {/* Body */}
-          <div className="p-6">{children}</div>
+          {showCloseButton && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+              aria-label="Fechar"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
         </div>
+
+        {/* Conteúdo */}
+        <div className="p-6">{children}</div>
       </div>
     </div>
   );

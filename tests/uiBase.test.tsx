@@ -613,3 +613,56 @@ describe('uiBase - componentes-base do tema (renderização estática)', () => {
     });
   });
 });
+
+describe('Modal — correção 2 (regra dos hooks e camadas)', () => {
+  const fsMod = require('fs');
+  const pathMod = require('path');
+  const source: string = fsMod.readFileSync(
+    pathMod.resolve(__dirname, '../src/components/ui/custom/Modal.tsx'),
+    'utf-8'
+  );
+  const earlyReturnIndex = source.indexOf('if (!isOpen) return null;');
+
+  it('existe o "return null" quando fechado', () => {
+    expect(earlyReturnIndex).toBeGreaterThan(0);
+  });
+
+  it('TODOS os hooks (React.use*) ficam ANTES do "return null" (regra dos hooks)', () => {
+    const hookCalls = Array.from(source.matchAll(/React\.use[A-Z][A-Za-z]*\(/g));
+    expect(hookCalls.length).toBeGreaterThanOrEqual(5);
+    for (const match of hookCalls) {
+      expect(match.index as number).toBeLessThan(earlyReturnIndex);
+    }
+  });
+
+  it('nenhum hook solto (useId/useEffect/useRef sem "React.") depois do "return null"', () => {
+    const afterReturn = source.slice(earlyReturnIndex);
+    expect(afterReturn).not.toMatch(/\buse(Id|Effect|Ref|State|Callback|Memo)\(/);
+  });
+
+  it('o painel tem role="dialog" e o wrapper externo NÃO tem aria-hidden', () => {
+    const html = renderToStaticMarkup(<Modal isOpen={true} onClose={() => {}} title="T" />);
+    const wrapperTag = (html.match(/^<div[^>]*>/) || [''])[0];
+    expect(wrapperTag).toContain('fixed inset-0');
+    expect(wrapperTag).not.toContain('aria-hidden');
+    expect(html).toContain('role="dialog"');
+  });
+
+  it('o painel fica acima do fundo escuro (painel "relative", fundo "absolute") e o layout está no wrapper', () => {
+    const html = renderToStaticMarkup(<Modal isOpen={true} onClose={() => {}} title="T" />);
+    expect(html).toMatch(/class="[^"]*\babsolute inset-0\b[^"]*bg-black\/60/);
+    expect(html).toMatch(/role="dialog"[^>]*class="[^"]*\brelative\b/);
+    expect(html).toMatch(/^<div class="fixed inset-0 z-\[70\] flex items-center justify-center/);
+    const drawer = renderToStaticMarkup(<Modal isOpen={true} onClose={() => {}} title="T" size="drawer" />);
+    expect(drawer).toMatch(/^<div class="fixed inset-0 z-\[70\] flex items-stretch justify-end/);
+  });
+
+  it('a trava de foco ignora botões desabilitados e conteúdo escondido', () => {
+    expect(source).toContain('button:not(:disabled)');
+    expect(source).toContain("closest('[hidden], [inert]')");
+  });
+
+  it('devolve o foco só se o elemento ainda existe no documento', () => {
+    expect(source).toContain('document.contains(previouslyFocused)');
+  });
+});
