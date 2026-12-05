@@ -31,6 +31,8 @@ import { Tabs } from './ui/custom/Tabs';
 import { Badge } from './ui/custom/Badge';
 import { Button } from './ui/custom/Button';
 import { EmptyState } from './ui/custom/EmptyState';
+import { Card } from './ui/custom/Card';
+import { rotuloDoPerfil } from '../app/roleLabel';
 import {
   BusinessConfig,
   CompanyIndicatorsPayload,
@@ -51,10 +53,10 @@ interface CompanyDashboardPanelProps {
   isDemoDiagnostico?: boolean;
 }
 
-function alertBadgeClass(level: 'ok' | 'approaching' | 'limit_reached') {
-  if (level === 'limit_reached') return 'bg-red-100 text-red-800 border-red-200';
-  if (level === 'approaching') return 'bg-amber-100 text-amber-800 border-amber-200';
-  return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+function alertBadgeTone(level: 'ok' | 'approaching' | 'limit_reached') {
+  if (level === 'limit_reached') return 'danger' as const;
+  if (level === 'approaching') return 'warning' as const;
+  return 'success' as const;
 }
 
 function onboardingLabel(status: string) {
@@ -77,9 +79,6 @@ function subscriptionLabel(status: string) {
   };
   return map[status] || status;
 }
-
-const cardClass =
-  'rounded-3xl border border-gray-200 bg-white p-6 shadow-sm transition-colors hover:border-indigo-200';
 
 const brl = (value: number) =>
   new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
@@ -291,6 +290,8 @@ export function CompanyDashboardPanel({
   const monthName = new Date().toLocaleDateString('pt-BR', { month: 'long' });
   const monthLabel = monthName.charAt(0).toUpperCase() + monthName.slice(1);
 
+  const perfil = rotuloDoPerfil(companyRole);
+
   return (
     <div className="space-y-6">
       {/* Cabeçalho da página */}
@@ -307,7 +308,7 @@ export function CompanyDashboardPanel({
           title="Indicadores"
           subtitle={
             `${businessConfig.nomeEmpresa} · Um panorama dos resultados e das oportunidades do seu negócio.`
-            + (companyRole ? ` · Seu perfil: ${companyRole}` : '')
+            + (perfil ? ` · Seu perfil: ${perfil}` : '')
           }
           actions={
             <div className="flex flex-wrap items-center gap-2">
@@ -383,10 +384,10 @@ export function CompanyDashboardPanel({
                 type="button"
                 onClick={() => !isDemoMode && onNavigateTab(item.tab)}
                 disabled={isDemoMode}
-                className="flex cursor-pointer items-center gap-2.5 rounded-2xl border border-gray-200 bg-white p-3 text-left transition-colors hover:border-indigo-300 hover:bg-indigo-50/60 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex min-w-0 cursor-pointer flex-col items-start gap-3 rounded-[24px] border border-gray-200 bg-white p-4 text-left shadow-sm transition-all duration-200 hover:border-indigo-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
-                  <Icon className="h-4 w-4" />
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
+                  <Icon className="h-[18px] w-[18px]" />
                 </span>
                 <span className="text-xs font-semibold text-gray-800">{item.label}</span>
               </button>
@@ -477,20 +478,20 @@ export function CompanyDashboardPanel({
       {/* AI Consumption & Plan Status */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* AI Usage & Limits */}
-        <div className={`${cardClass} space-y-4`}>
+        <Card className="space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-gray-900 flex items-center gap-2">
               <MessageSquare className="w-4 h-4 text-indigo-600" />
               <span>Consumo de IA e Limites do Mês</span>
             </h3>
             {usage && (
-              <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-md border ${alertBadgeClass(usage.alertLevel)}`}>
+              <Badge tone={alertBadgeTone(usage.alertLevel)}>
                 {usage.alertLevel === 'limit_reached'
                   ? 'Limite Atingido'
                   : usage.alertLevel === 'approaching'
                   ? 'Próximo do Limite (>=80%)'
                   : 'Dentro do Limite'}
-              </span>
+              </Badge>
             )}
           </div>
 
@@ -544,10 +545,10 @@ export function CompanyDashboardPanel({
           ) : (
             <p className="text-xs text-gray-500">Carregando consumo de IA...</p>
           )}
-        </div>
+        </Card>
 
         {/* Commercial Plan & Trial Status */}
-        <div className={`${cardClass} space-y-4`}>
+        <Card className="space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-gray-900 flex items-center gap-2">
               <CreditCard className="w-4 h-4 text-indigo-600" />
@@ -596,14 +597,8 @@ export function CompanyDashboardPanel({
                         <span>
                           Ref. <strong>{pay.reference_month}</strong> · R$ {pay.amount_brl.toFixed(2)} ({pay.payment_method_note})
                         </span>
-                        <span
-                          className={`font-semibold px-2 py-0.5 rounded ${
-                            pay.status === 'paid'
-                              ? 'bg-emerald-50 text-emerald-700'
-                              : pay.status === 'overdue'
-                              ? 'bg-red-50 text-red-700'
-                              : 'bg-amber-50 text-amber-800'
-                          }`}
+                        <Badge
+                          tone={pay.status === 'paid' ? 'success' : pay.status === 'overdue' ? 'danger' : 'warning'}
                         >
                           {pay.status === 'paid'
                             ? 'Pago'
@@ -612,7 +607,7 @@ export function CompanyDashboardPanel({
                             : pay.status === 'waived'
                             ? 'Cortesia'
                             : 'Pendente'}
-                        </span>
+                        </Badge>
                       </div>
                     ))}
                   </div>
@@ -622,11 +617,11 @@ export function CompanyDashboardPanel({
           ) : (
             <p className="text-xs text-gray-500">Carregando informações comerciais...</p>
           )}
-        </div>
+        </Card>
       </div>
 
       {/* Support Request Section */}
-      <div className={`${cardClass} grid grid-cols-1 gap-6 lg:grid-cols-2`}>
+      <Card className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <form onSubmit={handleSubmitSupport} className="space-y-3">
           <div className="flex items-center gap-2">
             <HelpCircle className="w-4 h-4 text-indigo-600" />
@@ -716,14 +711,14 @@ export function CompanyDashboardPanel({
             />
           </div>
 
-          <button
+          <Button
             type="submit"
+            variant="primary"
             disabled={isSendingSupport || isReadOnlyRole || isDemoMode}
-            className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed"
           >
             <Send className="w-3.5 h-3.5" />
             <span>{isSendingSupport ? 'Enviando...' : isDemoMode ? 'Demo: indisponível' : 'Enviar Solicitação à Nech Flow'}</span>
-          </button>
+          </Button>
         </form>
 
         <div className="space-y-3">
@@ -741,21 +736,15 @@ export function CompanyDashboardPanel({
                 <div key={req.id} className="rounded-xl border border-gray-200 p-3 space-y-1.5 text-xs">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-gray-900">{req.subject}</span>
-                    <span
-                      className={`px-2 py-0.5 rounded font-semibold text-[11px] ${
-                        req.status === 'resolved'
-                          ? 'bg-emerald-50 text-emerald-700'
-                          : req.status === 'in_progress'
-                          ? 'bg-sky-50 text-sky-700'
-                          : 'bg-amber-50 text-amber-800'
-                      }`}
+                    <Badge
+                      tone={req.status === 'resolved' ? 'success' : req.status === 'in_progress' ? 'info' : 'warning'}
                     >
                       {req.status === 'resolved'
                         ? 'Resolvido'
                         : req.status === 'in_progress'
                         ? 'Em análise'
                         : 'Aberto'}
-                    </span>
+                    </Badge>
                   </div>
                   <p className="text-gray-600">{req.message}</p>
                   {req.admin_response && (
@@ -768,7 +757,7 @@ export function CompanyDashboardPanel({
             </div>
           )}
         </div>
-      </div>
+      </Card>
 
       {/* Indicadores REAIS de financeiro, agenda e clientes: empresa logada, administrador e atendente */}
       {isAuthenticatedCompany && !isReadOnlyRole && authAccessToken && activeCompanyId && (
@@ -809,7 +798,7 @@ export function CompanyDashboardPanel({
           </div>
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.7fr_1fr]">
-            <div className={`${cardClass} space-y-5`}>
+            <Card className="space-y-5">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h3 className="font-display text-base font-semibold text-gray-900">Financeiro do mês</h3>
@@ -858,9 +847,9 @@ export function CompanyDashboardPanel({
                   ))}
                 </div>
               </div>
-            </div>
+            </Card>
 
-            <div className={`${cardClass} space-y-4`}>
+            <Card className="space-y-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h3 className="font-display text-base font-semibold text-gray-900">Meta de vendas</h3>
@@ -887,7 +876,7 @@ export function CompanyDashboardPanel({
                   />
                 </div>
               </div>
-            </div>
+            </Card>
           </div>
         </>
       )}

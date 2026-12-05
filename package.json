@@ -68,7 +68,8 @@
     "test:session": "vitest run tests/session.test.ts",
     "test:ui-base": "vitest run tests/uiBase.test.tsx",
     "test:login": "vitest run tests/login.test.tsx",
-    "test:dashboard-shell": "vitest run tests/dashboardShell.test.tsx"
+    "test:dashboard-shell": "vitest run tests/dashboardShell.test.tsx",
+    "test:role-label": "vitest run tests/roleLabel.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
