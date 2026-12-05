@@ -44,3 +44,21 @@ describe('Etapa 6b-3d - tabela de preço do cliente no visual novo', () => {
     expect(tabela).toContain('isLoading={saving}');
   });
 });
+
+describe('Etapa 6b-3e - orçamentos da ficha no visual novo', () => {
+  const orcamentos = ler('CustomerQuotes.tsx');
+
+  it('usa os componentes do tema', () => {
+    for (const nome of ['<Card', '<Button', '<Input', '<Select', '<Badge', '<EmptyState']) {
+      expect(orcamentos).toContain(nome);
+    }
+  });
+
+  it('mantém as ações e o bloqueio de quem não pode escrever', () => {
+    for (const acao of ["mudarStatus(q, 'approved')", "mudarStatus(q, 'rejected')", "mudarStatus(q, 'open')", 'onClick={criar}', 'onClick={add}', 'remove(i.id)']) {
+      expect(orcamentos).toContain(acao);
+    }
+    expect(orcamentos).toContain("readOnly={readOnly || q.status !== 'open'}");
+    expect(orcamentos).toContain('isLoading={busy}');
+  });
+});

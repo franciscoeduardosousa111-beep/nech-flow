@@ -1,4 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Loader2, Plus } from 'lucide-react';
+import { Badge, type BadgeTone } from '../ui/custom/Badge';
+import { Button } from '../ui/custom/Button';
+import { Card } from '../ui/custom/Card';
+import { EmptyState } from '../ui/custom/EmptyState';
+import { Input } from '../ui/custom/Input';
+import { Select } from '../ui/custom/Select';
 import { quotesApi } from '../../lib/quotesApi';
 import type { Quote, QuoteItem, QuoteStatus } from '../../lib/quoteTypes';
 import { useVertical } from '../../hooks/useVertical';
@@ -20,6 +27,12 @@ const STATUS_LABEL: Record<QuoteStatus, string> = {
   open: 'Em aberto',
   approved: 'Aprovado',
   rejected: 'Reprovado',
+};
+
+const STATUS_TONE: Record<QuoteStatus, BadgeTone> = {
+  open: 'warning',
+  approved: 'success',
+  rejected: 'danger',
 };
 
 const brl = (c: number) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -79,95 +92,100 @@ export function CustomerQuotes({ authToken, companyId, customerId, readOnly }: P
     }
   };
 
-  if (loading) return <div className="p-4 text-sm text-slate-500">Carregando orçamentos…</div>;
+  if (loading) {
+    return (
+      <div className="flex items-center gap-2 text-xs text-gray-500">
+        <Loader2 className="h-4 w-4 animate-spin" /> Carregando orçamentos…
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
-      {err && <div className="rounded border border-red-300 bg-red-50 p-2 text-sm text-red-700">{err}</div>}
-
-      {!readOnly && (
-        <div className="grid gap-2 rounded border border-slate-200 p-3 md:grid-cols-4">
-          <input
-            className="rounded border p-2 md:col-span-2"
-            placeholder="Descrição"
-            value={form.description}
-            onChange={(e) => setForm({ ...form, description: e.target.value })}
-          />
-          <input
-            className="rounded border p-2"
-            placeholder="Responsável"
-            value={form.responsible}
-            onChange={(e) => setForm({ ...form, responsible: e.target.value })}
-          />
-          <input
-            type="date"
-            className="rounded border p-2"
-            value={form.quote_date}
-            onChange={(e) => setForm({ ...form, quote_date: e.target.value })}
-          />
-          <button
-            onClick={criar}
-            className="md:col-span-4 rounded bg-slate-900 px-3 py-2 text-white"
-          >
-            Novo orçamento
-          </button>
+      {err && (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+          {err}
         </div>
       )}
 
-      {quotes.length === 0 && <div className="p-4 text-sm text-slate-500">Nenhum orçamento ainda.</div>}
+      {!readOnly && (
+        <Card className="grid gap-3 md:grid-cols-4">
+          <div className="md:col-span-2">
+            <Input
+              label="Descrição"
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+            />
+          </div>
+          <Input
+            label="Responsável"
+            value={form.responsible}
+            onChange={(e) => setForm({ ...form, responsible: e.target.value })}
+          />
+          <Input
+            label="Data"
+            type="date"
+            value={form.quote_date}
+            onChange={(e) => setForm({ ...form, quote_date: e.target.value })}
+          />
+          <div className="flex justify-end md:col-span-4">
+            <Button variant="primary" onClick={criar}>
+              <Plus className="h-4 w-4" /> Novo orçamento
+            </Button>
+          </div>
+        </Card>
+      )}
 
-      <ul className="space-y-2">
+      {quotes.length === 0 && (
+        <Card>
+          <EmptyState icon="file-text" title="Nenhum orçamento ainda." />
+        </Card>
+      )}
+
+      <ul className="space-y-3">
         {quotes.map((q) => (
-          <li key={q.id} className="rounded border border-slate-200 p-3">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <div className="font-medium">{q.description}</div>
-                <div className="text-xs text-slate-500">
-                  {q.quote_date} · {STATUS_LABEL[q.status]} · {brl(q.total_cents)}
+          <li key={q.id}>
+            <Card className="!p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-gray-900 [overflow-wrap:anywhere]">{q.description}</div>
+                  <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+                    <Badge tone={STATUS_TONE[q.status]}>{STATUS_LABEL[q.status]}</Badge>
+                    <span>{q.quote_date}</span>
+                    <strong className="text-gray-900">{brl(q.total_cents)}</strong>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {q.status === 'open' && !readOnly && (
+                    <>
+                      <Button size="sm" variant="primary" onClick={() => mudarStatus(q, 'approved')}>
+                        Aprovar
+                      </Button>
+                      <Button size="sm" variant="danger" onClick={() => mudarStatus(q, 'rejected')}>
+                        Reprovar
+                      </Button>
+                    </>
+                  )}
+                  {q.status !== 'open' && !readOnly && (
+                    <Button size="sm" onClick={() => mudarStatus(q, 'open')}>
+                      Reabrir
+                    </Button>
+                  )}
+                  <Button size="sm" aria-expanded={openId === q.id} onClick={() => setOpenId(openId === q.id ? null : q.id)}>
+                    {openId === q.id ? 'Fechar' : 'Itens'}
+                  </Button>
                 </div>
               </div>
-              <div className="flex gap-2">
-                {q.status === 'open' && !readOnly && (
-                  <>
-                    <button
-                      className="rounded bg-emerald-600 px-2 py-1 text-xs text-white"
-                      onClick={() => mudarStatus(q, 'approved')}
-                    >
-                      Aprovar
-                    </button>
-                    <button
-                      className="rounded bg-rose-600 px-2 py-1 text-xs text-white"
-                      onClick={() => mudarStatus(q, 'rejected')}
-                    >
-                      Reprovar
-                    </button>
-                  </>
-                )}
-                {q.status !== 'open' && !readOnly && (
-                  <button
-                    className="rounded bg-slate-600 px-2 py-1 text-xs text-white"
-                    onClick={() => mudarStatus(q, 'open')}
-                  >
-                    Reabrir
-                  </button>
-                )}
-                <button
-                  className="rounded border px-2 py-1 text-xs"
-                  onClick={() => setOpenId(openId === q.id ? null : q.id)}
-                >
-                  {openId === q.id ? 'Fechar' : 'Itens'}
-                </button>
-              </div>
-            </div>
-            {openId === q.id && (
-              <QuoteItems
-                authToken={authToken}
-                companyId={companyId}
-                quote={q}
-                readOnly={readOnly || q.status !== 'open'}
-                onChange={reload}
-              />
-            )}
+              {openId === q.id && (
+                <QuoteItems
+                  authToken={authToken}
+                  companyId={companyId}
+                  quote={q}
+                  readOnly={readOnly || q.status !== 'open'}
+                  onChange={reload}
+                />
+              )}
+            </Card>
           </li>
         ))}
       </ul>
@@ -319,107 +337,110 @@ function QuoteItems({
   };
 
   return (
-    <div className="mt-3 space-y-2 border-t pt-3">
-      {err && <div className="rounded border border-red-300 bg-red-50 p-2 text-xs text-red-700">{err}</div>}
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-left text-xs text-slate-500">
-            <th>Descrição</th>
-            <th>Qtd</th>
-            <th>Unitário</th>
-            <th>Subtotal</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((i) => {
-            const regionsText = describeRegions(i.regions ?? []);
-            return (
-              <tr key={i.id} className="border-t align-top">
-                <td className="py-1">
-                  {i.description}
-                  {regionsText && <div className="text-xs text-indigo-700">{regionsText}</div>}
-                </td>
-                <td>{i.quantity}</td>
-                <td>{brl(i.unit_price_cents)}</td>
-                <td>{brl(i.quantity * i.unit_price_cents)}</td>
-                <td>
-                  {!readOnly && (
-                    <button onClick={() => remove(i.id)} className="text-xs text-rose-600">
-                      remover
-                    </button>
-                  )}
+    <div className="mt-4 space-y-3 border-t border-gray-100 pt-4">
+      {err && (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+          {err}
+        </div>
+      )}
+      {/* Rola para o lado no celular, sem empurrar a tela */}
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[420px] text-sm">
+          <thead>
+            <tr className="text-left text-xs text-gray-500">
+              <th className="pb-2 font-medium">Descrição</th>
+              <th className="pb-2 pr-3 font-medium">Qtd</th>
+              <th className="pb-2 pr-3 font-medium">Unitário</th>
+              <th className="pb-2 pr-3 font-medium">Subtotal</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((i) => {
+              const regionsText = describeRegions(i.regions ?? []);
+              return (
+                <tr key={i.id} className="border-t border-gray-100 align-top">
+                  <td className="py-2 pr-3 text-gray-900">
+                    {i.description}
+                    {regionsText && <div className="text-xs text-indigo-700">{regionsText}</div>}
+                  </td>
+                  <td className="py-2 pr-3">{i.quantity}</td>
+                  <td className="whitespace-nowrap py-2 pr-3">{brl(i.unit_price_cents)}</td>
+                  <td className="whitespace-nowrap py-2 pr-3">{brl(i.quantity * i.unit_price_cents)}</td>
+                  <td className="py-2 text-right">
+                    {!readOnly && (
+                      <button type="button" onClick={() => remove(i.id)} className="text-xs font-semibold text-red-600 hover:underline">
+                        remover
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+            {items.length === 0 && (
+              <tr>
+                <td colSpan={5} className="py-3 text-xs text-gray-500">
+                  Nenhum item.
                 </td>
               </tr>
-            );
-          })}
-          {items.length === 0 && (
-            <tr>
-              <td colSpan={5} className="py-2 text-xs text-slate-500">
-                Nenhum item.
+            )}
+          </tbody>
+          <tfoot>
+            <tr className="border-t border-gray-200">
+              <td colSpan={3} className="pr-3 pt-2 text-right text-xs text-gray-500">
+                Total
               </td>
+              <td className="whitespace-nowrap pt-2 font-semibold text-gray-900">{brl(subtotal)}</td>
+              <td></td>
             </tr>
-          )}
-        </tbody>
-        <tfoot>
-          <tr>
-            <td colSpan={3} className="pt-2 text-right text-xs">
-              Total
-            </td>
-            <td className="pt-2 font-medium">{brl(subtotal)}</td>
-            <td></td>
-          </tr>
-        </tfoot>
-      </table>
+          </tfoot>
+        </table>
+      </div>
 
       {!readOnly && (
         <div className="space-y-3 pt-2">
           {catalog.length > 0 && (
-            <label className="block text-xs font-semibold text-slate-600">
-              Escolher do catálogo
-              <select
-                className="mt-1 w-full rounded border p-2 text-sm font-normal"
-                value={form.catalog_item_id}
-                onChange={(e) => pickCatalog(e.target.value)}
-              >
-                <option value="">Item avulso (digitar)</option>
-                {catalog.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} — {brl(effectivePriceCents(c.base_price_cents, tablePrices[c.id]))}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Select
+              label="Escolher do catálogo"
+              className="!appearance-auto !pr-3"
+              value={form.catalog_item_id}
+              onChange={(e) => pickCatalog(e.target.value)}
+              options={[
+                { value: '', label: 'Item avulso (digitar)' },
+                ...catalog.map((c) => ({
+                  value: c.id,
+                  label: `${c.name} — ${brl(effectivePriceCents(c.base_price_cents, tablePrices[c.id]))}`,
+                })),
+              ]}
+            />
           )}
 
-          <div className="grid gap-2 md:grid-cols-6">
-            <input
-              className="rounded border p-2 md:col-span-3"
-              placeholder="Item (descrição)"
-              maxLength={200}
-              value={form.description}
-              onChange={(e) => setForm({ ...form, description: e.target.value })}
-            />
-            <input
+          <div className="grid gap-3 md:grid-cols-6">
+            <div className="md:col-span-3">
+              <Input
+                label="Item (descrição)"
+                maxLength={200}
+                value={form.description}
+                onChange={(e) => setForm({ ...form, description: e.target.value })}
+              />
+            </div>
+            <Input
+              label="Quantidade"
               type="number"
               min={1}
               max={999}
-              aria-label="Quantidade"
-              className="rounded border p-2"
-              value={form.quantity}
+              value={String(form.quantity)}
               onChange={(e) => setForm({ ...form, quantity: Number(e.target.value) })}
             />
-            <input
-              className="rounded border p-2"
+            <Input
+              label="Valor (R$)"
               inputMode="decimal"
-              placeholder="Valor (R$)"
               value={form.price}
               onChange={(e) => setForm({ ...form, price: e.target.value })}
             />
-            <input
-              className="rounded border p-2"
+            <Input
+              label="Custo (R$)"
               inputMode="decimal"
-              placeholder="Custo (R$)"
               value={form.cost}
               onChange={(e) => setForm({ ...form, cost: e.target.value })}
             />
@@ -433,13 +454,9 @@ function QuoteItems({
             />
           )}
 
-          <button
-            disabled={busy}
-            onClick={add}
-            className="w-full rounded bg-slate-900 px-3 py-2 text-white disabled:opacity-50"
-          >
+          <Button variant="primary" className="w-full" isLoading={busy} onClick={add}>
             {busy ? 'Adicionando…' : 'Adicionar item'}
-          </button>
+          </Button>
         </div>
       )}
     </div>
