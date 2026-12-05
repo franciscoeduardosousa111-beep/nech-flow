@@ -112,6 +112,7 @@ import {
   upsertCompanyWebhookConfig,
   upsertCompanyWidgetChannel,
   writeSystemLogIfConfigured,
+  resetCompanyAdminPasswordAsSuperAdmin,
 } from './server/tenantRepository';
 import { parseLeadTemperature } from './server/leadTemperature';
 import {
@@ -1372,8 +1373,20 @@ app.post('/api/auth/refresh', sameOriginTestGuard, authRateLimiter, async (req, 
 });
 
 // POST /api/auth/logout - SEMPRE apaga o cookie, mesmo com token expirado/inválido (sem requireAuth)
-app.post('/api/auth/logout', sameOriginTestGuard, (_req, res) => {
+// Tenta revogar a sessão no Supabase (best effort) se houver token Bearer
+app.post('/api/auth/logout', sameOriginTestGuard, async (req, res) => {
   res.setHeader('Set-Cookie', buildClearRefreshCookie(process.env.NODE_ENV === 'production'));
+
+  const token = extractBearerToken(req);
+  if (token) {
+    try {
+      await getSupabaseAdminClient().auth.admin.signOut(token);
+    } catch {
+      // Engole qualquer erro: token vencido/inválido, Supabase não configurado, etc.
+      // Nunca impede a limpeza do cookie nem muda o JSON de resposta.
+    }
+  }
+
   return res.json({ success: true });
 });
 
@@ -1420,6 +1433,21 @@ app.patch('/api/central/companies/:companyId', sameOriginTestGuard, requireAuth,
     return res.json({ company: updated });
   } catch (err: any) {
     return handleTenantRouteError(res, err, 'Erro ao atualizar empresa.');
+  }
+});
+
+app.post('/api/central/companies/:companyId/reset-admin-password', sameOriginTestGuard, configRateLimiter, requireAuth, requireSuperAdmin, async (req, res) => {
+  try {
+    const result = await resetCompanyAdminPasswordAsSuperAdmin(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      req.params.companyId,
+      req.body || {}
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json(result);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao redefinir a senha.');
   }
 });
 

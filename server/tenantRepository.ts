@@ -1040,6 +1040,95 @@ export async function updateCompanyAdmin(
   return data as CompanyRecord;
 }
 
+export async function resetCompanyAdminPasswordAsSuperAdmin(
+  actor: TenantActor,
+  accessToken: string,
+  companyId: string,
+  rawBody: unknown
+): Promise<{
+  admin: { userId: string; email: string; fullName: string };
+  provisionalPassword: string;
+}> {
+  assertSuperAdminActor(actor);
+  assertValidUuid(companyId, 'company_id');
+
+  const validation = validateResetInput(rawBody);
+  if (validation.ok === false) {
+    throw new TenantAccessError(400, validation.code, validation.message);
+  }
+  const userId = validation.value.userId;
+
+  const adminClient = getSupabaseAdminClient();
+
+  const listCompanyAdmins = async (cid: string) => {
+    const { data: membersData, error: membersError } = await adminClient
+      .from('company_members')
+      .select('user_id')
+      .eq('company_id', cid)
+      .eq('role', 'company_admin')
+      .eq('is_active', true);
+
+    if (membersError) {
+      throw new TenantAccessError(500, 'ADMIN_LOOKUP_FAILED', 'Não foi possível consultar os administradores da empresa.');
+    }
+
+    const userIds = (membersData || []).map((m: any) => m.user_id);
+    if (userIds.length === 0) {
+      return [];
+    }
+
+    const { data: profilesData, error: profilesError } = await adminClient
+      .from('platform_profiles')
+      .select('id, email, full_name')
+      .in('id', userIds)
+      .eq('is_active', true);
+
+    if (profilesError) {
+      throw new TenantAccessError(500, 'ADMIN_LOOKUP_FAILED', 'Não foi possível consultar os administradores da empresa.');
+    }
+
+    return (profilesData || []).map((p: any) => ({
+      userId: p.id,
+      email: p.email,
+      fullName: p.full_name,
+    }));
+  };
+
+  const setUserPassword = async (uid: string, password: string) => {
+    const { error } = await adminClient.auth.admin.updateUserById(uid, { password });
+    if (error) {
+      throw new Error('PASSWORD_UPDATE_FAILED');
+    }
+  };
+
+  const deps = {
+    listCompanyAdmins,
+    setUserPassword,
+    generatePassword: generateProvisionalPassword,
+    log: (event: { code: string; [key: string]: unknown }) => {
+      void writeSystemLogIfConfigured({
+        company_id: null,
+        level: 'info',
+        source: 'system',
+        reason_code: event.code,
+        message: `Redefinição de senha: ${event.code}`,
+        details: event,
+      });
+    },
+  };
+
+  const { resetCompanyAdminPassword, ResetError } = await import('./adminPasswordReset');
+
+  try {
+    return await resetCompanyAdminPassword(deps, { companyId, userId });
+  } catch (err) {
+    if (err instanceof ResetError) {
+      throw new TenantAccessError(err.statusCode, err.code, err.message);
+    }
+    throw err;
+  }
+}
+
 /**
  * Lê só companies.enabled_modules da empresa (null = padrão do setor).
  * Usa a sessão da pessoa (RLS) e filtra pelo id da empresa.

@@ -7,6 +7,7 @@ import {
   Edit3,
   Eye,
   ExternalLink,
+  Lock,
   MessageSquare,
   Plus,
   Power,
@@ -299,7 +300,8 @@ export function CentralAdminPanel({
   const [newAdminEmail, setNewAdminEmail] = useState('');
   const [newAdminName, setNewAdminName] = useState('');
   const [isSaving, setIsSaving] = useState(false);
-  const [createdAdminAccess, setCreatedAdminAccess] = useState<{ companyName: string; email: string; password: string } | null>(null);
+  const [createdAdminAccess, setCreatedAdminAccess] = useState<{ companyName: string; email: string; password: string; kind?: 'created' | 'reset' } | null>(null);
+  const [resettingPasswordFor, setResettingPasswordFor] = useState<string | null>(null);
 
   // Edit company inline state
   const [editingCompany, setEditingCompany] = useState<CentralCompanySummary | null>(null);
@@ -584,6 +586,46 @@ export function CentralAdminPanel({
       await loadOverview();
     } catch (err: any) {
       setErrorMsg(err?.message || 'Erro ao alterar status da empresa.');
+    }
+  };
+
+  const handleResetAdminPassword = async (company: CentralCompanySummary) => {
+    if (overview?.isDemonstrationData) {
+      setStatusNotice('Modo Demonstração é apenas visualização local; alterações reais exigem PostgreSQL/Supabase configurado.');
+      return;
+    }
+    if (!authAccessToken || resettingPasswordFor) return;
+
+    const confirmed = window.confirm(
+      `Redefinir a senha do administrador de "${company.name}"? A senha atual deixará de funcionar.`
+    );
+    if (!confirmed) return;
+
+    setErrorMsg(null);
+    setResettingPasswordFor(company.id);
+
+    try {
+      const res = await fetch(`/api/central/companies/${company.id}/reset-admin-password`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authAccessToken}`,
+        },
+        body: '{}',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || 'Falha ao redefinir a senha.');
+
+      setCreatedAdminAccess({
+        companyName: company.name,
+        email: data.admin.email,
+        password: data.provisionalPassword,
+        kind: 'reset',
+      });
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Erro ao redefinir a senha.');
+    } finally {
+      setResettingPasswordFor(null);
     }
   };
 
@@ -999,11 +1041,13 @@ export function CentralAdminPanel({
       </div>
     )}
 
-    {/* Cartão "Empresa criada" */}
+    {/* Cartão "Empresa criada" / "Senha redefinida" */}
     {createdAdminAccess && isConfigured && isSuperAdmin && (
       <div className="rounded-3xl border border-emerald-200 bg-emerald-50 p-6 shadow-sm">
         <div className="flex items-center gap-2 mb-4">
-          <Badge tone="success">Empresa criada</Badge>
+          <Badge tone="success">
+            {createdAdminAccess.kind === 'reset' ? 'Senha redefinida' : 'Empresa criada'}
+          </Badge>
           <span className="font-semibold text-gray-900">{createdAdminAccess.companyName}</span>
         </div>
         <div className="space-y-2 text-sm">
@@ -1017,7 +1061,9 @@ export function CentralAdminPanel({
           </div>
         </div>
         <p className="mt-3 text-xs text-amber-700">
-          Esta senha aparece só agora. Envie ao cliente por um canal seguro. Ela é a senha provisória do administrador.
+          {createdAdminAccess.kind === 'reset'
+            ? 'Esta senha aparece só agora. Envie ao cliente por um canal seguro. Ela substitui a senha anterior do administrador.'
+            : 'Esta senha aparece só agora. Envie ao cliente por um canal seguro. Ela é a senha provisória do administrador.'}
         </p>
         <div className="mt-4 flex gap-2">
           <Button
@@ -1545,6 +1591,17 @@ export function CentralAdminPanel({
                               <Edit3 className="w-3.5 h-3.5" />
                               <span>Editar</span>
                             </Button>
+                            {isSuperAdmin && (
+                              <Button
+                                variant="default"
+                                size="sm"
+                                onClick={() => handleResetAdminPassword(company)}
+                                disabled={resettingPasswordFor === company.id}
+                              >
+                                <Lock className="w-3.5 h-3.5" />
+                                <span>{resettingPasswordFor === company.id ? 'Redefinindo...' : 'Redefinir senha'}</span>
+                              </Button>
+                            )}
                             <Button
                               variant={company.status === 'active' ? 'danger' : 'default'}
                               size="sm"
