@@ -83,6 +83,7 @@
     "test:finance-screens": "vitest run tests/financeScreens.test.ts",
     "test:stock-screens": "vitest run tests/stockScreens.test.ts",
     "test:assistant": "vitest run tests/assistantTabs.test.ts",
+    "test:assistant-screens": "vitest run tests/assistantScreens.test.ts",
     "test:customer-detail": "vitest run tests/customerDetail.test.ts",
     "test:customer-form": "vitest run tests/customerForm.test.ts",
     "test:customer-tabs": "vitest run tests/customerTabs.test.ts"

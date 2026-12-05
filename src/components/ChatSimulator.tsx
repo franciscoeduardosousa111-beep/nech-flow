@@ -29,9 +29,14 @@ import {
   SlidersHorizontal,
   AlertTriangle
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion } from 'motion/react';
 import { AIMetaInfo, BusinessConfig, ChatMessage, InternalAnalysis, LeadItem, LeadTemperature, CustomerIntent } from '../types';
 import { getNicheIcon } from './NicheIcon';
+import { createPortal } from 'react-dom';
+import { Button } from './ui/custom/Button';
+import { Card } from './ui/custom/Card';
+import { Input } from './ui/custom/Input';
+import { Modal } from './ui/custom/Modal';
 
 interface ChatSimulatorProps {
   businessConfig: BusinessConfig;
@@ -386,10 +391,10 @@ export function ChatSimulator({
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      {/* LEFT COLUMN: LIVE CHAT SIMULATOR (7 cols on lg) */}
-      <div className="lg:col-span-7 flex flex-col bg-white border border-gray-200 rounded-3xl shadow-sm overflow-hidden">
-        {/* Chat Widget Header */}
-        <div className="bg-white border-b border-gray-200 px-5 py-4 flex items-center justify-between gap-3">
+      {/* ESQUERDA: conversa de teste (7 colunas) */}
+      <Card className="lg:col-span-7 flex flex-col !p-0 overflow-hidden">
+        {/* Cabeçalho da conversa */}
+        <div className="bg-white border-b border-gray-200 px-5 py-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="relative">
               <div className="w-11 h-11 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shadow-sm">
@@ -422,18 +427,14 @@ export function ChatSimulator({
                 Contingência Local
               </span>
             )}
-            <button
-              onClick={handleResetChat}
-              title="Reiniciar conversa"
-              className="px-3 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 text-xs font-semibold flex items-center gap-1.5 transition-colors"
-            >
+            <Button size="sm" onClick={handleResetChat} title="Reiniciar conversa">
               <RefreshCw className="w-3.5 h-3.5" />
               <span>Reiniciar conversa</span>
-            </button>
+            </Button>
           </div>
         </div>
 
-        {/* Transparent AI Fallback or Error Banner */}
+        {/* Avisos: contingência e erro */}
         {activeAiMeta?.isFallback && (
           <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 text-xs text-amber-900 flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
@@ -443,15 +444,20 @@ export function ChatSimulator({
           </div>
         )}
         {errorBanner && (
-          <div className="bg-rose-50 border-b border-rose-200 px-4 py-2 text-xs text-rose-800 flex items-center justify-between gap-2">
+          <div role="alert" className="bg-rose-50 border-b border-rose-200 px-4 py-2 text-xs text-rose-800 flex items-center justify-between gap-2">
             <span>{errorBanner}</span>
-            <button onClick={() => setErrorBanner(null)} className="font-bold text-rose-700 hover:text-rose-900">
+            <button
+              type="button"
+              onClick={() => setErrorBanner(null)}
+              aria-label="Fechar aviso"
+              className="font-bold text-rose-700 hover:text-rose-900"
+            >
               ✕
             </button>
           </div>
         )}
 
-        {/* Messages Stream Container */}
+        {/* Mensagens */}
         <div className="h-[480px] sm:h-[520px] overflow-y-auto p-4 sm:p-6 space-y-4 bg-gray-50">
           {messages.map((msg, idx) => (
             <motion.div
@@ -485,16 +491,15 @@ export function ChatSimulator({
                     : 'bg-indigo-600 text-white border-indigo-600 rounded-tr-md'
                 }`}
               >
-                {/* Message Content */}
                 <div className="whitespace-pre-wrap font-sans">
                   {msg.content}
                 </div>
 
-                {/* Assistant message action triggers */}
                 {msg.role === 'assistant' && (
                   <div className="mt-2.5 pt-2 border-t border-white/20 flex flex-wrap items-center justify-between gap-2 text-[11px] text-indigo-100">
                     <div className="flex items-center gap-3">
                       <button
+                        type="button"
                         onClick={() => copyMessage(msg.content, idx)}
                         className="hover:text-white flex items-center gap-1 transition-colors font-medium"
                       >
@@ -509,6 +514,7 @@ export function ChatSimulator({
                         )}
                       </button>
                       <button
+                        type="button"
                         onClick={() => speakText(msg.content)}
                         className={`hover:text-white flex items-center gap-1 transition-colors font-medium ${
                           isSpeaking ? 'text-white font-semibold' : ''
@@ -556,7 +562,7 @@ export function ChatSimulator({
           <div ref={messagesEndRef} />
         </div>
 
-        {/* Dynamic Contextual Quick Replies Bar (Max 2-3 items as requested) */}
+        {/* Sugestões para esta etapa */}
         <div className="px-4 py-3 bg-gray-50 border-t border-gray-200">
           <div className="flex items-center justify-between mb-1.5 px-0.5">
             <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider flex items-center gap-1">
@@ -564,6 +570,7 @@ export function ChatSimulator({
               Sugestões para esta etapa
             </span>
             <button
+              type="button"
               onClick={() => setShowAdvancedTests(!showAdvancedTests)}
               className="text-[10px] text-indigo-600 hover:text-indigo-800 font-semibold flex items-center gap-1 hover:underline cursor-pointer"
             >
@@ -575,6 +582,7 @@ export function ChatSimulator({
           <div className="flex gap-2 flex-wrap items-center">
             {contextualQuickReplies.map((reply, i) => (
               <button
+                type="button"
                 key={i}
                 onClick={() => handleSendMessage(reply)}
                 disabled={isLoading}
@@ -586,15 +594,15 @@ export function ChatSimulator({
             ))}
           </div>
 
-          {/* Collapsible Objections Quick Injector */}
           {showAdvancedTests && (
             <div className="mt-2 pt-2 border-t border-gray-200/80 flex gap-1.5 overflow-x-auto no-scrollbar">
               {commonObjectionTests.map((t, idx) => (
                 <button
+                  type="button"
                   key={idx}
                   onClick={() => handleSendMessage(t.prompt)}
                   disabled={isLoading}
-                  className="whitespace-nowrap px-3 py-1.5 rounded-xl text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 transition-colors shrink-0 cursor-pointer"
+                  className="whitespace-nowrap px-3 py-1.5 rounded-xl text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 transition-colors shrink-0 cursor-pointer disabled:opacity-50"
                 >
                   {t.label}
                 </button>
@@ -603,7 +611,7 @@ export function ChatSimulator({
           )}
         </div>
 
-        {/* Input Bar */}
+        {/* Caixa de envio */}
         <div className="p-4 bg-white border-t border-gray-200">
           <form
             onSubmit={(e) => {
@@ -612,31 +620,34 @@ export function ChatSimulator({
             }}
             className="flex items-center gap-2"
           >
-            <input
-              type="text"
-              value={inputText}
-              onChange={(e) => setInputText(e.target.value)}
-              maxLength={2000}
-              placeholder="Digite sua dúvida, objeção ou mensagem como cliente..."
-              disabled={isLoading}
-              className="flex-1 bg-white border border-gray-200 rounded-xl px-4 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all"
-            />
-            <button
+            <div className="flex-1">
+              <Input
+                type="text"
+                value={inputText}
+                onChange={(e) => setInputText(e.target.value)}
+                maxLength={2000}
+                placeholder="Digite sua dúvida, objeção ou mensagem como cliente..."
+                disabled={isLoading}
+                aria-label="Mensagem do cliente"
+              />
+            </div>
+            <Button
               type="submit"
+              variant="primary"
               disabled={isLoading || !inputText.trim()}
-              className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white font-semibold text-sm flex items-center gap-2 transition-all"
+              className="!min-h-[40px]"
             >
               <Send className="w-4 h-4" />
               <span className="hidden sm:inline">Enviar</span>
-            </button>
+            </Button>
           </form>
         </div>
-      </div>
+      </Card>
 
-      {/* RIGHT COLUMN: REAL-TIME AI COMMERCIAL COCKPIT (5 cols on lg) */}
+      {/* DIREITA: painel de inteligência de venda (5 colunas) */}
       <div className="lg:col-span-5 flex flex-col gap-4">
-        {/* 10-Step Natural Funnel Progress Card */}
-        <div className="bg-white border border-gray-200 rounded-3xl p-5 shadow-sm space-y-3">
+        {/* Fluxo natural (10 etapas) */}
+        <Card className="!p-5 space-y-3">
           <div className="flex items-center justify-between border-b border-gray-100 pb-2">
             <div>
               <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Como a conversa avança</span>
@@ -670,11 +681,11 @@ export function ChatSimulator({
               );
             })}
           </div>
-        </div>
+        </Card>
 
-        {/* Cockpit Card */}
-        <div className="bg-white border border-gray-200 rounded-3xl p-6 shadow-sm space-y-4">
-          <div className="flex items-center justify-between border-b border-gray-200 pb-3">
+        {/* Cockpit comercial */}
+        <Card className="space-y-4">
+          <div className="flex items-center justify-between gap-2 border-b border-gray-200 pb-3">
             <div>
               <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider">Inteligência de Venda</h4>
               <h3 className="font-bold text-gray-900 text-base">Cockpit Comercial</h3>
@@ -683,11 +694,10 @@ export function ChatSimulator({
           </div>
 
           <div className="space-y-4 text-xs">
-            {/* Intent Badge with Confidence Meter */}
             <div>
-              <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block mb-1.5">
+              <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block mb-1.5">
                 Intenção do cliente
-              </label>
+              </span>
               <div className="p-3 bg-white border border-gray-200 rounded-xl">
                 <span className={`inline-flex px-2.5 py-1 rounded-full border font-semibold text-xs ${getIntentColor(activeAnalysis?.intent)}`}>
                   🎯 {activeAnalysis?.intent || 'CURIOSIDADE'}
@@ -695,11 +705,10 @@ export function ChatSimulator({
               </div>
             </div>
 
-            {/* Need & Pain Identified */}
             <div>
-              <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block mb-1.5">
+              <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block mb-1.5">
                 Necessidade detectada
-              </label>
+              </span>
               <div className="p-3 bg-gray-50 border border-gray-200 rounded-xl text-gray-800">
                 <p className="text-xs leading-relaxed">
                   {activeAnalysis?.customerNeeds || 'Aguardando o cliente expressar sua principal dúvida ou interesse...'}
@@ -707,11 +716,10 @@ export function ChatSimulator({
               </div>
             </div>
 
-            {/* Objection Detection & Tactic */}
             <div>
-              <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block mb-1.5">
+              <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block mb-1.5">
                 Objeção e tática aplicada
-              </label>
+              </span>
               <div className="p-3 bg-white border border-gray-200 rounded-xl">
                 {activeAnalysis?.objectionDetected ? (
                   <div className="space-y-1.5">
@@ -738,7 +746,6 @@ export function ChatSimulator({
               </div>
             </div>
 
-            {/* Recommended Product & Next Step */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div className="p-3 bg-gray-50 border border-gray-200 rounded-xl">
                 <span className="text-gray-400 text-[10px] uppercase font-bold block mb-0.5">Solução Recomendada:</span>
@@ -754,12 +761,11 @@ export function ChatSimulator({
               </div>
             </div>
 
-            {/* Contextual Memory & Extracted Lead Data */}
             <div className="bg-white p-3.5 rounded-xl border border-gray-200">
               <div className="flex items-center justify-between mb-2">
-                <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
+                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
                   Dados do cliente
-                </label>
+                </span>
                 <span className="text-[10px] text-indigo-600 font-semibold">CRM Auto-Sync</span>
               </div>
 
@@ -791,7 +797,6 @@ export function ChatSimulator({
               </div>
             </div>
 
-            {/* Recommended Strategy (Executive Dark Slate Card) */}
             <div className="bg-slate-900 p-4 rounded-2xl text-white shadow-sm">
               <div className="text-[10px] font-bold text-indigo-300 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
@@ -804,26 +809,22 @@ export function ChatSimulator({
               </p>
             </div>
 
-            {/* Handover Alert Trigger */}
             {activeAnalysis?.requiresHumanHandover && (
               <div className="p-3.5 rounded-2xl bg-orange-50 border border-orange-200 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-orange-800 text-xs font-semibold">
                   <PhoneCall className="w-4 h-4 text-orange-600 animate-bounce" />
                   <span>Transferência para Humano Ativada!</span>
                 </div>
-                <button
-                  onClick={() => setShowHandoverModal(true)}
-                  className="px-3 py-1.5 bg-orange-600 hover:bg-orange-700 text-white font-semibold rounded-xl text-xs transition-colors shadow-2xs"
-                >
+                <Button size="sm" variant="primary" onClick={() => setShowHandoverModal(true)}>
                   Ver Resumo
-                </button>
+                </Button>
               </div>
             )}
           </div>
-        </div>
+        </Card>
 
-        {/* Quick Actions Card */}
-        <div className="bg-white border border-gray-200 rounded-3xl p-5 flex flex-col gap-2 shadow-sm">
+        {/* Ações rápidas de fechamento */}
+        <Card className="!p-5 flex flex-col gap-2">
           <div className="text-xs font-bold text-gray-600 flex items-center gap-1.5 mb-1 uppercase tracking-wider">
             <TrendingUp className="w-4 h-4 text-indigo-600" />
             <span>Ações Rápidas de Fechamento</span>
@@ -836,12 +837,12 @@ export function ChatSimulator({
               )}`}
               target="_blank"
               rel="noreferrer"
-              className="px-3 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center justify-center gap-1.5 transition-all text-center"
+              className="px-3 py-2.5 min-h-[38px] rounded-[12px] bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
             >
               <PhoneCall className="w-3.5 h-3.5 text-emerald-600" /> Abrir WhatsApp
             </a>
 
-              <button
+            <Button
               onClick={() => {
                 const lead: LeadItem = {
                   id: `lead-${Date.now()}`,
@@ -860,76 +861,57 @@ export function ChatSimulator({
                 setCrmSavedNotice(true);
                 setTimeout(() => setCrmSavedNotice(false), 2500);
               }}
-              className="px-3 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition-all text-center"
             >
               <CheckCircle2 className="w-3.5 h-3.5 text-indigo-600" /> {crmSavedNotice ? 'Salvo no CRM!' : 'Salvar no CRM'}
-            </button>
+            </Button>
           </div>
-        </div>
+        </Card>
       </div>
 
-      {/* Handover Modal */}
-      <AnimatePresence>
-        {showHandoverModal && (
-          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.96 }}
-              className="bg-white border border-gray-200 rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4"
-            >
-              <div className="flex items-center gap-3 text-orange-800 border-b border-gray-200 pb-3">
-                <div className="w-11 h-11 rounded-2xl bg-orange-100 border border-orange-200 flex items-center justify-center text-orange-700">
-                  <PhoneCall className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-gray-900 text-lg">Transbordo para Atendente Humano</h3>
-                  <p className="text-xs text-gray-500">O cliente pediu, ou precisa de, uma pessoa</p>
-                </div>
+      {/* Janela: transferência para atendente humano (por portal, para ficar acima do menu e do topo) */}
+      {createPortal(
+        <Modal
+          isOpen={showHandoverModal}
+          onClose={() => setShowHandoverModal(false)}
+          title="Transbordo para Atendente Humano"
+          description="O cliente pediu, ou precisa de, uma pessoa"
+        >
+          <div className="space-y-3 text-xs text-gray-700">
+            <div className="p-3 rounded-xl bg-gray-50 border border-gray-200 space-y-1">
+              <span className="text-gray-500 font-medium block">Responsável Humano Configurado:</span>
+              <p className="text-indigo-700 font-semibold text-sm">{businessConfig.atendimentoHumano}</p>
+            </div>
+
+            <div className="p-3 rounded-xl bg-gray-50 border border-gray-200 space-y-1">
+              <span className="text-gray-500 font-medium block">Status da Negociação:</span>
+              <div className="flex items-center gap-2">
+                {getTemperatureBadge(activeAnalysis?.leadScore)}
+                <span className="text-gray-700 font-medium">Intenção: {activeAnalysis?.intent}</span>
               </div>
+            </div>
 
-              <div className="space-y-3 text-xs text-gray-700">
-                <div className="p-3 rounded-xl bg-gray-50 border border-gray-200 space-y-1">
-                  <span className="text-gray-500 font-medium block">Responsável Humano Configurado:</span>
-                  <p className="text-indigo-700 font-semibold text-sm">{businessConfig.atendimentoHumano}</p>
-                </div>
-
-                <div className="p-3 rounded-xl bg-gray-50 border border-gray-200 space-y-1">
-                  <span className="text-gray-500 font-medium block">Status da Negociação:</span>
-                  <div className="flex items-center gap-2">
-                    {getTemperatureBadge(activeAnalysis?.leadScore)}
-                    <span className="text-gray-700 font-medium">Intenção: {activeAnalysis?.intent}</span>
-                  </div>
-                </div>
-
-                <div className="p-3 rounded-xl bg-gray-50 border border-gray-200 space-y-1">
-                  <span className="text-gray-500 font-medium block">Resumo do Pedido / Necessidade:</span>
-                  <p className="text-gray-800">{activeAnalysis?.customerNeeds || 'Atendimento humanizado solicitado pelo cliente.'}</p>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  onClick={() => setShowHandoverModal(false)}
-                  className="px-4 py-2.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 text-xs font-semibold transition-colors"
-                >
-                  Fechar Janela
-                </button>
-                <a
-                  href={`https://wa.me/55${businessConfig.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(
-                    `Olá! Estou encaminhando o lead para atendimento humano: ${activeAnalysis?.customerNeeds || 'Interesse comercial'}`
-                  )}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors"
-                >
-                  <PhoneCall className="w-3.5 h-3.5" /> Abrir no WhatsApp
-                </a>
-              </div>
-            </motion.div>
+            <div className="p-3 rounded-xl bg-gray-50 border border-gray-200 space-y-1">
+              <span className="text-gray-500 font-medium block">Resumo do Pedido / Necessidade:</span>
+              <p className="text-gray-800">{activeAnalysis?.customerNeeds || 'Atendimento humanizado solicitado pelo cliente.'}</p>
+            </div>
           </div>
-        )}
-      </AnimatePresence>
+
+          <div className="flex items-center justify-end gap-2 pt-5">
+            <Button onClick={() => setShowHandoverModal(false)}>Fechar Janela</Button>
+            <a
+              href={`https://wa.me/55${businessConfig.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(
+                `Olá! Estou encaminhando o lead para atendimento humano: ${activeAnalysis?.customerNeeds || 'Interesse comercial'}`
+              )}`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center justify-center gap-2 min-h-[38px] px-4 py-[9px] rounded-[12px] bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+            >
+              <PhoneCall className="w-3.5 h-3.5" /> Abrir no WhatsApp
+            </a>
+          </div>
+        </Modal>,
+        document.body
+      )}
     </div>
   );
 }
