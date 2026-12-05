@@ -1,4 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Card } from '../ui/custom/Card';
+import { Button } from '../ui/custom/Button';
+import { EmptyState } from '../ui/custom/EmptyState';
+import { Input } from '../ui/custom/Input';
+import { Modal } from '../ui/custom/Modal';
+import { Select } from '../ui/custom/Select';
 import { photosApi } from '../../lib/photosApi';
 import { shrinkImage } from '../../lib/imageResize';
 import { groupPhotos, PHOTO_KIND_LABELS, type CustomerPhoto, type PhotoKind } from '../../lib/photosTypes';
@@ -74,11 +81,11 @@ export function CustomerPhotos({ authToken, companyId, customerId, readOnly }: P
   };
 
   const renderThumb = (p: CustomerPhoto) => (
-    <button key={p.id} type="button" onClick={() => setZoom(p)} className="block w-full overflow-hidden rounded-lg border border-slate-200 bg-slate-50 text-left">
+    <button key={p.id} type="button" onClick={() => setZoom(p)} className="block w-full overflow-hidden rounded-xl border border-gray-200 bg-gray-50 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
       {p.url
         ? <img src={p.url} alt={`${PHOTO_KIND_LABELS[p.kind]} ${p.taken_at}`} loading="lazy" className="aspect-square w-full object-cover" />
-        : <div className="flex aspect-square items-center justify-center text-xs text-slate-400">indisponível</div>}
-      <div className="px-2 py-1 text-xs text-slate-600">
+        : <div className="flex aspect-square items-center justify-center text-xs text-gray-400">indisponível</div>}
+      <div className="px-2 py-1 text-xs text-gray-600 [overflow-wrap:anywhere]">
         {new Date(`${p.taken_at}T12:00:00`).toLocaleDateString('pt-BR')}
         {p.caption ? ` · ${p.caption}` : ''}
       </div>
@@ -87,72 +94,95 @@ export function CustomerPhotos({ authToken, companyId, customerId, readOnly }: P
 
   return (
     <div className="space-y-4">
-      {err && <div className="rounded border border-red-300 bg-red-50 p-2 text-sm text-red-700">{err}</div>}
-
-      {!readOnly && (
-        <div className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4">
-          <h3 className="font-semibold">Adicionar fotos</h3>
-          <div className="flex flex-wrap gap-2">
-            <select className="rounded border p-2" value={kind} onChange={e => setKind(e.target.value as PhotoKind)}>
-              <option value="before">Antes</option>
-              <option value="after">Depois</option>
-            </select>
-            <input className="rounded border p-2" type="date" value={takenAt} max={today()} onChange={e => setTakenAt(e.target.value)} />
-          </div>
-          <input className="w-full rounded border p-2" list="photo-labels" maxLength={80}
-            placeholder="Grupo (ex.: Limpeza de pele) — junta antes e depois" value={label} onChange={e => setLabel(e.target.value)} />
-          <datalist id="photo-labels">{labels.map(l => <option key={l} value={l} />)}</datalist>
-          <input className="w-full rounded border p-2" maxLength={200} placeholder="Legenda (opcional)" value={caption} onChange={e => setCaption(e.target.value)} />
-          <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={busy}
-            onChange={e => void send(e.target.files)} className="block w-full text-sm" />
-          {busy && <p className="text-xs text-slate-500">Enviando…</p>}
-          <p className="text-xs text-slate-500">JPG, PNG ou WebP. Fotos grandes são reduzidas automaticamente. Só a sua empresa vê estas fotos.</p>
+      {err && (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+          {err}
         </div>
       )}
 
-      {loading && <p className="text-sm text-slate-500">Carregando…</p>}
-      {!loading && groups.length === 0 && <p className="text-sm text-slate-500">Nenhuma foto ainda.</p>}
+      {!readOnly && (
+        <Card className="space-y-3">
+          <h3 className="font-display text-base font-semibold text-gray-900">Adicionar fotos</h3>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Select
+              label="Momento"
+              className="!appearance-auto !pr-3"
+              value={kind}
+              onChange={e => setKind(e.target.value as PhotoKind)}
+              options={[
+                { value: 'before', label: 'Antes' },
+                { value: 'after', label: 'Depois' },
+              ]}
+            />
+            <Input label="Data" type="date" value={takenAt} max={today()} onChange={e => setTakenAt(e.target.value)} />
+          </div>
+          <Input label="Grupo (junta antes e depois)" list="photo-labels" maxLength={80}
+            placeholder="Ex.: Limpeza de pele" value={label} onChange={e => setLabel(e.target.value)} />
+          <datalist id="photo-labels">{labels.map(l => <option key={l} value={l} />)}</datalist>
+          <Input label="Legenda (opcional)" maxLength={200} value={caption} onChange={e => setCaption(e.target.value)} />
+          <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={busy}
+            aria-label="Escolher fotos"
+            onChange={e => void send(e.target.files)}
+            className="block w-full text-sm text-gray-600 file:mr-3 file:cursor-pointer file:rounded-[12px] file:border-0 file:bg-indigo-700 file:px-4 file:py-2.5 file:text-xs file:font-semibold file:text-white hover:file:bg-indigo-800 disabled:opacity-50" />
+          {busy && <p className="text-xs text-gray-500">Enviando…</p>}
+          <p className="text-xs text-gray-500">JPG, PNG ou WebP. Fotos grandes são reduzidas automaticamente. Só a sua empresa vê estas fotos.</p>
+        </Card>
+      )}
+
+      {loading && <p className="text-xs text-gray-500">Carregando…</p>}
+      {!loading && groups.length === 0 && (
+        <Card>
+          <EmptyState icon="inbox" title="Nenhuma foto ainda." />
+        </Card>
+      )}
 
       {groups.map(g => (
-        <section key={g.key} className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4">
-          <h4 className="font-semibold">{g.label}</h4>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {(['before', 'after'] as PhotoKind[]).map(k => {
-              const list = k === 'before' ? g.before : g.after;
-              return (
-                <div key={k} className="space-y-2">
-                  <div className="text-xs font-medium uppercase tracking-wide text-slate-500">{PHOTO_KIND_LABELS[k]}</div>
-                  {list.length === 0
-                    ? <div className="rounded-lg border border-dashed p-6 text-center text-xs text-slate-400">sem foto</div>
-                    : <div className="grid grid-cols-2 gap-2">{list.map(renderThumb)}</div>}
-                </div>
-              );
-            })}
-          </div>
+        <section key={g.key}>
+          <Card className="space-y-3">
+            <h4 className="font-display text-base font-semibold text-gray-900 [overflow-wrap:anywhere]">{g.label}</h4>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {(['before', 'after'] as PhotoKind[]).map(k => {
+                const list = k === 'before' ? g.before : g.after;
+                return (
+                  <div key={k} className="space-y-2">
+                    <div className="text-xs font-medium uppercase tracking-wide text-gray-500">{PHOTO_KIND_LABELS[k]}</div>
+                    {list.length === 0
+                      ? <div className="rounded-xl border border-dashed border-gray-300 p-6 text-center text-xs text-gray-400">sem foto</div>
+                      : <div className="grid grid-cols-2 gap-2">{list.map(renderThumb)}</div>}
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
         </section>
       ))}
 
-      {zoom && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" onClick={() => setZoom(null)}>
-          <div className="max-h-full w-full max-w-3xl space-y-2 overflow-auto rounded-2xl bg-white p-4" onClick={e => e.stopPropagation()}>
-            {zoom.url && <img src={zoom.url} alt="" className="mx-auto max-h-[70vh] w-auto rounded-lg" />}
-            <div className="text-sm text-slate-600">
-              {PHOTO_KIND_LABELS[zoom.kind]} · {new Date(`${zoom.taken_at}T12:00:00`).toLocaleDateString('pt-BR')}
-              {zoom.session_label ? ` · ${zoom.session_label}` : ''}{zoom.caption ? ` · ${zoom.caption}` : ''}
-            </div>
-            <div className="flex gap-2">
-              <button className="rounded border px-3 py-1.5 text-sm" onClick={() => setZoom(null)}>Fechar</button>
-              {!readOnly && (
-                <>
-                  <button className="rounded border px-3 py-1.5 text-sm" onClick={() => void flip(zoom)}>
-                    Mover para "{PHOTO_KIND_LABELS[zoom.kind === 'before' ? 'after' : 'before']}"
-                  </button>
-                  <button className="ml-auto rounded border border-rose-300 px-3 py-1.5 text-sm text-rose-600" onClick={() => void remove(zoom)}>Excluir</button>
-                </>
-              )}
-            </div>
+      {/* Desenhada no <body> para não ficar presa atrás do menu ou do topo */}
+      {zoom && createPortal(
+        <Modal
+          isOpen
+          size="wide"
+          onClose={() => setZoom(null)}
+          title={`${PHOTO_KIND_LABELS[zoom.kind]} · ${new Date(`${zoom.taken_at}T12:00:00`).toLocaleDateString('pt-BR')}`}
+        >
+          <div className="space-y-3">
+            {zoom.url && <img src={zoom.url} alt="" className="mx-auto max-h-[60vh] w-auto max-w-full rounded-xl" />}
+            {(zoom.session_label || zoom.caption) && (
+              <p className="text-sm text-gray-600 [overflow-wrap:anywhere]">
+                {[zoom.session_label, zoom.caption].filter(Boolean).join(' · ')}
+              </p>
+            )}
+            {!readOnly && (
+              <div className="flex flex-wrap justify-between gap-2">
+                <Button onClick={() => void flip(zoom)}>
+                  Mover para "{PHOTO_KIND_LABELS[zoom.kind === 'before' ? 'after' : 'before']}"
+                </Button>
+                <Button variant="danger" onClick={() => void remove(zoom)}>Excluir</Button>
+              </div>
+            )}
           </div>
-        </div>
+        </Modal>,
+        document.body
       )}
     </div>
   );

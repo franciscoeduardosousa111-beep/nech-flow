@@ -100,3 +100,22 @@ describe('Etapa 6b-3g - documentos da ficha no visual novo', () => {
     expect(docs.split('disabled={locked}').length - 1).toBe(4);
   });
 });
+
+describe('Etapa 6b-3h - imagens da ficha no visual novo', () => {
+  const fotos = ler('CustomerPhotos.tsx');
+
+  it('usa os componentes do tema, com a janela desenhada no body', () => {
+    for (const nome of ['<Card', '<Button', '<Input', '<Select', '<Modal', '<EmptyState']) {
+      expect(fotos).toContain(nome);
+    }
+    expect(fotos).toContain('createPortal(');
+    expect(fotos).toContain('document.body');
+  });
+
+  it('mantém envio, confirmação de exclusão e bloqueio de quem não escreve', () => {
+    expect(fotos).toContain('accept="image/jpeg,image/png,image/webp"');
+    expect(fotos).toContain('onChange={e => void send(e.target.files)}');
+    expect(fotos).toContain("window.confirm('Excluir esta foto? Não dá para desfazer.')");
+    expect(fotos.split('{!readOnly && (').length - 1).toBe(2);
+  });
+});
