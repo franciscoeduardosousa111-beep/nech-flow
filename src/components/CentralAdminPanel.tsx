@@ -774,10 +774,10 @@ export function CentralAdminPanel({
 
           {!isConfigured && (
             <Button
-              variant="primary"
-              onClick={() => setUseDemoMode(true)}
+              variant={useDemoMode ? 'default' : 'primary'}
+              onClick={() => setUseDemoMode((v) => !v)}
             >
-              Ver demonstração da Plataforma
+              {useDemoMode ? 'Fechar Demonstração' : 'Ver demonstração da Plataforma'}
             </Button>
           )}
 
@@ -1892,9 +1892,9 @@ export function CentralAdminPanel({
                       <td className="py-3 pr-4">
                         <div className="flex flex-wrap gap-1">
                           {lead.recommended_modules?.map((mod: string) => (
-                            <Badge key={mod} tone="brand">
+                            <span key={mod}><Badge tone="brand">
                               {mod}
-                            </Badge>
+                            </Badge></span>
                           ))}
                         </div>
                       </td>

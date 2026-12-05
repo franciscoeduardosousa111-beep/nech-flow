@@ -86,6 +86,11 @@ describe('platformTabs — botões e etiquetas das outras abas', () => {
     }
   });
 
+  it('botão do cabeçalho continua alternando a demonstração', () => {
+    expect(file).toContain('setUseDemoMode((v) => !v)');
+    expect(file).toContain('Fechar Demonstração');
+  });
+
   it('NÃO contém console.log, localStorage, sessionStorage', () => {
     expect(file).not.toContain('console.log');
     expect(file).not.toContain('localStorage');
