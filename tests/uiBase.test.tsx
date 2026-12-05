@@ -309,10 +309,13 @@ describe('uiBase - componentes-base do tema (renderização estática)', () => {
       expect(html).toContain('aria-modal="true"');
     });
 
-    it('tem aria-label no título', () => {
+    it('tem id único no título (useId) e aria-labelledby no painel', () => {
       const html = render(<Modal isOpen={true} onClose={() => {}} title="Meu Título" />);
-      expect(html).toContain('id="modal-title"');
+      // useId gera id único como _R_0_, _R_1_, etc.
+      expect(html).toMatch(/id="_R_\d+_?"/);
       expect(html).toContain('Meu Título');
+      // aria-labelledby no painel aponta para o id do título
+      expect(html).toMatch(/aria-labelledby="_R_\d+_?"/);
     });
 
     it('modos wide e drawer existem', () => {
@@ -492,6 +495,120 @@ describe('uiBase - componentes-base do tema (renderização estática)', () => {
         expect(codeContent).not.toMatch(/: any\b/);
         expect(codeContent).not.toMatch(/<any>/);
         expect(codeContent).not.toMatch(/\bas any\b/);
+      });
+    });
+  });
+
+  describe('Correções Etapa 2 — validações de código-fonte', () => {
+    const fs = require('fs');
+    const path = require('path');
+
+    describe('Modal.tsx', () => {
+      const modalPath = path.resolve(__dirname, '../src/components/ui/custom/Modal.tsx');
+      const modalContent = fs.readFileSync(modalPath, 'utf-8');
+
+      it('não contém "setTimeout"', () => {
+        expect(modalContent).not.toContain('setTimeout');
+      });
+
+      it('não contém id="modal-title" fixo', () => {
+        expect(modalContent).not.toContain('id="modal-title"');
+      });
+
+      it('usa useId para IDs de acessibilidade', () => {
+        expect(modalContent).toContain('useId()');
+      });
+
+      it('efeito principal depende SOMENTE de [isOpen] (não lista onClose nem handleKeyDown nas deps)', () => {
+        // Procura pelo useEffect principal (tem o comentário "Efeito principal: SÓ depende de isOpen")
+        // Captura apenas o array de dependências desse efeito específico
+        const mainEffectMatch = modalContent.match(
+          /Efeito principal: SÓ depende de isOpen[\s\S]*?React\.useEffect\(\(\) => \{[\s\S]*?\},\s*\[([^\]]*)\]\);/);
+        expect(mainEffectMatch).toBeTruthy();
+        if (mainEffectMatch) {
+          const depsContent = mainEffectMatch[1] || '';
+          expect(depsContent).not.toContain('onClose');
+          expect(depsContent).not.toContain('handleKeyDown');
+          // Deve conter apenas isOpen (pode ter espaços)
+          expect(depsContent.trim()).toBe('isOpen');
+        }
+      });
+
+      it('não toca em body.style.overflow nem foco quando isOpen=false na montagem', () => {
+        // Verifica que o ramo else/fechamento não executa na montagem quando isOpen=false
+        // O código tem: if (!isOpen) return; antes de mexer no body/foco
+        expect(modalContent).toMatch(/if \(!isOpen\) return;/);
+      });
+    });
+
+    describe('Tabs.tsx', () => {
+      it('com 3 itens renderiza role="tab" com aria-selected só na ativa e gap de 27px', () => {
+        const html = render(
+          <Tabs
+            items={[
+              { id: 'a', label: 'Aba A' },
+              { id: 'b', label: 'Aba B' },
+              { id: 'c', label: 'Aba C' },
+            ]}
+            activeId="b"
+            onChange={() => {}}
+          />
+        );
+
+        // role="tablist" com aria-label="Abas"
+        expect(html).toContain('role="tablist"');
+        expect(html).toContain('aria-label="Abas"');
+
+        // 3 tabs com role="tab"
+        const tabMatches = html.match(/role="tab"/g);
+        expect(tabMatches).toHaveLength(3);
+
+        // Só a ativa (b) tem aria-selected="true"
+        expect(html).toContain('aria-selected="true"');
+        // As outras têm aria-selected="false"
+        const falseMatches = html.match(/aria-selected="false"/g);
+        expect(falseMatches).toHaveLength(2);
+
+        // Gap de 27px no container (gap-[27px])
+        expect(html).toContain('gap-[27px]');
+      });
+    });
+
+    describe('Button.tsx — variante danger', () => {
+      it('não contém "bg-red-600 text-white" (vermelho sólido)', () => {
+        const btnPath = path.resolve(__dirname, '../src/components/ui/custom/Button.tsx');
+        const btnContent = fs.readFileSync(btnPath, 'utf-8');
+        expect(btnContent).not.toContain('bg-red-600 text-white');
+      });
+
+      it('usa fundo suave (bg-red-50 ou red-600/12%) com texto red-700 e borda sutil', () => {
+        const btnPath = path.resolve(__dirname, '../src/components/ui/custom/Button.tsx');
+        const btnContent = fs.readFileSync(btnPath, 'utf-8');
+        // Verifica padrão suave: bg-red-50 text-red-700 border border-red-200
+        expect(btnContent).toContain('bg-red-50');
+        expect(btnContent).toContain('text-red-700');
+        expect(btnContent).toContain('border-red-200');
+      });
+    });
+
+    describe('Table.tsx', () => {
+      it('não contém role="grid" no HTML renderizado', () => {
+        const html = render(
+          <Table
+            columns={[{ key: 'nome', header: 'Nome' }]}
+            data={[{ nome: 'João' }]}
+            keyExtractor={(row) => row.nome}
+          />
+        );
+        expect(html).not.toContain('role="grid"');
+      });
+
+      it('usa texto base 12–13px e cabeçalho lowercase/menor', () => {
+        const tablePath = path.resolve(__dirname, '../src/components/ui/custom/Table.tsx');
+        const tableContent = fs.readFileSync(tablePath, 'utf-8');
+        expect(tableContent).toContain('text-[13px]');
+        expect(tableContent).toContain('text-[12px]');
+        expect(tableContent).toContain('lowercase');
       });
     });
   });

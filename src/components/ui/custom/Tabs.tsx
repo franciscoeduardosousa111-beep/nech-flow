@@ -10,15 +10,29 @@ interface TabsProps {
   activeId: string;
   onChange: (id: string) => void;
   className?: string;
+  /** Rótulo acessível para a tablist (padrão: "Abas") */
+  ariaLabel?: string;
+  /** Adiciona margin-bottom: 25px (opcional) */
+  withMarginBottom?: boolean;
 }
 
 /**
  * Tabs acessíveis no estilo do protótipo.
- * Aba com sublinhado de 3px na ativa.
- * role="tablist"/"tab", aria-selected, navegação por setas do teclado.
- * Aceita itens {id, label}.
+ * Container: flex gap-[27px], border-b, mb-[25px] opcional por prop.
+ * Aba: sem fundo, min-h-[45px], pb-4, texto 11px (text-[11px]),
+ * border-b-[3px] transparente, ativa com cor e borda indigo-700 (brand),
+ * hover com cor mais escura.
+ * role="tablist/tab", aria-selected, setas/Home/End.
+ * aria-label do tablist vira prop opcional (padrão "Abas"), não fixo.
  */
-export function Tabs({ items, activeId, onChange, className = '' }: TabsProps) {
+export function Tabs({
+  items,
+  activeId,
+  onChange,
+  className = '',
+  ariaLabel = 'Abas',
+  withMarginBottom = false,
+}: TabsProps) {
   const tabsRef = React.useRef<HTMLDivElement>(null);
   const tabButtonsRef = React.useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -54,8 +68,8 @@ export function Tabs({ items, activeId, onChange, className = '' }: TabsProps) {
     <div
       ref={tabsRef}
       role="tablist"
-      className={`flex gap-1 border-b border-gray-200 ${className}`}
-      aria-label="Abas"
+      aria-label={ariaLabel}
+      className={`flex gap-[27px] border-b border-gray-200 ${withMarginBottom ? 'mb-[25px]' : ''} ${className}`}
     >
       {items.map((item, index) => {
         const isActive = item.id === activeId;
@@ -71,7 +85,7 @@ export function Tabs({ items, activeId, onChange, className = '' }: TabsProps) {
             tabIndex={isActive ? 0 : -1}
             onClick={() => onChange(item.id)}
             onKeyDown={(e) => handleKeyDown(e, index)}
-            className={`relative px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 ${
+            className={`relative min-h-[45px] pb-4 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 ${
               isActive
                 ? 'text-indigo-700'
                 : 'text-gray-500 hover:text-gray-700'
@@ -79,8 +93,8 @@ export function Tabs({ items, activeId, onChange, className = '' }: TabsProps) {
           >
             {item.label}
             <span
-              className={`absolute bottom-0 left-0 right-0 h-[3px] transition-transform ${
-                isActive ? 'bg-indigo-700 scale-x-100' : 'bg-transparent scale-x-0'
+              className={`absolute bottom-0 left-0 right-0 h-[3px] transition-colors ${
+                isActive ? 'bg-indigo-700' : 'bg-transparent'
               }`}
               aria-hidden="true"
             />

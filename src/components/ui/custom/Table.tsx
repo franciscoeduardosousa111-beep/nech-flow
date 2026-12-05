@@ -19,6 +19,8 @@ interface TableProps<T> {
 /**
  * Tabela com wrapper de rolagem horizontal.
  * Cabeçalho e linhas no estilo do protótipo.
+ * Texto base 12–13px; cabeçalho em caixa baixa/menor.
+ * SEM role="grid" (é tabela comum).
  */
 export function Table<T>({
   columns,
@@ -30,14 +32,14 @@ export function Table<T>({
 }: TableProps<T>) {
   return (
     <div className={`overflow-x-auto rounded-[12px] border border-gray-200 ${className}`}>
-      <table className="w-full min-w-max text-sm" role="grid">
+      <table className="w-full min-w-max text-[13px]">
         <thead className="bg-gray-50 border-b border-gray-200">
           <tr>
             {columns.map((column) => (
               <th
                 key={column.key}
                 scope="col"
-                className={`px-4 py-3 text-left font-medium text-gray-600 ${column.className || ''}`}
+                className={`px-4 py-3 text-left font-medium text-gray-600 text-[12px] lowercase ${column.className || ''}`}
               >
                 {column.header}
               </th>
@@ -47,7 +49,7 @@ export function Table<T>({
         <tbody className="divide-y divide-gray-100">
           {data.length === 0 ? (
             <tr>
-              <td colSpan={columns.length} className="px-4 py-8 text-center text-gray-500">
+              <td colSpan={columns.length} className="px-4 py-8 text-center text-gray-500 text-[13px]">
                 {emptyMessage}
               </td>
             </tr>
@@ -61,7 +63,7 @@ export function Table<T>({
                 {columns.map((column) => (
                   <td
                     key={column.key}
-                    className={`px-4 py-3 text-gray-900 ${column.className || ''}`}
+                    className={`px-4 py-3 text-gray-900 text-[13px] ${column.className || ''}`}
                   >
                     {column.render ? column.render(row, rowIndex) : String(row[column.key as keyof T] ?? '')}
                   </td>

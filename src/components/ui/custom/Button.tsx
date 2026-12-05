@@ -3,19 +3,19 @@ import React from 'react';
 export type ButtonVariant = 'default' | 'primary' | 'ghost' | 'danger' | 'brand';
 export type ButtonSize = 'sm' | 'md';
 
-const BASE_CLASSES = 'inline-flex items-center justify-center font-semibold text-xs min-h-[38px] rounded-[12px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed';
+const BASE_CLASSES = 'inline-flex items-center justify-center font-semibold text-xs min-h-[38px] rounded-[12px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed gap-2';
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
-  default: 'bg-gray-100 text-gray-900 hover:bg-gray-200 active:bg-gray-300',
-  primary: 'bg-indigo-700 text-white hover:bg-indigo-800 active:bg-indigo-900',
-  ghost: 'bg-transparent text-gray-700 hover:bg-gray-100 active:bg-gray-200',
-  danger: 'bg-red-600 text-white hover:bg-red-700 active:bg-red-800',
-  brand: 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white hover:from-indigo-700 hover:to-indigo-800 active:from-indigo-800 active:to-indigo-900',
+  default: 'bg-gray-100 text-gray-900 hover:bg-gray-200 active:bg-gray-300 px-4',
+  primary: 'bg-indigo-700 text-white hover:bg-indigo-800 active:bg-indigo-900 px-4',
+  ghost: 'bg-transparent text-gray-700 hover:bg-gray-100 active:bg-gray-200 px-4',
+  danger: 'bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 hover:border-red-300 active:bg-red-200 px-4',
+  brand: 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white hover:from-indigo-700 hover:to-indigo-800 active:from-indigo-800 active:to-indigo-900 px-4',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: 'px-3',
-  md: 'px-4',
+  sm: 'py-[9px] px-3',
+  md: 'py-[9px] px-4',
 };
 
 interface ButtonProps {
@@ -34,7 +34,9 @@ interface ButtonProps {
 /**
  * Botão base do tema Nech Flow.
  * Variantes: default | primary | ghost | danger | brand (gradiente indigo-600→indigo-700)
- * Altura mínima 38px, texto xs, font-semibold, raio 12px.
+ * Altura mínima 38px, padding py~9px px~14px, gap-2, texto xs, font-semibold, raio 12px.
+ * Variante danger: fundo vermelho suave (bg-red-50 ou red-600/12%) com texto red-700 e borda sutil,
+ * hover um pouco mais forte; NÃO vermelho sólido com texto branco.
  */
 export function Button(
   { variant = 'default', size = 'md', isLoading = false, className = '', children, disabled, type = 'button', 'aria-busy': ariaBusy, ...props }: ButtonProps

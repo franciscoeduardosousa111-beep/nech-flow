@@ -22,7 +22,7 @@ interface ModalProps {
  * - Devolve o foco ao fechar
  * - Bloqueia rolagem do body e restaura
  * - Clique fora fecha (closeOnOverlayClick)
- * - role="dialog" aria-modal
+ * - role="dialog" aria-modal no painel (não no wrapper)
  * - Modos: default (centralizado), wide (largura maior), drawer (lateral direita)
  * Sem timer.
  */
@@ -41,14 +41,26 @@ export function Modal({
   const previousActiveElement = React.useRef<HTMLElement | null>(null);
   const bodyOverflow = React.useRef<string>('');
 
+  // Refs para valores atuais usados no listener de keydown
+  const onCloseRef = React.useRef(onClose);
+  const closeOnEscapeRef = React.useRef(closeOnEscape);
+
+  React.useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  React.useEffect(() => {
+    closeOnEscapeRef.current = closeOnEscape;
+  }, [closeOnEscape]);
+
   // Focus trap
   const handleKeyDown = React.useCallback(
     (event: KeyboardEvent) => {
       if (!isOpen) return;
 
-      if (event.key === 'Escape' && closeOnEscape) {
+      if (event.key === 'Escape' && closeOnEscapeRef.current) {
         event.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -71,47 +83,48 @@ export function Modal({
         }
       }
     },
-    [isOpen, closeOnEscape, onClose]
+    [isOpen]
   );
 
-  // Effects for open/close
+  // Efeito principal: SÓ depende de isOpen
   React.useEffect(() => {
-    if (isOpen) {
-      // Save previous active element
-      previousActiveElement.current = document.activeElement as HTMLElement;
-
-      // Block body scroll
-      bodyOverflow.current = document.body.style.overflow;
-      document.body.style.overflow = 'hidden';
-
-      // Add event listeners
-      document.addEventListener('keydown', handleKeyDown);
-
-      // Focus first focusable element or close button
-      setTimeout(() => {
-        const focusable = modalRef.current?.querySelector<HTMLElement>(
-          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-        );
-        focusable?.focus();
-      }, 0);
-    } else {
-      // Restore body scroll
-      document.body.style.overflow = bodyOverflow.current;
-
-      // Remove event listeners
-      document.removeEventListener('keydown', handleKeyDown);
-
-      // Restore focus
-      previousActiveElement.current?.focus();
+    if (!isOpen) {
+      // Modal nasce fechado: NÃO toca em body.style.overflow nem em foco
+      return;
     }
 
-    return () => {
-      document.body.style.overflow = bodyOverflow.current;
-      document.removeEventListener('keydown', handleKeyDown);
+    // Abre: guarda elemento ativo, overflow do body, adiciona listener, foca
+    previousActiveElement.current = document.activeElement as HTMLElement;
+
+    bodyOverflow.current = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    document.addEventListener('keydown', handleKeyDown);
+
+    // Foca primeiro elemento focável (ou autoFocus) - usa requestAnimationFrame
+    let rafId: number;
+    const focusFirst = () => {
+      const focusable = modalRef.current?.querySelector<HTMLElement>(
+        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+      );
+      focusable?.focus();
     };
-  }, [isOpen, handleKeyDown]);
+    rafId = requestAnimationFrame(focusFirst);
+
+    return () => {
+      // Cleanup/fechamento: remove listener, restaura overflow, devolve foco
+      cancelAnimationFrame(rafId);
+      document.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = bodyOverflow.current;
+      previousActiveElement.current?.focus();
+    };
+  }, [isOpen]);
 
   if (!isOpen) return null;
+
+  // IDs únicos para acessibilidade
+  const titleId = React.useId();
+  const descriptionId = React.useId();
 
   const sizeClasses: Record<ModalSize, string> = {
     default: 'max-w-lg',
@@ -132,13 +145,7 @@ export function Modal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="modal-title"
-      aria-describedby={description ? 'modal-description' : undefined}
-    >
+    <div className="fixed inset-0 z-50 flex" aria-hidden="true">
       {/* Overlay */}
       <div
         className="fixed inset-0 bg-black/40 animate-in fade-in duration-200"
@@ -146,20 +153,24 @@ export function Modal({
         aria-hidden="true"
       />
 
-      {/* Modal Content */}
+      {/* Modal Content - role="dialog" e aria-modal ficam AQUI no painel */}
       <div
         ref={modalRef}
         className={`${layoutClasses[size]} ${animationClasses[size]} w-full mx-4 my-8 ${sizeClasses[size]}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={description ? descriptionId : undefined}
       >
         <div className="w-full rounded-[24px] bg-white shadow-xl">
           {/* Header */}
           <div className="flex items-start justify-between gap-4 border-b border-gray-200 p-6">
             <div>
-              <h2 id="modal-title" className="font-display text-lg font-semibold text-gray-900">
+              <h2 id={titleId} className="font-display text-lg font-semibold text-gray-900">
                 {title}
               </h2>
               {description && (
-                <p id="modal-description" className="mt-1 text-sm text-gray-500">
+                <p id={descriptionId} className="mt-1 text-sm text-gray-500">
                   {description}
                 </p>
               )}
