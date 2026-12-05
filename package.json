@@ -55,7 +55,8 @@
     "test:demo-d41": "vitest run tests/demoD41.test.ts",
     "test:leads": "vitest run tests/platformLeads.test.ts",
     "test:access": "vitest run tests/access.test.ts",
-    "test:session": "vitest run tests/session.test.ts"
+    "test:session": "vitest run tests/session.test.ts",
+    "test:ui-base": "vitest run tests/uiBase.test.tsx"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
