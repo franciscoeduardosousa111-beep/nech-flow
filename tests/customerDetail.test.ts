@@ -18,6 +18,14 @@ describe('Etapa 6b-2 - ficha do cliente no visual novo', () => {
     expect(ficha).toContain("{tab === 'orcamentos' && canSeeQuotes &&");
   });
 
+  it('a aba Documentos tem conteúdo, só para quem pode ver documentos', () => {
+    const inicio = ficha.indexOf("{tab === 'documentos' && canSeeDocuments &&");
+    expect(inicio).toBeGreaterThan(-1);
+    const bloco = ficha.slice(inicio, ficha.indexOf("{tab === 'imagens'", inicio));
+    expect(bloco).toContain('<CustomerDocuments');
+    expect(bloco).toContain('readOnly={readOnly}');
+  });
+
   it('arquivar só para quem pode escrever', () => {
     expect(ficha).toContain('{canWrite && !customer.anonymized && (');
     expect(ficha).toContain("void save({ status: customer.status === 'active' ? 'archived' : 'active' })");

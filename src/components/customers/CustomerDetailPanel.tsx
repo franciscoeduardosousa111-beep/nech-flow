@@ -415,6 +415,15 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
               readOnly={readOnly}
             />
           )}
+          {tab === 'documentos' && canSeeDocuments && activeCompanyId && authAccessToken && (
+            <CustomerDocuments
+              authToken={authAccessToken}
+              companyId={activeCompanyId}
+              customerId={customer.id}
+              customerName={customer.name}
+              readOnly={readOnly}
+            />
+          )}
           {tab === 'imagens' && activeCompanyId && authAccessToken && (
             <CustomerPhotos
               authToken={authAccessToken}
