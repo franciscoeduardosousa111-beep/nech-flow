@@ -1,14 +1,15 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { useSession } from '../app/SessionProvider';
-import { AuthLoginPanel } from '../components/AuthLoginPanel';
+import { LoginForm } from '../components/login/LoginForm';
 
 export const Route = createFileRoute('/login')({
   component: Page,
 });
+
 function Page() {
   const navigate = useNavigate();
-  const { sessionProfile, authAccessToken, isDemoDiagnostico } = useSession();
+  const { sessionProfile, authAccessToken, authStatus, handleLoginSuccess } = useSession();
 
   // Se já logado (tem token E perfil), redireciona baseado no papel
   // NOTA: não usa isAuthenticatedWorkspace (superadmin e empresa suspensa têm token e perfil mas não têm empresa aberta)
@@ -26,64 +27,16 @@ function Page() {
     }
   }, [isLoggedIn, isSuperadmin, navigate]);
 
-  // Enquanto redireciona, não renderiza o painel
+  // Enquanto redireciona, não renderiza o formulário
   if (isLoggedIn) {
     return null;
   }
 
-  const {
-    activeTab,
-    setActiveTab,
-    sandboxBusinessConfig,
-    setSandboxBusinessConfig,
-    sandboxLeads,
-    setSandboxLeads,
-    authStatus,
-    setAuthStatus,
-    activeCompanyId,
-    setActiveCompanyId,
-    activeWorkspace,
-    setActiveWorkspace,
-    workspaceError,
-    setWorkspaceError,
-    isAuthenticatedWorkspace,
-    currentWorkspaceRole,
-    isViewerRole,
-    canEditAgentConfig,
-    activeBusinessConfig,
-    activeLeads,
-    getSandboxLeadsStorageKey,
-    getDefaultSandboxLeadsForBusiness,
-    readCompanySandboxLeads,
-    loadCompanyWorkspace,
-    handleLoginSuccess,
-    handleLogout,
-    handleOpenCompanyWorkspace,
-    refreshActiveLeads,
-    triggerLeadWebhooks,
-    handleSaveLead,
-    handleUpdateLead,
-    handleDeleteLead,
-    handleAddSampleLeads,
-    handleSaveCompanyConfig,
-    handleSendPromptToChat,
-    roleDisplayName,
-  } = useSession();
-
   return (
-    <AuthLoginPanel
-      authStatus={authStatus}
-      sessionProfile={sessionProfile}
-      activeCompanyId={activeCompanyId}
+    <LoginForm
+      configured={authStatus?.configured ?? null}
       onLoginSuccess={handleLoginSuccess}
-      onLogout={handleLogout}
-      onSelectCompanyWorkspace={handleOpenCompanyWorkspace}
-      onOpenCentralPanel={() => setActiveTab('central')}
-      onReturnToSandbox={() => {
-        setActiveCompanyId(null);
-        setActiveWorkspace(null);
-        setActiveTab('chat');
-      }}
+      onGoToDemo={() => navigate({ to: '/demonstracao' })}
     />
   );
 }

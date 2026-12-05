@@ -63,7 +63,8 @@ export const Route = createRootRoute({
 
     // allow: renderiza normalmente
     const isDemoRoute = pathname.startsWith('/demonstracao');
-    if (isDemoRoute) {
+    const isLoginRoute = pathname === '/login';
+    if (isDemoRoute || isLoginRoute) {
       return <Outlet />;
     }
     return (
