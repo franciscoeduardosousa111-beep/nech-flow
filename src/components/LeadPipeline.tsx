@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { LeadItem, LeadTemperature, BusinessConfig } from '../types';
 import { Avatar } from './ui/Avatar';
+import { Badge } from './ui/custom/Badge';
 import { Button } from './ui/custom/Button';
 import { Card } from './ui/custom/Card';
 import { PageHeading } from './ui/custom/PageHeading';
@@ -207,28 +208,26 @@ export function LeadPipeline({
                 setDragOverColumn(null);
                 void moveLead(e.dataTransfer.getData('text/plain'), col.id as LeadTemperature);
               }}
-              className={`bg-white border rounded-3xl overflow-hidden shadow-sm flex flex-col min-h-[420px] ${
-                dragOverColumn === col.id ? 'border-indigo-500 ring-2 ring-indigo-200' : 'border-gray-200'
+              className={`bg-gray-100 border-2 rounded-[20px] overflow-hidden flex flex-col min-h-[420px] ${
+                dragOverColumn === col.id ? 'border-dashed border-indigo-500' : 'border-transparent'
               }`}
             >
               {/* Column Header */}
-              <div className={`p-4 ${col.bgHeader} flex items-center justify-between`}>
+              <div className="px-4 pt-4 pb-3 flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2.5">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/80">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white shadow-sm">
                     <Icon className={`w-4 h-4 ${col.color}`} />
                   </span>
                   <div>
-                    <h4 className="font-display font-bold text-gray-900 text-sm">{col.title}</h4>
-                    {colTotal > 0 && <p className="text-[11px] font-semibold text-gray-600">{formatMoney(colTotal)}</p>}
+                    <h4 className="font-display font-semibold text-gray-900 text-sm">{col.title}</h4>
+                    {colTotal > 0 && <p className="text-[11px] font-medium text-gray-500">{formatMoney(colTotal)}</p>}
                   </div>
                 </div>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-white text-gray-700 font-bold border border-gray-200 shadow-xs">
-                  {colLeads.length}
-                </span>
+                <Badge>{colLeads.length}</Badge>
               </div>
 
               {/* Column Leads List */}
-              <div className="p-3 space-y-2.5 flex-1 overflow-y-auto max-h-[560px] bg-gray-50/50">
+              <div className="px-3 pb-3 space-y-3 flex-1 overflow-y-auto max-h-[560px]">
                 {colLeads.length === 0 ? (
                   <div className="py-10 text-center text-xs text-gray-400">
                     Nenhum lead nesta etapa.
@@ -241,7 +240,7 @@ export function LeadPipeline({
                       onDragStart={(e) => e.dataTransfer.setData('text/plain', lead.id)}
                       onDragEnd={() => setDragOverColumn(null)}
                       onClick={() => setSelectedLead(lead)}
-                      className="p-4 rounded-2xl bg-white border border-gray-200 hover:border-indigo-300 hover:shadow-sm cursor-pointer transition-all space-y-2 group"
+                      className="p-4 rounded-[16px] bg-white border border-gray-200 hover:border-indigo-300 hover:shadow-md cursor-pointer transition-all space-y-2.5 group"
                     >
                       <div className="flex items-start gap-2.5">
                         <Avatar name={lead.nome} />
@@ -253,7 +252,7 @@ export function LeadPipeline({
                             <span className="text-[10px] text-gray-400 shrink-0">{lead.dataCriacao}</span>
                           </div>
                           {(lead.valorEstimado || 0) > 0 && (
-                            <p className="text-xs font-bold text-emerald-700">{formatMoney(lead.valorEstimado || 0)}</p>
+                            <p className="text-sm font-bold text-gray-900">{formatMoney(lead.valorEstimado || 0)}</p>
                           )}
                         </div>
                       </div>
@@ -273,9 +272,7 @@ export function LeadPipeline({
                         <span className="text-gray-500 flex items-center gap-1.5">
                           <span>{lead.telefone ? lead.telefone : 'Sem telefone'}</span>
                           {(lead.origem === 'web_widget' || lead.id.startsWith('lead_w_')) && (
-                            <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold">
-                              Widget
-                            </span>
+                            <Badge tone="brand">Widget</Badge>
                           )}
                         </span>
                         <div className="flex items-center gap-1">
