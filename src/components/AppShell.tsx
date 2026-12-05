@@ -93,11 +93,11 @@ export function AppShell({ nav, topbar, children }: AppShellProps) {
     <div className="flex min-h-screen flex-col bg-gray-100 font-sans text-gray-900 md:flex-row md:gap-3 md:p-3">
       {/* Menu lateral flutuante (telas médias e grandes) */}
       <aside className="sticky top-3 hidden h-[calc(100vh-1.5rem)] w-[220px] shrink-0 flex-col rounded-[26px] bg-slate-900 pt-[25px] px-3 pb-[18px] md:flex">
-        <div className="flex h-14 shrink-0 items-center gap-3 px-3.5">
+        <div className="flex h-14 shrink-0 items-center gap-3 px-3">
           <div className="flex h-[35px] w-[35px] items-center justify-center rounded-[12px] bg-highlight text-highlight-foreground">
             <Activity className="h-6 w-6" strokeWidth={2.5} />
           </div>
-          <span className="font-display text-[30px] font-semibold text-white">Nech Flow</span>
+          <span className="whitespace-nowrap font-display text-[26px] font-semibold leading-none text-white">Nech Flow</span>
         </div>
         <nav className="flex-1 space-y-3 overflow-y-auto" aria-label="Menu principal">
           {groups.map(({ group, items }) => (

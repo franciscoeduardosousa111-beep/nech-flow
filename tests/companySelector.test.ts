@@ -62,8 +62,8 @@ describe('AppLayout usa a lista nova (conferência do código)', () => {
     expect(layout).toContain("e.target.value === '__plataforma__'");
     expect(layout).toContain("setActiveTab('central')");
   });
-  it('o seletor de demonstração e o "Voltar ao Sandbox Local" continuam', () => {
+  it('o seletor de demonstração continua e o "Voltar ao Sandbox Local" foi removido (Etapa 1)', () => {
     expect(layout).toContain('aria-label="Negócio de demonstração"');
-    expect(layout).toContain('Voltar ao Sandbox Local');
+    expect(layout).not.toContain('Voltar ao Sandbox Local');
   });
 });
