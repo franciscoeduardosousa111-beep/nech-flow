@@ -1,0 +1,31 @@
+import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const ler = (nome: string) => fs.readFileSync(path.join(process.cwd(), 'src/components/customers', nome), 'utf8');
+const agenda = ler('CustomerAppointments.tsx');
+const debitos = ler('CustomerDebits.tsx');
+
+describe('Etapa 6b-3c - abas Agendamentos e Débitos no visual novo', () => {
+  it('usam os componentes do tema', () => {
+    for (const tela of [agenda, debitos]) {
+      expect(tela).toContain('<Card');
+      expect(tela).toContain('<EmptyState');
+    }
+    expect(debitos).toContain("<Badge tone={overdue ? 'danger' : 'warning'}>");
+  });
+
+  it('agendamentos: mesmas listas e vocabulário do setor', () => {
+    expect(agenda).toContain('items={state.upcoming}');
+    expect(agenda).toContain('items={state.past}');
+    expect(agenda).toContain('title={`${txt.nenhum} neste período`}');
+    expect(agenda).toContain('Ver na agenda');
+  });
+
+  it('débitos: continua só leitura, com os totais reais', () => {
+    expect(debitos).toContain('formatBRL(totals.openCents)');
+    expect(debitos).toContain('formatBRL(totals.overdueCents)');
+    expect(debitos).toContain('Ver no financeiro');
+    expect(debitos).not.toContain('<Button');
+  });
+});

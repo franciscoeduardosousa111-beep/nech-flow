@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { CalendarDays, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { useSession } from '../../app/SessionProvider';
 import { useVertical } from '../../hooks/useVertical';
+import { Card } from '../ui/custom/Card';
+import { EmptyState } from '../ui/custom/EmptyState';
 import { textosVertical } from '../../lib/verticalText';
 import { APPOINTMENT_STATUS_META } from '../../lib/appointmentFormat';
 import {
@@ -118,10 +120,8 @@ const Row: React.FC<{ appointment: Appointment; tz: string }> = ({ appointment, 
 
 function Group({ title, items, tz, empty }: { title: string; items: Appointment[]; tz: string; empty: string }) {
   return (
-    <div className="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
-      <h3 className="border-b border-gray-100 bg-gray-50 px-5 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-        {title}
-      </h3>
+    <Card className="!p-0 overflow-hidden">
+      <h3 className="border-b border-gray-100 px-5 py-4 font-display text-base font-semibold text-gray-900">{title}</h3>
       {items.length === 0 ? (
         <p className="px-5 py-6 text-center text-xs text-gray-500">{empty}</p>
       ) : (
@@ -131,7 +131,7 @@ function Group({ title, items, tz, empty }: { title: string; items: Appointment[
           ))}
         </ul>
       )}
-    </div>
+    </Card>
   );
 }
 
@@ -166,15 +166,13 @@ export function CustomerAppointmentsTab({
 
   if (total === 0) {
     return (
-      <div className="flex flex-col items-center gap-3 rounded-3xl border border-gray-200 bg-white px-5 py-12 text-center shadow-sm">
-        <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
-          <CalendarDays className="h-6 w-6" />
-        </span>
-        <p className="text-sm font-semibold text-gray-800">{txt.nenhum} neste período</p>
-        <p className="max-w-sm text-xs text-gray-500">
-          Mostramos os próximos {WINDOW_DAYS} dias e os {WINDOW_DAYS} dias anteriores.
-        </p>
-      </div>
+      <Card>
+        <EmptyState
+          icon="calendar"
+          title={`${txt.nenhum} neste período`}
+          description={`Mostramos os próximos ${WINDOW_DAYS} dias e os ${WINDOW_DAYS} dias anteriores.`}
+        />
+      </Card>
     );
   }
 
