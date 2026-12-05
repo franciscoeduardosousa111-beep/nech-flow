@@ -62,3 +62,22 @@ describe('Etapa 6b-3e - orçamentos da ficha no visual novo', () => {
     expect(orcamentos).toContain('isLoading={busy}');
   });
 });
+
+describe('Etapa 6b-3f - questionários da ficha no visual novo', () => {
+  const quest = ler('CustomerQuestionnaires.tsx');
+
+  it('usa os componentes do tema', () => {
+    for (const nome of ['<Card', '<Button', '<Input', '<Select', '<Badge', '<EmptyState']) {
+      expect(quest).toContain(nome);
+    }
+  });
+
+  it('mantém salvar, finalizar com confirmação e o bloqueio', () => {
+    expect(quest).toContain('const isFinal = q.status === \'finalized\' || readOnly;');
+    expect(quest).toContain("confirm('Finalizar? Não poderá editar depois.')");
+    expect(quest).toContain('onClick={salvar}');
+    expect(quest).toContain('onClick={finalizar}');
+    expect(quest).toContain('disabled={isFinal}');
+    expect(quest).toContain('{!readOnly && (');
+  });
+});

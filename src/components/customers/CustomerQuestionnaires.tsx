@@ -1,4 +1,11 @@
 import { useEffect, useState } from 'react';
+import { ArrowLeft, Plus } from 'lucide-react';
+import { Badge } from '../ui/custom/Badge';
+import { Button } from '../ui/custom/Button';
+import { Card } from '../ui/custom/Card';
+import { EmptyState } from '../ui/custom/EmptyState';
+import { Input } from '../ui/custom/Input';
+import { Select } from '../ui/custom/Select';
 import { questionnairesApi } from '../../lib/questionnairesApi';
 import type {
   Questionnaire, QuestionnaireAnswer, QuestionnaireTemplate,
@@ -48,48 +55,73 @@ export function CustomerQuestionnaires({ authToken, companyId, customerId, readO
 
   return (
     <div className="space-y-4">
-      {err && <div className="rounded border border-red-300 bg-red-50 p-2 text-sm text-red-700">{err}</div>}
+      {err && (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+          {err}
+        </div>
+      )}
 
       {!readOnly && (
-        <div>
-          <button onClick={() => setShowNew(!showNew)} className="rounded bg-slate-900 px-4 py-2 text-white">
+        <div className="space-y-3">
+          <Button variant={showNew ? 'default' : 'primary'} onClick={() => setShowNew(!showNew)}>
+            {!showNew && <Plus className="h-4 w-4" />}
             {showNew ? 'Cancelar' : 'Novo questionário'}
-          </button>
+          </Button>
           {showNew && (
-            <div className="mt-3 grid gap-2 rounded border p-3 md:grid-cols-4">
-              <select className="rounded border p-2 md:col-span-2" value={templateId} onChange={e => setTemplateId(e.target.value)}>
-                <option value="">— Modelo —</option>
-                {templates.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
-              </select>
-              <select className="rounded border p-2" value={filledBy} onChange={e => setFilledBy(e.target.value as any)}>
-                <option value="professional">Pelo profissional</option>
-                <option value="customer">Pelo cliente</option>
-              </select>
-              <input type="date" className="rounded border p-2" value={filledAt} onChange={e => setFilledAt(e.target.value)} />
-              <button disabled={busy} onClick={criar} className="md:col-span-4 rounded bg-slate-900 px-4 py-2 text-white disabled:opacity-50">
-                {busy ? 'Criando…' : 'Criar'}
-              </button>
-            </div>
+            <Card className="grid gap-3 md:grid-cols-4">
+              <div className="md:col-span-2">
+                <Select
+                  label="Modelo"
+                  className="!appearance-auto !pr-3"
+                  value={templateId}
+                  onChange={e => setTemplateId(e.target.value)}
+                  options={[{ value: '', label: '— Modelo —' }, ...templates.map(t => ({ value: t.id, label: t.name }))]}
+                />
+              </div>
+              <Select
+                label="Preenchido por"
+                className="!appearance-auto !pr-3"
+                value={filledBy}
+                onChange={e => setFilledBy(e.target.value as any)}
+                options={[
+                  { value: 'professional', label: 'Pelo profissional' },
+                  { value: 'customer', label: 'Pelo cliente' },
+                ]}
+              />
+              <Input label="Data" type="date" value={filledAt} onChange={e => setFilledAt(e.target.value)} />
+              <div className="flex justify-end md:col-span-4">
+                <Button variant="primary" isLoading={busy} onClick={criar}>
+                  {busy ? 'Criando…' : 'Criar'}
+                </Button>
+              </div>
+            </Card>
           )}
         </div>
       )}
 
-      <ul className="space-y-2">
+      {list.length === 0 && (
+        <Card>
+          <EmptyState icon="file-text" title="Nenhum questionário ainda." />
+        </Card>
+      )}
+
+      <ul className="space-y-3">
         {list.map(q => (
-          <li key={q.id} className="rounded border p-3 flex items-center justify-between">
-            <div>
-              <div className="font-medium">{q.template_name}</div>
-              <div className="text-xs text-slate-500">
-                {q.filled_at} · {q.filled_by === 'professional' ? 'Profissional' : 'Cliente'} ·{' '}
-                <span className={q.status === 'finalized' ? 'text-emerald-600' : 'text-amber-600'}>
-                  {q.status === 'finalized' ? 'Finalizado' : 'Rascunho'}
-                </span>
+          <li key={q.id}>
+            <Card className="!p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-sm font-semibold text-gray-900 [overflow-wrap:anywhere]">{q.template_name}</div>
+                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+                  <Badge tone={q.status === 'finalized' ? 'success' : 'warning'}>
+                    {q.status === 'finalized' ? 'Finalizado' : 'Rascunho'}
+                  </Badge>
+                  <span>{q.filled_at} · {q.filled_by === 'professional' ? 'Profissional' : 'Cliente'}</span>
+                </div>
               </div>
-            </div>
-            <button className="text-sm" onClick={() => setOpen(q)}>abrir</button>
+              <Button size="sm" onClick={() => setOpen(q)}>Abrir</Button>
+            </Card>
           </li>
         ))}
-        {list.length === 0 && <li className="text-sm text-slate-500">Nenhum questionário ainda.</li>}
       </ul>
     </div>
   );
@@ -130,54 +162,69 @@ function FillQuestionnaire({
   };
 
   return (
-    <div className="space-y-3">
-      <button onClick={onBack} className="text-sm text-indigo-600">← voltar</button>
-      <h3 className="font-semibold">{q.template_name}</h3>
-      <div className="text-xs text-slate-500">
-        {q.filled_at} · {q.filled_by === 'professional' ? 'Profissional' : 'Cliente'} ·{' '}
-        {isFinal ? 'Finalizado' : 'Rascunho'}
+    <div className="space-y-4">
+      <Button variant="ghost" size="sm" onClick={onBack}>
+        <ArrowLeft className="h-4 w-4" /> Voltar
+      </Button>
+      <div>
+        <h3 className="font-display text-base font-semibold text-gray-900">{q.template_name}</h3>
+        <div className="mt-1 text-xs text-gray-500">
+          {q.filled_at} · {q.filled_by === 'professional' ? 'Profissional' : 'Cliente'} ·{' '}
+          {isFinal ? 'Finalizado' : 'Rascunho'}
+        </div>
       </div>
-      {err && <div className="rounded border border-red-300 bg-red-50 p-2 text-sm text-red-700">{err}</div>}
+      {err && (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+          {err}
+        </div>
+      )}
 
       <div className="space-y-3">
         {q.template_questions.map((question, i) => {
           const ans = answers.find(a => a.question_id === question.id);
           return (
-            <div key={question.id} className="rounded border p-3 space-y-2">
-              <div className="text-sm font-medium">#{i + 1} · {question.label}</div>
+            <div key={question.id}>
+            <Card className="!p-4 space-y-3">
+              <div className="text-sm font-semibold text-gray-900">#{i + 1} · {question.label}</div>
               {question.kind === 'text' ? (
                 <textarea disabled={isFinal} maxLength={question.maxChars}
-                  className="w-full rounded border p-2 text-sm" rows={3}
+                  aria-label={question.label}
+                  className="w-full rounded-[12px] border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-600" rows={3}
                   value={ans && ans.kind === 'text' ? ans.value : ''}
                   onChange={e => setAnswer(question.id, e.target.value)} />
               ) : (
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   {(['sim','nao','nao_sei'] as const).map(v => {
                     const label = v === 'sim' ? 'Sim' : v === 'nao' ? 'Não' : 'Não sei';
                     const selected = ans && ans.kind === 'yes_no_unknown' && ans.value === v;
                     return (
-                      <button key={v} disabled={isFinal}
-                        onClick={() => setAnswer(question.id, v)}
-                        className={`rounded border px-3 py-1.5 text-sm ${selected ? 'bg-slate-900 text-white' : ''}`}>
-                        {label}
-                      </button>
+                      <span key={v}>
+                        <Button size="sm" disabled={isFinal}
+                          variant={selected ? 'primary' : 'default'}
+                          aria-pressed={Boolean(selected)}
+                          className={selected ? 'disabled:!opacity-100' : ''}
+                          onClick={() => setAnswer(question.id, v)}>
+                          {label}
+                        </Button>
+                      </span>
                     );
                   })}
                 </div>
               )}
+            </Card>
             </div>
           );
         })}
       </div>
 
       {!isFinal && (
-        <div className="flex gap-2">
-          <button disabled={busy} onClick={salvar} className="rounded border px-4 py-2 disabled:opacity-50">
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button disabled={busy} onClick={salvar}>
             {busy ? 'Salvando…' : 'Salvar'}
-          </button>
-          <button disabled={busy} onClick={finalizar} className="rounded bg-slate-900 px-4 py-2 text-white disabled:opacity-50">
+          </Button>
+          <Button variant="primary" disabled={busy} onClick={finalizar}>
             Finalizar
-          </button>
+          </Button>
         </div>
       )}
     </div>
