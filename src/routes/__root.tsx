@@ -1,13 +1,63 @@
-import { createRootRoute, useRouterState } from '@tanstack/react-router';
+import { createRootRoute, useRouterState, useNavigate } from '@tanstack/react-router';
+import { Outlet } from '@tanstack/react-router';
 import { AppLayout } from '../app/AppLayout';
 import { TabRouteSync } from '../app/TabRouteSync';
-import { Outlet } from '@tanstack/react-router';
+import { useSession } from '../app/SessionProvider';
+import { decideAccess } from '../app/accessGuard';
 
 export const Route = createRootRoute({
   component: () => {
+    const navigate = useNavigate();
     const pathname = useRouterState({ select: (state) => state.location.pathname });
-    const isDemo = pathname.startsWith('/demonstracao');
-    if (isDemo) {
+    const {
+      sessionLoading,
+      authAccessToken,
+      sessionProfile,
+      isDemoDiagnostico,
+    } = useSession();
+
+    const isLoggedIn = Boolean(authAccessToken && sessionProfile);
+    const isDemo = isDemoDiagnostico;
+    const isSuperadmin = sessionProfile?.globalRole === 'superadmin_nech';
+
+    const decision = decideAccess({
+      pathname,
+      sessionLoading,
+      isLoggedIn,
+      isDemo,
+      isSuperadmin,
+    });
+
+    // Enquanto carrega: tela neutra, não decide nada
+    if (decision === 'loading') {
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-gray-50">
+          <div className="text-center">
+            <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-indigo-100 mb-4">
+              <svg className="animate-spin h-6 w-6 text-indigo-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+              </svg>
+            </div>
+            <p className="text-gray-600 text-sm">Carregando…</p>
+          </div>
+        </div>
+      );
+    }
+
+    // Redirecionamentos
+    if (decision === 'redirect:/login') {
+      navigate({ to: '/login', replace: true });
+      return null;
+    }
+    if (decision === 'redirect:/') {
+      navigate({ to: '/', replace: true });
+      return null;
+    }
+
+    // allow: renderiza normalmente
+    const isDemoRoute = pathname.startsWith('/demonstracao');
+    if (isDemoRoute) {
       return <Outlet />;
     }
     return (

@@ -423,9 +423,6 @@ function buildNav({
     }
   }
 
-  // Acesso e perfis
-  nav.push({ label: 'Acesso e perfis', to: '/login', group: 'Conta', icon: <UserCog className={iconClass} /> });
-
   // Ajuda
   nav.push({ label: 'Ajuda', to: '/ajuda', group: 'Conta', icon: <LifeBuoy className={iconClass} /> });
 
@@ -514,9 +511,6 @@ function buildTopbar({
               </option>
             ))}
             {isSuperadmin && <option value="__plataforma__">Trocar de empresa na Plataforma…</option>}
-            <option value="__sandbox__">
-              Voltar ao Sandbox Local
-            </option>
           </select>
           <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-500" />
         </div>
@@ -568,18 +562,31 @@ function buildTopbar({
         </div>
       )}
 
-      <button
-        type="button"
-        onClick={() => setActiveTab('auth')}
-        className={`flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
-          sessionProfile
-            ? 'border-indigo-700 bg-indigo-700 text-white hover:bg-indigo-800'
-            : 'border-gray-200 bg-gray-50 text-gray-700 hover:bg-gray-100'
-        }`}
-      >
-        <Lock className="h-3.5 w-3.5" />
-        <span className="hidden sm:inline">{sessionProfile ? sessionProfile.email.split('@')[0] : 'Entrar'}</span>
-      </button>
+      {sessionProfile ? (
+        // Logado: botão "Sair" simples
+        <button
+          type="button"
+          onClick={async () => {
+            const { handleLogout } = useSession();
+            await handleLogout();
+            navigate({ to: '/login' });
+          }}
+          className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 transition-colors"
+        >
+          <LogOut className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">Sair</span>
+        </button>
+      ) : (
+        // Não logado (sandbox): botão "Entrar" abre painel de auth
+        <button
+          type="button"
+          onClick={() => setActiveTab('auth')}
+          className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-100 transition-colors"
+        >
+          <Lock className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">Entrar</span>
+        </button>
+      )}
     </>
   );
 }

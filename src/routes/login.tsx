@@ -1,4 +1,4 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useSession } from '../app/SessionProvider';
 import { AuthLoginPanel } from '../components/AuthLoginPanel';
 
@@ -6,6 +6,17 @@ export const Route = createFileRoute('/login')({
   component: Page,
 });
 function Page() {
+  const navigate = useNavigate();
+  const { sessionProfile, authAccessToken, isDemoDiagnostico } = useSession();
+
+  // Se já logado (tem token E perfil), redireciona para "/"
+  // NOTA: não usa isAuthenticatedWorkspace (superadmin e empresa suspensa têm token e perfil mas não têm empresa aberta)
+  const isLoggedIn = Boolean(authAccessToken && sessionProfile);
+  if (isLoggedIn) {
+    navigate({ to: '/', replace: true });
+    return null;
+  }
+
   const {
     activeTab,
     setActiveTab,
@@ -15,10 +26,6 @@ function Page() {
     setSandboxLeads,
     authStatus,
     setAuthStatus,
-    authAccessToken,
-    setAuthAccessToken,
-    sessionProfile,
-    setSessionProfile,
     activeCompanyId,
     setActiveCompanyId,
     activeWorkspace,

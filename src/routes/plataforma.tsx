@@ -1,4 +1,4 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useSession } from '../app/SessionProvider';
 import { CentralAdminPanel } from '../components/CentralAdminPanel';
 
@@ -6,6 +6,19 @@ export const Route = createFileRoute('/plataforma')({
   component: Page,
 });
 function Page() {
+  const navigate = useNavigate();
+  const { sessionProfile, authAccessToken, isDemoDiagnostico } = useSession();
+
+  // Se não é superadmin, redireciona para "/"
+  // NOTA: não usa isAuthenticatedWorkspace (superadmin tem token e perfil mas não tem empresa aberta)
+  const isLoggedIn = Boolean(authAccessToken && sessionProfile);
+  const isSuperadmin = sessionProfile?.globalRole === 'superadmin_nech';
+
+  if (!isLoggedIn || !isSuperadmin) {
+    navigate({ to: '/', replace: true });
+    return null;
+  }
+
   const {
     activeTab,
     setActiveTab,
@@ -15,10 +28,6 @@ function Page() {
     setSandboxLeads,
     authStatus,
     setAuthStatus,
-    authAccessToken,
-    setAuthAccessToken,
-    sessionProfile,
-    setSessionProfile,
     activeCompanyId,
     setActiveCompanyId,
     activeWorkspace,
