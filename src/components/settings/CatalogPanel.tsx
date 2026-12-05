@@ -1,15 +1,19 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Loader2, Plus, ShieldAlert, Tag } from 'lucide-react';
+import { Loader2, Plus, ShieldAlert } from 'lucide-react';
 import { useSession } from '../../app/SessionProvider';
 import type { CatalogItem } from '../../lib/catalogTypes';
 import { marginPercent } from '../../lib/catalogFormat';
 import { centsToInput, formatBRL, parseMoneyAllowZero } from '../../lib/financeFormat';
+import { Badge } from '../ui/custom/Badge';
+import { Button } from '../ui/custom/Button';
+import { Card } from '../ui/custom/Card';
+import { EmptyState } from '../ui/custom/EmptyState';
+import { Input } from '../ui/custom/Input';
+import { SectionHeading } from '../ui/custom/PageHeading';
 import { createCatalogItemRequest, fetchCatalogItems, updateCatalogItemRequest } from './catalogApi';
 
 const NAME_MAX = 80;
 
-const inputClass =
-  'w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:bg-gray-100';
 
 type Draft = { name: string; price: string; cost: string };
 
@@ -130,15 +134,13 @@ export function CatalogPanel() {
 
   if (!isAuthenticatedWorkspace) {
     return (
-      <div className="mx-auto max-w-3xl rounded-3xl border border-gray-200 bg-white p-6 text-sm text-gray-600 shadow-sm">
-        Entre com uma empresa para ver o catálogo.
-      </div>
+      <Card className="mx-auto max-w-3xl !p-6 text-sm text-gray-600">Entre com uma empresa para ver o catálogo.</Card>
     );
   }
 
   if (!canManage) {
     return (
-      <div className="mx-auto flex max-w-3xl items-start gap-3 rounded-3xl border border-amber-200 bg-amber-50 p-6 text-sm text-gray-700">
+      <div className="mx-auto flex max-w-3xl items-start gap-3 rounded-[24px] border border-amber-200 bg-amber-50 p-6 text-sm text-gray-700">
         <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
         <p>Só administradores da empresa podem ver e gerenciar o catálogo.</p>
       </div>
@@ -149,15 +151,7 @@ export function CatalogPanel() {
 
   return (
     <div className="space-y-5">
-      <header className="flex items-center justify-between gap-3">
-        <div>
-          <h2 className="font-display text-lg font-bold text-gray-900">Catálogo</h2>
-          <p className="text-xs text-gray-500">Os serviços ou produtos que você vende, com o preço base e o custo.</p>
-        </div>
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-700">
-          <Tag className="h-5 w-5" />
-        </span>
-      </header>
+      <SectionHeading title="Catálogo" subtitle="Os serviços ou produtos que você vende, com o preço base e o custo." />
 
       <p className="rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 text-xs text-gray-600">
         O preço base é o que vale para quem não tem tabela de preço. Nas Tabelas de preço você define valores
@@ -171,48 +165,37 @@ export function CatalogPanel() {
         </p>
       )}
 
-      <form onSubmit={create} className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
-        <p className="text-sm font-bold text-gray-900">Novo item</p>
-        <div className="mt-3 grid gap-3 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end">
-          <label className="block text-xs font-semibold text-gray-600">
-            Nome
-            <input
-              className={`${inputClass} mt-1`}
+      <Card className="!p-6">
+        <form onSubmit={create}>
+          <p className="font-display text-base font-semibold text-gray-900">Novo item</p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end">
+            <Input
+              label="Nome"
               value={newItem.name}
               maxLength={NAME_MAX}
               placeholder="Ex.: Consulta, Corte, Bolo de pote"
               onChange={(e) => setNewItem({ ...newItem, name: e.target.value })}
             />
-          </label>
-          <label className="block text-xs font-semibold text-gray-600">
-            Preço base (R$)
-            <input
-              className={`${inputClass} mt-1`}
+            <Input
+              label="Preço base (R$)"
               inputMode="decimal"
               value={newItem.price}
               placeholder="80,00"
               onChange={(e) => setNewItem({ ...newItem, price: e.target.value })}
             />
-          </label>
-          <label className="block text-xs font-semibold text-gray-600">
-            Custo (R$)
-            <input
-              className={`${inputClass} mt-1`}
+            <Input
+              label="Custo (R$)"
               inputMode="decimal"
               value={newItem.cost}
               placeholder="opcional"
               onChange={(e) => setNewItem({ ...newItem, cost: e.target.value })}
             />
-          </label>
-          <button
-            type="submit"
-            disabled={creating}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
-          >
-            <Plus className="h-4 w-4" /> {creating ? 'Salvando…' : 'Cadastrar'}
-          </button>
-        </div>
-      </form>
+            <Button type="submit" variant="primary" isLoading={creating}>
+              {!creating && <Plus className="h-4 w-4" />} Cadastrar
+            </Button>
+          </div>
+        </form>
+      </Card>
 
       {loading && !items && (
         <div className="flex items-center gap-2 text-xs text-gray-500">
@@ -221,7 +204,7 @@ export function CatalogPanel() {
       )}
 
       {items && (
-        <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
+        <Card className="!p-6">
           <p className="text-xs text-gray-500">{`${items.length} no total, ${activeCount} ativos`}</p>
           <ul className="mt-2 divide-y divide-gray-100">
             {items.map((item) => {
@@ -231,102 +214,69 @@ export function CatalogPanel() {
                 <li key={item.id} className="py-4">
                   {editing ? (
                     <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end">
-                      <label className="block text-xs font-semibold text-gray-600">
-                        Nome
-                        <input
-                          className={`${inputClass} mt-1`}
-                          value={draft.name}
-                          maxLength={NAME_MAX}
-                          onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                        />
-                      </label>
-                      <label className="block text-xs font-semibold text-gray-600">
-                        Preço base (R$)
-                        <input
-                          className={`${inputClass} mt-1`}
-                          inputMode="decimal"
-                          value={draft.price}
-                          onChange={(e) => setDraft({ ...draft, price: e.target.value })}
-                        />
-                      </label>
-                      <label className="block text-xs font-semibold text-gray-600">
-                        Custo (R$)
-                        <input
-                          className={`${inputClass} mt-1`}
-                          inputMode="decimal"
-                          value={draft.cost}
-                          onChange={(e) => setDraft({ ...draft, cost: e.target.value })}
-                        />
-                      </label>
+                      <Input
+                        label="Nome"
+                        value={draft.name}
+                        maxLength={NAME_MAX}
+                        onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                      />
+                      <Input
+                        label="Preço base (R$)"
+                        inputMode="decimal"
+                        value={draft.price}
+                        onChange={(e) => setDraft({ ...draft, price: e.target.value })}
+                      />
+                      <Input
+                        label="Custo (R$)"
+                        inputMode="decimal"
+                        value={draft.cost}
+                        onChange={(e) => setDraft({ ...draft, cost: e.target.value })}
+                      />
                       <div className="flex gap-2">
-                        <button
-                          type="button"
-                          disabled={busyId === item.id}
-                          onClick={() => void saveEdit(item)}
-                          className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
-                        >
+                        <Button variant="primary" disabled={busyId === item.id} onClick={() => void saveEdit(item)}>
                           {busyId === item.id ? 'Salvando…' : 'Salvar'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setEditingId(null)}
-                          className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50"
-                        >
-                          Cancelar
-                        </button>
+                        </Button>
+                        <Button onClick={() => setEditingId(null)}>Cancelar</Button>
                       </div>
                     </div>
                   ) : (
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold text-gray-900">{item.name}</p>
-                        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500">
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                              item.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-600'
-                            }`}
-                          >
-                            {item.is_active ? 'Ativo' : 'Desativado'}
-                          </span>
+                        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500">
+                          <Badge tone={item.is_active ? 'success' : 'muted'}>{item.is_active ? 'Ativo' : 'Desativado'}</Badge>
                           <span>Preço {formatBRL(item.base_price_cents)}</span>
                           <span>Custo {formatBRL(item.cost_cents)}</span>
                           {margin !== null && <span>Margem {String(margin).replace('.', ',')}%</span>}
                         </p>
                       </div>
                       <div className="flex gap-2">
-                        <button
-                          type="button"
-                          disabled={busyId === item.id}
-                          onClick={() => startEdit(item)}
-                          className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-                        >
+                        <Button disabled={busyId === item.id} onClick={() => startEdit(item)}>
                           Editar
-                        </button>
-                        <button
-                          type="button"
+                        </Button>
+                        <Button
+                          variant={item.is_active ? 'default' : 'primary'}
                           disabled={busyId === item.id}
                           onClick={() => void toggle(item)}
-                          className={`rounded-xl px-4 py-2.5 text-sm font-semibold disabled:opacity-50 ${
-                            item.is_active
-                              ? 'border border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
-                              : 'bg-indigo-600 text-white hover:bg-indigo-700'
-                          }`}
                         >
                           {busyId === item.id ? 'Salvando…' : item.is_active ? 'Desativar' : 'Reativar'}
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   )}
                 </li>
               );
             })}
-            {items.length === 0 && (
-              <li className="py-4 text-sm text-gray-600">
-                Nenhum item cadastrado ainda. Cadastre o primeiro acima.
-              </li>
-            )}
           </ul>
-        </div>
+          {items.length === 0 && (
+            <EmptyState
+              icon="package"
+              title="Nenhum item cadastrado ainda."
+              description="Cadastre o primeiro acima."
+              className="!py-8"
+            />
+          )}
+        </Card>
       )}
     </div>
   );

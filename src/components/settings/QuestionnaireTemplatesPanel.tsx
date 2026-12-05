@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'react';
+import { Plus } from 'lucide-react';
 import { useSession } from '../../app/SessionProvider';
+import { Badge } from '../ui/custom/Badge';
+import { Button } from '../ui/custom/Button';
+import { Card } from '../ui/custom/Card';
+import { EmptyState } from '../ui/custom/EmptyState';
+import { Input } from '../ui/custom/Input';
+import { SectionHeading } from '../ui/custom/PageHeading';
 import { questionnairesApi } from '../../lib/questionnairesApi';
 import type { Question, QuestionnaireTemplate } from '../../lib/questionnaireTypes';
 
@@ -65,66 +72,107 @@ export function QuestionnaireTemplatesPanel() {
   const edit = (t: QuestionnaireTemplate) => setDraft({ id: t.id, name: t.name, is_default: t.is_default, questions: t.questions });
 
   return (
-    <div className="space-y-4">
-      {err && <div className="rounded border border-red-300 bg-red-50 p-2 text-sm text-red-700">{err}</div>}
+    <div className="space-y-5">
+      <SectionHeading title="Modelos de questionário" subtitle="Perguntas que você usa na ficha do cliente." />
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+      {err && <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">{err}</div>}
+
+      <Card className="!p-6 space-y-4">
         <div className="flex items-center justify-between">
-          <h3 className="font-semibold">{draft.id ? 'Editar modelo' : 'Novo modelo'}</h3>
-          {draft.id && <button onClick={() => setDraft(empty)} className="text-xs text-slate-500">cancelar</button>}
+          <h3 className="font-display text-base font-semibold text-gray-900">{draft.id ? 'Editar modelo' : 'Novo modelo'}</h3>
+          {draft.id && (
+            <Button variant="ghost" size="sm" onClick={() => setDraft(empty)}>
+              cancelar
+            </Button>
+          )}
         </div>
-        <input className="w-full rounded border p-2" placeholder="Nome do modelo"
-          value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} />
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={draft.is_default} onChange={e => setDraft({ ...draft, is_default: e.target.checked })} />
+        <Input
+          label="Nome do modelo"
+          placeholder="Nome do modelo"
+          value={draft.name}
+          onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+        />
+        <label className="flex items-center gap-2 text-sm text-gray-700">
+          <input
+            type="checkbox"
+            className="h-4 w-4 rounded border-gray-300 text-indigo-600"
+            checked={draft.is_default}
+            onChange={(e) => setDraft({ ...draft, is_default: e.target.checked })}
+          />
           Marcar como padrão
         </label>
 
-        <div className="space-y-2">
+        <div className="space-y-3">
           {draft.questions.map((q, i) => (
-            <div key={q.id} className="rounded border p-2 space-y-1">
-              <div className="flex items-center gap-2 text-xs text-slate-500">
+            <div key={q.id} className="space-y-2 rounded-2xl border border-gray-200 bg-gray-50 p-3">
+              <div className="flex items-center gap-2 text-xs text-gray-500">
                 <span>#{i + 1}</span>
-                <span>{q.kind === 'text' ? 'Texto livre' : 'Sim/Não/Não sei'}</span>
-                <button className="ml-auto text-rose-600" onClick={() => removeQuestion(q.id)}>remover</button>
+                <Badge tone="muted">{q.kind === 'text' ? 'Texto livre' : 'Sim/Não/Não sei'}</Badge>
+                <Button variant="danger" size="sm" className="ml-auto" onClick={() => removeQuestion(q.id)}>
+                  remover
+                </Button>
               </div>
-              <input className="w-full rounded border p-1.5 text-sm" placeholder="Pergunta"
-                value={q.label} onChange={e => updateQuestion(q.id, { label: e.target.value })} />
+              <Input
+                aria-label={`Pergunta ${i + 1}`}
+                placeholder="Pergunta"
+                value={q.label}
+                onChange={(e) => updateQuestion(q.id, { label: e.target.value })}
+              />
               {q.kind === 'text' && (
-                <input type="number" min={1} max={5000} className="w-32 rounded border p-1.5 text-sm"
-                  placeholder="máx. caracteres" value={q.maxChars}
-                  onChange={e => updateQuestion(q.id, { maxChars: Number(e.target.value) } as any)} />
+                <div className="w-40">
+                  <Input
+                    type="number"
+                    min={1}
+                    max={5000}
+                    aria-label={`Máximo de caracteres da pergunta ${i + 1}`}
+                    placeholder="máx. caracteres"
+                    value={String(q.maxChars)}
+                    onChange={(e) => updateQuestion(q.id, { maxChars: Number(e.target.value) } as any)}
+                  />
+                </div>
               )}
             </div>
           ))}
         </div>
 
-        <div className="flex gap-2">
-          <button onClick={() => addQuestion('text')} className="rounded border px-3 py-1.5 text-sm">+ Texto</button>
-          <button onClick={() => addQuestion('yes_no_unknown')} className="rounded border px-3 py-1.5 text-sm">+ Sim/Não/Não sei</button>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => addQuestion('text')}>
+            <Plus className="h-4 w-4" /> Texto
+          </Button>
+          <Button onClick={() => addQuestion('yes_no_unknown')}>
+            <Plus className="h-4 w-4" /> Sim/Não/Não sei
+          </Button>
         </div>
 
-        <button disabled={busy} onClick={save} className="rounded bg-slate-900 px-4 py-2 text-white disabled:opacity-50">
+        <Button variant="primary" isLoading={busy} onClick={save}>
           {busy ? 'Salvando…' : 'Salvar modelo'}
-        </button>
-      </div>
+        </Button>
+      </Card>
 
-      {loading ? <div className="p-4 text-sm text-slate-500">Carregando…</div> : (
-        <ul className="space-y-2">
-          {templates.map(t => (
-            <li key={t.id} className="rounded border p-3 flex items-center justify-between">
-              <div>
-                <div className="font-medium">{t.name} {t.is_default && <span className="ml-2 text-xs text-indigo-600">padrão</span>}</div>
-                <div className="text-xs text-slate-500">{t.questions.length} pergunta(s)</div>
-              </div>
-              <div className="flex gap-2">
-                <button className="text-sm" onClick={() => edit(t)}>editar</button>
-                <button className="text-sm text-rose-600" onClick={() => remove(t.id)}>excluir</button>
-              </div>
-            </li>
-          ))}
-          {templates.length === 0 && <li className="text-sm text-slate-500">Nenhum modelo ainda.</li>}
-        </ul>
+      {loading ? (
+        <div className="p-4 text-sm text-gray-500">Carregando…</div>
+      ) : (
+        <Card className="!p-6">
+          <ul className="divide-y divide-gray-100">
+            {templates.map((t) => (
+              <li key={t.id} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <div className="flex items-center gap-2 text-sm font-semibold text-gray-900">
+                    {t.name} {t.is_default && <Badge tone="brand">padrão</Badge>}
+                  </div>
+                  <div className="text-xs text-gray-500">{t.questions.length} pergunta(s)</div>
+                </div>
+                <div className="flex gap-2">
+                  <Button onClick={() => edit(t)}>editar</Button>
+                  <Button variant="danger" onClick={() => remove(t.id)}>
+                    excluir
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          {templates.length === 0 && <EmptyState icon="file-text" title="Nenhum modelo ainda." className="!py-8" />}
+        </Card>
       )}
     </div>
   );

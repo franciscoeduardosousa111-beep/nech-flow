@@ -96,3 +96,56 @@ describe('Etapa 6j-1 - Ajustes: casca, Empresa, Equipe e Contas no visual novo',
     }
   });
 });
+
+const catalogo = read('src/components/settings/CatalogPanel.tsx');
+const tabelas = read('src/components/settings/PriceTablesPanel.tsx');
+const questionarios = read('src/components/settings/QuestionnaireTemplatesPanel.tsx');
+const modelosDoc = read('src/components/settings/DocumentTemplatesPanel.tsx');
+
+describe('Etapa 6j-2 - Ajustes: Catálogo, Tabelas de preço, Questionários e Modelos de documento', () => {
+  it('as quatro telas usam os componentes do tema', () => {
+    for (const src of [catalogo, tabelas, questionarios, modelosDoc]) {
+      for (const nome of ['Card', 'Button']) expect(src).toContain(`/ui/custom/${nome}'`);
+      expect(src).toContain('<Card');
+      expect(src).toContain('<Button');
+      expect(src).toContain('<SectionHeading');
+    }
+    for (const src of [catalogo, tabelas]) expect(src).toContain('/ui/custom/Badge');
+  });
+
+  it('Catálogo: validação, dinheiro em centavos e chamadas continuam iguais', () => {
+    expect(catalogo).toContain('Informe o nome do item.');
+    expect(catalogo).toContain('Informe um preço válido, por exemplo 80,00.');
+    expect(catalogo).toContain('parseMoneyAllowZero');
+    expect(catalogo).toContain('createCatalogItemRequest(authAccessToken, activeCompanyId, payload)');
+    expect(catalogo).toContain('updateCatalogItemRequest(authAccessToken, activeCompanyId, item.id, { is_active: !item.is_active })');
+    expect(catalogo).toContain('Só administradores da empresa podem ver e gerenciar o catálogo.');
+    expect(/parseFloat|toFixed\(/.test(catalogo + tabelas)).toBe(false);
+  });
+
+  it('Tabelas de preço: preço em branco volta ao preço base e nada é excluído', () => {
+    expect(tabelas).toContain('Informe o nome da tabela.');
+    expect(tabelas).toContain('setPriceTablePriceRequest(authAccessToken, activeCompanyId, selectedId, itemId, cents)');
+    expect(tabelas).toContain('Deixe o campo em branco e salve para voltar ao preço base daquele item.');
+    expect(tabelas).toContain('Fechar preços');
+    expect(tabelas).toContain('Só administradores da empresa podem ver e gerenciar as tabelas de preço.');
+  });
+
+  it('Questionários e Modelos de documento: a lógica de salvar e excluir continua a mesma', () => {
+    expect(questionarios).toContain('questionnairesApi.createTemplate(');
+    expect(questionarios).toContain('questionnairesApi.updateTemplate(');
+    expect(questionarios).toContain("confirm('Excluir este modelo?')");
+    expect(questionarios).toContain('Nome obrigatório');
+    expect(modelosDoc).toContain('documentTemplatesApi.create(');
+    expect(modelosDoc).toContain('documentTemplatesApi.update(');
+    expect(modelosDoc).toContain("confirm('Excluir este modelo? Documentos já criados não são afetados.')");
+    expect(modelosDoc).toContain('Título obrigatório');
+    expect(modelosDoc).toContain('TEMPLATE_PLACEHOLDERS.join(');
+  });
+
+  it('nenhuma das quatro usa armazenamento, variável de ambiente, agendador ou WhatsApp', () => {
+    for (const src of [catalogo, tabelas, questionarios, modelosDoc]) {
+      expect(/localStorage|sessionStorage|VITE_|setInterval|wa\.me/.test(src)).toBe(false);
+    }
+  });
+});
