@@ -774,10 +774,10 @@ export function CentralAdminPanel({
 
           {!isConfigured && (
             <Button
-              variant={useDemoMode ? 'default' : 'primary'}
-              onClick={() => setUseDemoMode((v) => !v)}
+              variant="primary"
+              onClick={() => setUseDemoMode(true)}
             >
-              {useDemoMode ? 'Fechar Demonstração' : 'Ver demonstração da Plataforma'}
+              Ver demonstração da Plataforma
             </Button>
           )}
 
@@ -1078,20 +1078,18 @@ export function CentralAdminPanel({
                     <strong>Ver demonstração da Plataforma</strong> para visualizar a interface com dados explicitamente marcados como demonstração.
                   </p>
                   <div className="flex flex-wrap gap-2 pt-1">
-                    <button
-                      type="button"
+                    <Button
+                      variant="primary"
                       onClick={() => setUseDemoMode(true)}
-                      className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 cursor-pointer"
                     >
                       Ver demonstração da Plataforma
-                    </button>
-                    <button
-                      type="button"
+                    </Button>
+                    <Button
+                      variant="default"
                       onClick={onGoToLogin}
-                      className="rounded-xl border border-amber-300 bg-white px-4 py-2.5 text-sm font-semibold text-amber-950 hover:bg-amber-100 cursor-pointer"
                     >
                       Ver Configuração de Acesso
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </div>
@@ -1101,13 +1099,12 @@ export function CentralAdminPanel({
               <p className="text-sm font-semibold text-gray-900">
                 Faça login como SuperAdmin Nech Flow para acessar a gestão central
               </p>
-              <button
-                type="button"
-                onClick={onGoToLogin}
-                className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 cursor-pointer"
-              >
-                Ir para Tela de Login
-              </button>
+              <Button
+              variant="primary"
+              onClick={onGoToLogin}
+            >
+              Ir para Tela de Login
+            </Button>
             </div>
           ) : (
             <div className="rounded-2xl border border-red-200 bg-red-50/80 p-5 flex items-start gap-3">
@@ -1176,7 +1173,7 @@ export function CentralAdminPanel({
           )}
 
           <div className="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
-            <div className="flex items-center justify-between border-b border-gray-100 px-6 py-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-6 py-5">
               <h3 className="font-display text-lg font-bold text-gray-900">
                 Empresas Clientes, Limites e Status
               </h3>
@@ -1444,13 +1441,13 @@ export function CentralAdminPanel({
                     ? 'Carregando monitoramento individual...'
                     : `Inspeção Individual: ${selectedDetail?.company.name}`}
                 </h3>
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="sm"
                   onClick={() => setSelectedDetail(null)}
-                  className="text-xs text-gray-500 hover:text-gray-800 cursor-pointer"
                 >
                   Fechar
-                </button>
+                </Button>
               </div>
               {selectedDetail && (
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
@@ -1649,8 +1646,10 @@ export function CentralAdminPanel({
                       /mês
                     </div>
                     {draft !== undefined && (
-                      <button
+                      <Button
                         type="button"
+                        variant="primary"
+                        size="sm"
                         disabled={savingPriceKey === row.module_key}
                         onClick={() => {
                           const value = parseBRLInput(draft);
@@ -1660,10 +1659,9 @@ export function CentralAdminPanel({
                           }
                           handleSaveModulePrice(row.module_key, { monthly_price_brl: value });
                         }}
-                        className="cursor-pointer rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
                       >
                         Salvar valor
-                      </button>
+                      </Button>
                     )}
                   </div>
                 );
@@ -1741,12 +1739,12 @@ export function CentralAdminPanel({
                   className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm focus:border-indigo-500 focus:outline-none"
                 />
               </div>
-              <button
+              <Button
                 type="submit"
-                className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 cursor-pointer"
+                variant="primary"
               >
                 Registrar Pagamento
-              </button>
+              </Button>
             </form>
           </div>
         </div>
@@ -1776,28 +1774,25 @@ export function CentralAdminPanel({
                       <span className="text-gray-500">· {req.companyName || req.company_id} · {req.category}</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 font-semibold ${
-                          req.status === 'resolved'
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : req.status === 'in_progress'
-                            ? 'bg-sky-50 text-sky-700'
-                            : 'bg-amber-50 text-amber-800'
-                        }`}
+                      <Badge
+                        tone={
+                          req.status === 'resolved' ? 'success' :
+                          req.status === 'in_progress' ? 'info' : 'warning'
+                        }
                       >
                         {req.status === 'resolved' ? 'Resolvido' : req.status === 'in_progress' ? 'Em atendimento' : 'Aberto'}
-                      </span>
-                      <button
-                        type="button"
+                      </Badge>
+                      <Button
+                        variant="default"
+                        size="sm"
                         onClick={() => {
                           setReplyTargetId(req.id);
                           setReplyText(req.admin_response || '');
                           setReplyStatus('resolved');
                         }}
-                        className="rounded-xl border border-gray-200 bg-white px-3 py-1.5 font-semibold text-gray-700 hover:bg-gray-50 cursor-pointer"
                       >
                         Responder
-                      </button>
+                      </Button>
                     </div>
                   </div>
                   <p className="text-gray-600">{req.message}</p>
@@ -1824,13 +1819,14 @@ export function CentralAdminPanel({
                         placeholder="Escreva a resposta para a empresa..."
                         className="flex-1 rounded-xl border border-gray-200 px-3 py-2 focus:border-indigo-500 focus:outline-none"
                       />
-                      <button
+                      <Button
                         type="button"
+                        variant="primary"
+                        size="sm"
                         onClick={() => handleReplySupport(req.id)}
-                        className="rounded-xl bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700 cursor-pointer"
                       >
                         Enviar
-                      </button>
+                      </Button>
                     </div>
                   )}
                 </div>
@@ -1860,13 +1856,14 @@ export function CentralAdminPanel({
           ) : demoLeadsError ? (
             <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700" role="alert">
               <strong>Erro ao carregar:</strong> {demoLeadsError}
-              <button
-                type="button"
+              <Button
+                variant="default"
+                size="sm"
                 onClick={loadDemoLeads}
-                className="ml-3 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-sm font-semibold text-red-700 hover:bg-red-50"
+                className="ml-3"
               >
                 Tentar novamente
-              </button>
+              </Button>
             </div>
           ) : demoLeads.length === 0 ? (
             <div className="text-center py-12">
@@ -1895,12 +1892,9 @@ export function CentralAdminPanel({
                       <td className="py-3 pr-4">
                         <div className="flex flex-wrap gap-1">
                           {lead.recommended_modules?.map((mod: string) => (
-                            <span
-                              key={mod}
-                              className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-medium text-indigo-700"
-                            >
+                            <Badge key={mod} tone="brand">
                               {mod}
-                            </span>
+                            </Badge>
                           ))}
                         </div>
                       </td>
@@ -1938,19 +1932,20 @@ export function CentralAdminPanel({
                             <span>WhatsApp</span>
                           </button>
                           {lead.message && (
-                            <button
+                            <Button
                               type="button"
+                              variant="default"
+                              size="sm"
                               onClick={() => {
                                 const msg = lead.message || '';
                                 navigator.clipboard.writeText(msg);
                                 setStatusNotice('Mensagem copiada para a área de transferência.');
                               }}
-                              className="inline-flex items-center gap-1 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50"
                               title="Copiar mensagem"
                             >
                               <span className="text-[10px]">📋</span>
                               <span>Copiar</span>
-                            </button>
+                            </Button>
                           )}
                         </div>
                       </td>
