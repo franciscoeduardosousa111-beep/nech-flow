@@ -465,6 +465,7 @@ describe('Etapa D2 - src/routes/agenda.tsx: usa useSession e esconde alternador 
     const mainReturn = content.slice(afterDemo);
     expect(mainReturn).toContain('Calendário');
     expect(mainReturn).toContain('Funil');
-    expect(mainReturn).toContain('role="group"');
+    // Etapa 6c-1: o alternador virou o componente Tabs do tema (role="tablist"), no lugar do grupo de botões.
+    expect(mainReturn).toContain('<Tabs');
   });
 });

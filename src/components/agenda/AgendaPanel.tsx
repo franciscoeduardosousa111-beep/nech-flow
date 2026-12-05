@@ -6,6 +6,9 @@ import { useVertical } from '../../hooks/useVertical';
 import { textosVertical } from '../../lib/verticalText';
 import { HealthDataNotice } from '../customers/HealthDataNotice';
 import { Avatar } from '../ui/Avatar';
+import { Button } from '../ui/custom/Button';
+import { Input } from '../ui/custom/Input';
+import { PageHeading } from '../ui/custom/PageHeading';
 import {
   APPOINTMENT_STATUS_META,
   APPOINTMENT_STATUS_ORDER,
@@ -90,14 +93,9 @@ export function AgendaPanel() {
         <Header
           title={title}
           action={
-            <button
-              type="button"
-              disabled
-              className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm font-semibold text-gray-500 cursor-not-allowed"
-              title="Disponível na conta real"
-            >
+            <Button variant="primary" disabled title="Disponível na conta real">
               <Plus className="h-4 w-4" /> {txt.novo}
-            </button>
+            </Button>
           }
         />
         <HealthDataNotice vertical={verticalKey} />
@@ -107,10 +105,16 @@ export function AgendaPanel() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm">
-          <button type="button" disabled className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm font-semibold text-gray-400 cursor-not-allowed">Hoje</button>
-          <button type="button" disabled className="rounded-xl border border-gray-200 bg-gray-50 p-2.5 cursor-not-allowed"><ChevronLeft className="h-4 w-4 text-gray-400" /></button>
-          <button type="button" disabled className="rounded-xl border border-gray-200 bg-gray-50 p-2.5 cursor-not-allowed"><ChevronRight className="h-4 w-4 text-gray-400" /></button>
-          <input type="date" className={inputClass} disabled />
+          <Button disabled>Hoje</Button>
+          <Button variant="ghost" disabled aria-label="Período anterior">
+            <ChevronLeft className="h-4 w-4" />
+          </Button>
+          <Button variant="ghost" disabled aria-label="Próximo período">
+            <ChevronRight className="h-4 w-4" />
+          </Button>
+          <div className="w-44">
+            <Input type="date" aria-label="Escolher data" disabled />
+          </div>
           <div role="group" aria-label="Modo de exibição" className="ml-auto inline-flex rounded-xl bg-gray-100 p-1">
             {(
               [
@@ -325,8 +329,8 @@ export function AgendaPanel() {
         title={title}
         action={
           canWrite ? (
-            <button
-              type="button"
+            <Button
+              variant="primary"
               disabled={!tz || !date}
               onClick={() => {
                 setCreating((v) => !v);
@@ -334,10 +338,9 @@ export function AgendaPanel() {
                 setEditingId(null);
                 setFormError(null);
               }}
-              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
             >
               <Plus className="h-4 w-4" /> {txt.novo}
-            </button>
+            </Button>
           ) : null
         }
       />
@@ -348,38 +351,23 @@ export function AgendaPanel() {
       )}
 
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm">
-        <button
-          type="button"
-          onClick={() => tz && setDate(todayInZone(tz))}
-          className="rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-semibold hover:bg-gray-50"
-        >
-          Hoje
-        </button>
-        <button
-          type="button"
-          onClick={() => shift(-1)}
-          aria-label="Período anterior"
-          className="rounded-xl border border-gray-200 bg-white p-2.5 hover:bg-gray-50"
-        >
+        <Button onClick={() => tz && setDate(todayInZone(tz))}>Hoje</Button>
+        <Button variant="ghost" onClick={() => shift(-1)} aria-label="Período anterior">
           <ChevronLeft className="h-4 w-4" />
-        </button>
-        <button
-          type="button"
-          onClick={() => shift(1)}
-          aria-label="Próximo período"
-          className="rounded-xl border border-gray-200 bg-white p-2.5 hover:bg-gray-50"
-        >
+        </Button>
+        <Button variant="ghost" onClick={() => shift(1)} aria-label="Próximo período">
           <ChevronRight className="h-4 w-4" />
-        </button>
-        <input
-          type="date"
-          className={inputClass}
-          value={date ?? ''}
-          aria-label="Escolher data"
-          onChange={(e) => {
-            if (isValidDateString(e.target.value)) setDate(e.target.value);
-          }}
-        />
+        </Button>
+        <div className="w-44">
+          <Input
+            type="date"
+            value={date ?? ''}
+            aria-label="Escolher data"
+            onChange={(e) => {
+              if (isValidDateString(e.target.value)) setDate(e.target.value);
+            }}
+          />
+        </div>
         <div role="group" aria-label="Modo de exibição" className="ml-auto inline-flex rounded-xl bg-gray-100 p-1">
           {(
             [
@@ -838,13 +826,10 @@ function ErrorBox({ message }: { message: string }) {
 
 function Header({ title, action }: { title: string; action?: React.ReactNode }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <p className="text-xs font-medium text-gray-500">Organize seu dia, cuide de cada detalhe</p>
-        <h2 className="font-display text-3xl font-bold text-gray-900">{title}</h2>
-        <p className="mt-1 text-xs text-gray-500">Horários no fuso da empresa</p>
-      </div>
-      {action}
-    </div>
+    <PageHeading
+      title={title}
+      subtitle="Organize seu dia, cuide de cada detalhe. Horários no fuso da empresa."
+      actions={action}
+    />
   );
 }

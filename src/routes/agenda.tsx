@@ -3,14 +3,17 @@ import { useState } from 'react';
 import { useSession } from '../app/SessionProvider';
 import { AgendaPanel } from '../components/agenda/AgendaPanel';
 import { AppointmentPipeline } from '../components/agenda/AppointmentPipeline';
+import { Tabs } from '../components/ui/custom/Tabs';
 
 export const Route = createFileRoute('/agenda')({
   component: Page,
 });
 
+type Mode = 'calendar' | 'pipeline';
+
 function Page() {
   const { isDemoDiagnostico } = useSession();
-  const [mode, setMode] = useState<'calendar' | 'pipeline'>('calendar');
+  const [mode, setMode] = useState<Mode>('calendar');
 
   // No modo demo, não mostra o alternador "Calendário | Funil" e renderiza só AgendaPanel
   if (isDemoDiagnostico) {
@@ -19,28 +22,19 @@ function Page() {
 
   return (
     <div className="space-y-5">
-      <div role="group" aria-label="Tipo de visão" className="inline-flex rounded-xl bg-gray-100 p-1">
-        {(
-          [
-            ['calendar', 'Calendário'],
-            ['pipeline', 'Funil'],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            aria-pressed={mode === key}
-            onClick={() => setMode(key)}
-            className={`rounded-lg px-4 py-1.5 text-sm font-semibold ${
-              mode === key ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-500 hover:text-gray-800'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        ariaLabel="Tipo de visão"
+        items={[
+          { id: 'calendar', label: 'Calendário' },
+          { id: 'pipeline', label: 'Funil' },
+        ]}
+        activeId={mode}
+        onChange={(id) => setMode(id === 'pipeline' ? 'pipeline' : 'calendar')}
+      />
 
-      {mode === 'calendar' ? <AgendaPanel /> : <AppointmentPipeline />}
+      <div role="tabpanel" id={`panel-${mode}`} aria-labelledby={`tab-${mode}`}>
+        {mode === 'calendar' ? <AgendaPanel /> : <AppointmentPipeline />}
+      </div>
     </div>
   );
 }

@@ -71,6 +71,7 @@
     "test:dashboard-shell": "vitest run tests/dashboardShell.test.tsx",
     "test:role-label": "vitest run tests/roleLabel.test.ts",
     "test:customers-list": "vitest run tests/customersList.test.ts",
+    "test:agenda-header": "vitest run tests/agendaHeader.test.ts",
     "test:customer-detail": "vitest run tests/customerDetail.test.ts",
     "test:customer-form": "vitest run tests/customerForm.test.ts",
     "test:customer-tabs": "vitest run tests/customerTabs.test.ts"
