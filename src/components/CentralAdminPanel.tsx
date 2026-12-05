@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Activity,
   AlertTriangle,
   Bot,
   Building2,
@@ -768,7 +767,6 @@ export function CentralAdminPanel({
             variant="default"
             onClick={loadOverview}
             disabled={isLoading}
-            isLoading={isLoading}
           >
             <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
             <span>Atualizar</span>
