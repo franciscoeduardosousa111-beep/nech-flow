@@ -81,3 +81,22 @@ describe('Etapa 6b-3f - questionários da ficha no visual novo', () => {
     expect(quest).toContain('{!readOnly && (');
   });
 });
+
+describe('Etapa 6b-3g - documentos da ficha no visual novo', () => {
+  const docs = ler('CustomerDocuments.tsx');
+
+  it('usa os componentes do tema', () => {
+    for (const nome of ['<Card', '<Button', '<Input', '<Select', '<Badge', '<EmptyState']) {
+      expect(docs).toContain(nome);
+    }
+  });
+
+  it('mantém o bloqueio do assinado, a confirmação e a impressão', () => {
+    expect(docs).toContain("const locked = readOnly || doc?.status === 'signed';");
+    expect(docs).toContain('Depois de assinado, o documento não poderá ser alterado. Continuar?');
+    expect(docs).toContain('printDocument(');
+    expect(docs).toContain('{!locked && (');
+    expect(docs).toContain('{!readOnly && (');
+    expect(docs.split('disabled={locked}').length - 1).toBe(4);
+  });
+});
