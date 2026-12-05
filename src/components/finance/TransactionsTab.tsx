@@ -1,7 +1,8 @@
 import React from 'react';
-import { Scale } from 'lucide-react';
 import type { FinancialEntry } from '../../types';
 import { PAYMENT_METHOD_LABEL, formatBRL, summarizeByMethod } from '../../lib/financeFormat';
+import { Card } from '../ui/custom/Card';
+import { EmptyState } from '../ui/custom/EmptyState';
 
 /** Conferência de transações: só o que foi pago, agrupado por meio de pagamento. */
 export function TransactionsTab({ items }: { items: FinancialEntry[] }) {
@@ -9,15 +10,12 @@ export function TransactionsTab({ items }: { items: FinancialEntry[] }) {
 
   if (rows.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-2 px-6 py-14 text-center">
-        <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
-          <Scale className="h-6 w-6" />
-        </span>
-        <p className="text-sm font-bold text-gray-900">Nenhum pagamento neste mês</p>
-        <p className="max-w-sm text-xs text-gray-500">
-          A conferência considera só lançamentos marcados como pagos. Previstos e cancelados ficam de fora.
-        </p>
-      </div>
+      <EmptyState
+        icon="file-text"
+        title="Nenhum pagamento neste mês"
+        description="A conferência considera só lançamentos marcados como pagos. Previstos e cancelados ficam de fora."
+        className="px-6"
+      />
     );
   }
 
@@ -76,9 +74,9 @@ export function TransactionsTab({ items }: { items: FinancialEntry[] }) {
 
 function Figure({ label, value, tone }: { label: string; value: number; tone: string }) {
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white px-4 py-3 text-center">
+    <Card className="!px-4 !py-3 text-center">
       <p className="text-xs font-medium text-gray-500">{label}</p>
       <p className={`font-display text-2xl font-medium tabular-nums ${tone}`}>{formatBRL(value)}</p>
-    </div>
+    </Card>
   );
 }

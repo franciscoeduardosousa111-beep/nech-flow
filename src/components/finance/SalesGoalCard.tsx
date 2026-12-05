@@ -3,10 +3,10 @@ import { CheckCircle2, Loader2, Target } from 'lucide-react';
 import { centsToInput, formatBRL, formatMonthLabel, parseMoneyToCents } from '../../lib/financeFormat';
 import { describeGoalStatus } from '../../lib/salesGoalFormat';
 import type { SalesGoalProgress } from '../../types';
+import { Button } from '../ui/custom/Button';
+import { Card } from '../ui/custom/Card';
+import { Input } from '../ui/custom/Input';
 import { fetchSalesGoal, saveSalesGoalRequest } from './salesGoalApi';
-
-const inputClass =
-  'rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500';
 
 interface SalesGoalCardProps {
   token: string;
@@ -79,7 +79,7 @@ export function SalesGoalCard({ token, companyId, month, canWrite, reloadKey }: 
   };
 
   return (
-    <div className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
+    <Card className="!p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-3">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
@@ -91,13 +91,7 @@ export function SalesGoalCard({ token, companyId, month, canWrite, reloadKey }: 
           </div>
         </div>
         {canWrite && !editing && data && (
-          <button
-            type="button"
-            onClick={startEdit}
-            className="rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"
-          >
-            {data.target_cents === null ? 'Definir meta' : 'Alterar meta'}
-          </button>
+          <Button onClick={startEdit}>{data.target_cents === null ? 'Definir meta' : 'Alterar meta'}</Button>
         )}
       </div>
 
@@ -115,36 +109,25 @@ export function SalesGoalCard({ token, companyId, month, canWrite, reloadKey }: 
 
       {editing && (
         <div className="mt-4 space-y-3">
-          <label className="block text-xs font-medium text-gray-600" htmlFor="sales-goal-input">
-            Meta de {monthLabel} (R$)
-          </label>
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              id="sales-goal-input"
-              className={`${inputClass} w-48`}
-              inputMode="decimal"
-              placeholder="20.000,00"
-              value={input}
-              maxLength={20}
-              autoFocus
-              onChange={(e) => setInput(e.target.value)}
-            />
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => void save()}
-              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
-            >
-              {saving && <Loader2 className="h-4 w-4 animate-spin" />} Salvar
-            </button>
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => setEditing(false)}
-              className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50"
-            >
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="w-48">
+              <Input
+                id="sales-goal-input"
+                label={`Meta de ${monthLabel} (R$)`}
+                inputMode="decimal"
+                placeholder="20.000,00"
+                value={input}
+                maxLength={20}
+                autoFocus
+                onChange={(e) => setInput(e.target.value)}
+              />
+            </div>
+            <Button variant="primary" disabled={saving} isLoading={saving} onClick={() => void save()}>
+              Salvar
+            </Button>
+            <Button disabled={saving} onClick={() => setEditing(false)}>
               Cancelar
-            </button>
+            </Button>
           </div>
           {formError && (
             <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
@@ -202,6 +185,6 @@ export function SalesGoalCard({ token, companyId, month, canWrite, reloadKey }: 
           </p>
         </div>
       )}
-    </div>
+    </Card>
   );
 }

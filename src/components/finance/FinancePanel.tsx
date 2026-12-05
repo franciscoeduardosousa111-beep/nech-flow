@@ -4,6 +4,7 @@ import { useSession } from '../../app/SessionProvider';
 import { useVertical } from '../../hooks/useVertical';
 import { StatCard } from '../ui/StatCard';
 import { Button } from '../ui/custom/Button';
+import { Card } from '../ui/custom/Card';
 import { PageHeading } from '../ui/custom/PageHeading';
 import { SearchInput } from '../ui/custom/SearchInput';
 import { Select } from '../ui/custom/Select';
@@ -215,38 +216,44 @@ export function FinancePanel() {
             </div>
 
             {financeiro && (
-              <div className="space-y-4 mt-4">
-                <h3 className="text-sm font-semibold text-gray-900">Receitas de exemplo</h3>
-                <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 space-y-2">
-                  {financeiro.entradas.map((e, i) => (
-                    <div key={i} className="flex items-center justify-between text-sm">
-                      <span className="text-gray-700">{e.descricao}</span>
-                      <span className="font-semibold text-emerald-700">+{formatBRL(e.valorCentavos)}</span>
-                    </div>
-                  ))}
-                </div>
+              <div className="mt-4 grid gap-4 lg:grid-cols-3">
+                <Card className="!p-5">
+                  <h3 className="mb-3 text-sm font-semibold text-gray-900">Receitas de exemplo</h3>
+                  <ul className="space-y-2">
+                    {financeiro.entradas.map((e, i) => (
+                      <li key={i} className="flex items-center justify-between gap-3 text-sm">
+                        <span className="text-gray-700">{e.descricao}</span>
+                        <span className="whitespace-nowrap font-semibold text-emerald-700">+{formatBRL(e.valorCentavos)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
 
-                <h3 className="text-sm font-semibold text-gray-900">Despesas de exemplo</h3>
-                <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 space-y-2">
-                  {financeiro.saidas.map((e, i) => (
-                    <div key={i} className="flex items-center justify-between text-sm">
-                      <span className="text-gray-700">{e.descricao}</span>
-                      <span className="font-semibold text-rose-700">−{formatBRL(e.valorCentavos)}</span>
-                    </div>
-                  ))}
-                </div>
+                <Card className="!p-5">
+                  <h3 className="mb-3 text-sm font-semibold text-gray-900">Despesas de exemplo</h3>
+                  <ul className="space-y-2">
+                    {financeiro.saidas.map((e, i) => (
+                      <li key={i} className="flex items-center justify-between gap-3 text-sm">
+                        <span className="text-gray-700">{e.descricao}</span>
+                        <span className="whitespace-nowrap font-semibold text-rose-700">−{formatBRL(e.valorCentavos)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
 
-                <h3 className="text-sm font-semibold text-gray-900">Estoque de exemplo</h3>
-                <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 space-y-2">
-                  {financeiro.estoque.map((e, i) => (
-                    <div key={i} className="flex items-center justify-between text-sm">
-                      <span className="text-gray-700">{e.item} — {e.quantidade} {e.unidade}</span>
-                      <span className={e.baixo ? 'font-semibold text-rose-700' : 'font-semibold text-emerald-700'}>
-                        {e.baixo ? 'Estoque baixo' : 'OK'}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+                <Card className="!p-5">
+                  <h3 className="mb-3 text-sm font-semibold text-gray-900">Estoque de exemplo</h3>
+                  <ul className="space-y-2">
+                    {financeiro.estoque.map((e, i) => (
+                      <li key={i} className="flex items-center justify-between gap-3 text-sm">
+                        <span className="text-gray-700">{e.item} — {e.quantidade} {e.unidade}</span>
+                        <span className={`whitespace-nowrap font-semibold ${e.baixo ? 'text-rose-700' : 'text-emerald-700'}`}>
+                          {e.baixo ? 'Estoque baixo' : 'OK'}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
               </div>
             )}
           </div>
@@ -456,7 +463,7 @@ export function FinancePanel() {
       )}
 
       {formOpen && (
-        <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
+        <Card className="!p-6">
           <h3 className="mb-4 font-display text-lg font-bold text-gray-900">
             {editing ? (payNow ? 'Marcar como pago' : 'Editar lançamento') : formKind === 'income' ? 'Novo recebimento' : 'Nova despesa'}
           </h3>
@@ -479,7 +486,7 @@ export function FinancePanel() {
             onValidationError={setFormError}
             onSubmit={saveEntry}
           />
-        </div>
+        </Card>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">

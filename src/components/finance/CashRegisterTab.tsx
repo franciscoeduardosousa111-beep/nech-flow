@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Landmark, Loader2, Plus, Save } from 'lucide-react';
+import { Loader2, Plus, Save } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import type { CashRegisterStatus, CashRegisterSummary, FinancialAccount } from '../../types';
 import {
@@ -11,11 +11,14 @@ import {
 } from '../../lib/financeFormat';
 import { fetchFinancialAccounts } from '../settings/accountsApi';
 import { fetchCashRegisters, openCashRegisterRequest } from './cashApi';
+import { Button } from '../ui/custom/Button';
+import { EmptyState } from '../ui/custom/EmptyState';
+import { Tabs } from '../ui/custom/Tabs';
 import { CashRegisterDrawer } from './CashRegisterDrawer';
 
 const inputClass =
-  'w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:bg-gray-100';
-const labelClass = 'block space-y-1 text-xs font-semibold text-gray-700';
+  'w-full min-h-[40px] rounded-[12px] border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 transition-colors hover:border-gray-300 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:cursor-not-allowed disabled:opacity-50';
+const labelClass = 'block space-y-1.5 text-xs font-medium text-gray-700';
 
 type Props = {
   token: string;
@@ -126,16 +129,15 @@ export function CashRegisterTab({ token, companyId, canWrite, zone, reloadKey, o
           </p>
         </div>
         {canWrite && (
-          <button
-            type="button"
+          <Button
+            variant="primary"
             onClick={() => {
               setFormError(null);
               setFormOpen((v) => !v);
             }}
-            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
           >
             <Plus className="h-4 w-4" /> Abrir caixa
-          </button>
+          </Button>
         )}
       </div>
 
@@ -189,46 +191,32 @@ export function CashRegisterTab({ token, companyId, canWrite, zone, reloadKey, o
             &gt; Contas.
           </p>
           <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => setFormOpen(false)}
-              className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-60"
-            >
+            <Button disabled={saving} onClick={() => setFormOpen(false)}>
               Cancelar
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="primary"
               type="submit"
               disabled={saving || accounts === null || accounts.length === 0}
-              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+              isLoading={saving}
             >
-              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+              {!saving && <Save className="h-4 w-4" />}
               Abrir caixa
-            </button>
+            </Button>
           </div>
         </form>
       )}
 
-      <div className="p-4">
-        <div className="inline-flex gap-1 rounded-2xl bg-gray-100 p-1">
-          {(
-            [
-              ['open', 'Em aberto'],
-              ['closed', 'Fechado'],
-            ] as [CashRegisterStatus, string][]
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setSub(key)}
-              className={`rounded-xl px-3.5 py-2 text-xs font-semibold ${
-                sub === key ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-500 hover:text-gray-700'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+      <div className="px-4 pt-4">
+        <Tabs
+          ariaLabel="Caixas"
+          items={[
+            { id: 'open', label: 'Em aberto' },
+            { id: 'closed', label: 'Fechado' },
+          ]}
+          activeId={sub}
+          onChange={(id) => setSub(id as CashRegisterStatus)}
+        />
       </div>
 
       {error && (
@@ -242,21 +230,18 @@ export function CashRegisterTab({ token, companyId, canWrite, zone, reloadKey, o
           <Loader2 className="h-4 w-4 animate-spin" /> Carregando…
         </div>
       ) : items.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 px-6 py-14 text-center">
-          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
-            <Landmark className="h-6 w-6" />
-          </span>
-          <p className="text-sm font-bold text-gray-900">
-            {sub === 'open' ? 'Nenhum caixa em aberto' : 'Nenhum caixa fechado'}
-          </p>
-          <p className="max-w-sm text-xs text-gray-500">
-            {sub === 'open'
+        <EmptyState
+          icon="inbox"
+          title={sub === 'open' ? 'Nenhum caixa em aberto' : 'Nenhum caixa fechado'}
+          description={
+            sub === 'open'
               ? canWrite
                 ? 'Use "Abrir caixa" para começar o controle do dinheiro da gaveta.'
                 : 'Quando um administrador abrir um caixa, ele aparece aqui.'
-              : 'Os caixas aparecem aqui depois do fechamento.'}
-          </p>
-        </div>
+              : 'Os caixas aparecem aqui depois do fechamento.'
+          }
+          className="px-6"
+        />
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-left text-sm">
@@ -300,13 +285,9 @@ export function CashRegisterTab({ token, companyId, canWrite, zone, reloadKey, o
                       </td>
                     )}
                     <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedId(r.id)}
-                        className="rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50"
-                      >
+                      <Button size="sm" onClick={() => setSelectedId(r.id)}>
                         Ver caixa
-                      </button>
+                      </Button>
                     </td>
                   </tr>
                 );

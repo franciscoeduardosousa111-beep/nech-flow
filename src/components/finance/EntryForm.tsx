@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
-import { Loader2, Save } from 'lucide-react';
+import { Save } from 'lucide-react';
 import type { CashRegisterSummary, FinancialEntry, FinancialKind, FinancialStatus, PaymentMethod } from '../../types';
 import { CustomerPicker } from '../agenda/AppointmentForm';
+import { Button } from '../ui/custom/Button';
+import { Input } from '../ui/custom/Input';
+import { Select } from '../ui/custom/Select';
 import {
   FINANCIAL_STATUS_META,
   KIND_LABEL,
@@ -12,9 +15,19 @@ import {
 } from '../../lib/financeFormat';
 import type { FinancialWritePayload } from './financeApi';
 
-const inputClass =
-  'w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500';
-const labelClass = 'block space-y-1 text-xs font-semibold text-gray-700';
+// Área de texto no mesmo desenho do Input do tema (não existe Textarea em ui/custom).
+const textareaClass =
+  'w-full min-h-[72px] rounded-[12px] border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 transition-colors hover:border-gray-300 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:cursor-not-allowed disabled:opacity-50';
+
+const STATUS_OPTIONS = (['planned', 'paid', 'cancelled'] as FinancialStatus[]).map((st) => ({
+  value: st,
+  label: FINANCIAL_STATUS_META[st].label,
+}));
+
+const METHOD_OPTIONS = [
+  { value: '', label: 'Não informado' },
+  ...PAYMENT_METHOD_ORDER.map((m) => ({ value: m, label: PAYMENT_METHOD_LABEL[m] })),
+];
 
 type FormState = {
   kind: FinancialKind;
@@ -83,6 +96,7 @@ export function EntryForm({
           notes: '',
         }
   );
+  const notesId = React.useId();
   const [picked, setPicked] = useState<{ id: string; name: string } | null>(null);
   // null = a pessoa ainda não escolheu o caixa; '' = "Não entrou em nenhum caixa".
   const [cashChoice, setCashChoice] = useState<string | null>(null);
@@ -162,119 +176,85 @@ export function EntryForm({
       </p>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className={`${labelClass} sm:col-span-2`}>
-          Descrição
-          <input
-            className={inputClass}
+        <div className="sm:col-span-2">
+          <Input
+            label="Descrição"
             value={form.description}
             maxLength={120}
             disabled={saving}
             onChange={(e) => change('description', e.target.value)}
             placeholder={isIncome ? 'Ex.: Consulta, venda no balcão' : 'Ex.: Aluguel, material de consumo'}
           />
-        </label>
-        <label className={labelClass}>
-          Valor (R$)
-          <input
-            className={inputClass}
-            inputMode="decimal"
-            value={form.amount}
-            disabled={saving}
-            onChange={(e) => change('amount', e.target.value)}
-            placeholder="0,00"
-          />
-        </label>
-        <label className={labelClass}>
-          Vencimento
-          <input
-            type="date"
-            className={inputClass}
-            value={form.due_date}
-            disabled={saving}
-            onChange={(e) => change('due_date', e.target.value)}
-          />
-        </label>
-        <label className={labelClass}>
-          Situação
-          <select
-            className={inputClass}
-            value={form.status}
-            disabled={saving}
-            onChange={(e) => change('status', e.target.value as FinancialStatus)}
-          >
-            {(['planned', 'paid', 'cancelled'] as FinancialStatus[]).map((s) => (
-              <option key={s} value={s}>
-                {FINANCIAL_STATUS_META[s].label}
-              </option>
-            ))}
-          </select>
-        </label>
+        </div>
+        <Input
+          label="Valor (R$)"
+          inputMode="decimal"
+          value={form.amount}
+          disabled={saving}
+          onChange={(e) => change('amount', e.target.value)}
+          placeholder="0,00"
+        />
+        <Input
+          label="Vencimento"
+          type="date"
+          value={form.due_date}
+          disabled={saving}
+          onChange={(e) => change('due_date', e.target.value)}
+        />
+        <Select
+          label="Situação"
+          className="!appearance-auto !pr-3"
+          value={form.status}
+          disabled={saving}
+          options={STATUS_OPTIONS}
+          onChange={(e) => change('status', e.target.value as FinancialStatus)}
+        />
         {form.status === 'paid' && (
-          <label className={labelClass}>
-            Data do pagamento
-            <input
-              type="date"
-              className={inputClass}
-              value={form.paid_at}
-              disabled={saving}
-              onChange={(e) => change('paid_at', e.target.value)}
-            />
-          </label>
-        )}
-        <label className={labelClass}>
-          Meio de pagamento
-          <select
-            className={inputClass}
-            value={form.method}
+          <Input
+            label="Data do pagamento"
+            type="date"
+            value={form.paid_at}
             disabled={saving}
-            onChange={(e) => change('method', e.target.value as PaymentMethod | '')}
-          >
-            <option value="">Não informado</option>
-            {PAYMENT_METHOD_ORDER.map((m) => (
-              <option key={m} value={m}>
-                {PAYMENT_METHOD_LABEL[m]}
-              </option>
-            ))}
-          </select>
-        </label>
-        {showCash && (
-          <label className={labelClass}>
-            Caixa
-            <select
-              className={inputClass}
-              value={needsChoice ? '__choose' : cashRegisterId}
-              disabled={saving}
-              onChange={(e) => setCashChoice(e.target.value)}
-            >
-              {needsChoice && (
-                <option value="__choose" disabled>
-                  Escolha o caixa…
-                </option>
-              )}
-              {openRegisters.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.account}
-                </option>
-              ))}
-              <option value="">Não entrou em nenhum caixa</option>
-            </select>
-            {openRegisters.length === 0 && (
-              <span className="block text-[11px] font-normal text-gray-500">
-                Não há caixa aberto. Para o dinheiro entrar em um caixa, abra um na aba Fechamento de caixa.
-              </span>
-            )}
-          </label>
-        )}
-        <label className={labelClass}>
-          Categoria (opcional)
-          <input
-            className={inputClass}
-            value={form.category}
-            maxLength={60}
-            disabled={saving}
-            onChange={(e) => change('category', e.target.value)}
+            onChange={(e) => change('paid_at', e.target.value)}
           />
-        </label>
+        )}
+        <Select
+          label="Meio de pagamento"
+          className="!appearance-auto !pr-3"
+          value={form.method}
+          disabled={saving}
+          options={METHOD_OPTIONS}
+          onChange={(e) => change('method', e.target.value as PaymentMethod | '')}
+        />
+        {showCash && (
+          <Select
+            label="Caixa"
+            className="!appearance-auto !pr-3"
+            value={needsChoice ? '__choose' : cashRegisterId}
+            disabled={saving}
+            hint={
+              openRegisters.length === 0
+                ? 'Não há caixa aberto. Para o dinheiro entrar em um caixa, abra um na aba Fechamento de caixa.'
+                : undefined
+            }
+            options={[
+              ...(needsChoice ? [{ value: '__choose', label: 'Escolha o caixa…' }] : []),
+              ...openRegisters.map((r) => ({ value: r.id, label: r.account })),
+              { value: '', label: 'Não entrou em nenhum caixa' },
+            ]}
+            onChange={(e) => {
+              // "Escolha o caixa…" é só o lembrete: escolher de novo não grava nada.
+              if (e.target.value !== '__choose') setCashChoice(e.target.value);
+            }}
+          />
+        )}
+        <Input
+          label="Categoria (opcional)"
+          value={form.category}
+          maxLength={60}
+          disabled={saving}
+          onChange={(e) => change('category', e.target.value)}
+        />
       </div>
 
       {!initial && (
@@ -286,35 +266,29 @@ export function EntryForm({
         </p>
       )}
 
-      <label className={labelClass}>
-        Observação (opcional)
+      <div>
+        <label htmlFor={notesId} className="mb-1.5 block text-xs font-medium text-gray-700">
+          Observação (opcional)
+        </label>
         <textarea
-          className={`${inputClass} min-h-[72px]`}
+          id={notesId}
+          className={textareaClass}
           value={form.notes}
           maxLength={500}
           disabled={saving}
           onChange={(e) => change('notes', e.target.value)}
         />
         <span className="block text-right text-[11px] font-normal text-gray-400">{form.notes.length}/500</span>
-      </label>
+      </div>
 
       <div className="flex flex-wrap justify-end gap-2">
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={saving}
-          className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-60"
-        >
+        <Button onClick={onCancel} disabled={saving}>
           Cancelar
-        </button>
-        <button
-          type="submit"
-          disabled={saving}
-          className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
-        >
-          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+        </Button>
+        <Button variant="primary" type="submit" disabled={saving} isLoading={saving}>
+          {!saving && <Save className="h-4 w-4" />}
           {initial ? 'Salvar alterações' : 'Salvar lançamento'}
-        </button>
+        </Button>
       </div>
     </form>
   );

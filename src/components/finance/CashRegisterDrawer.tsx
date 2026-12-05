@@ -10,15 +10,13 @@ import {
   parseMoneyAllowZero,
   parseMoneyToCents,
 } from '../../lib/financeFormat';
+import { Button } from '../ui/custom/Button';
+import { Input } from '../ui/custom/Input';
 import {
   addCashMovementRequest,
   closeCashRegisterRequest,
   fetchCashRegister,
 } from './cashApi';
-
-const inputClass =
-  'w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:bg-gray-100';
-const labelClass = 'block space-y-1 text-xs font-semibold text-gray-700';
 
 type Mode = 'view' | 'contribution' | 'withdrawal' | 'close';
 
@@ -221,27 +219,15 @@ export function CashRegisterDrawer({ token, companyId, registerId, canWrite, zon
 
             {open && canWrite && mode === 'view' && (
               <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => startMode('contribution')}
-                  className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50"
-                >
+                <Button onClick={() => startMode('contribution')}>
                   <ArrowUpCircle className="h-4 w-4 text-emerald-600" /> Aporte
-                </button>
-                <button
-                  type="button"
-                  onClick={() => startMode('withdrawal')}
-                  className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50"
-                >
+                </Button>
+                <Button onClick={() => startMode('withdrawal')}>
                   <ArrowDownCircle className="h-4 w-4 text-red-600" /> Retirada
-                </button>
-                <button
-                  type="button"
-                  onClick={() => startMode('close')}
-                  className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
-                >
+                </Button>
+                <Button variant="primary" onClick={() => startMode('close')}>
                   Realizar fechamento
-                </button>
+                </Button>
               </div>
             )}
 
@@ -260,49 +246,33 @@ export function CashRegisterDrawer({ token, companyId, registerId, canWrite, zon
                     A retirada não pode passar desse valor.
                   </p>
                 )}
-                <label className={labelClass}>
-                  Valor (R$)
-                  <input
-                    className={inputClass}
-                    inputMode="decimal"
-                    value={amount}
-                    disabled={saving}
-                    placeholder="0,00"
-                    onChange={(e) => setAmount(e.target.value)}
-                  />
-                </label>
-                <label className={labelClass}>
-                  Motivo
-                  <input
-                    className={inputClass}
-                    value={reason}
-                    maxLength={150}
-                    disabled={saving}
-                    placeholder={mode === 'contribution' ? 'Ex.: troco para o dia' : 'Ex.: depósito no banco'}
-                    onChange={(e) => setReason(e.target.value)}
-                  />
-                </label>
+                <Input
+                  label="Valor (R$)"
+                  inputMode="decimal"
+                  value={amount}
+                  disabled={saving}
+                  placeholder="0,00"
+                  onChange={(e) => setAmount(e.target.value)}
+                />
+                <Input
+                  label="Motivo"
+                  value={reason}
+                  maxLength={150}
+                  disabled={saving}
+                  placeholder={mode === 'contribution' ? 'Ex.: troco para o dia' : 'Ex.: depósito no banco'}
+                  onChange={(e) => setReason(e.target.value)}
+                />
                 <p className="text-[11px] text-gray-500">
                   Depois de registrado, o movimento não pode ser editado nem apagado. Se errar, faça um movimento
                   contrário.
                 </p>
                 <div className="flex justify-end gap-2">
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => startMode('view')}
-                    className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-60"
-                  >
+                  <Button disabled={saving} onClick={() => startMode('view')}>
                     Cancelar
-                  </button>
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => void submitMovement(mode)}
-                    className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
-                  >
-                    {saving && <Loader2 className="h-4 w-4 animate-spin" />} Registrar
-                  </button>
+                  </Button>
+                  <Button variant="primary" disabled={saving} isLoading={saving} onClick={() => void submitMovement(mode)}>
+                    Registrar
+                  </Button>
                 </div>
               </div>
             )}
@@ -317,17 +287,14 @@ export function CashRegisterDrawer({ token, companyId, registerId, canWrite, zon
                       {formatBRL(detail.balance_cents)}
                     </p>
                   </div>
-                  <label className={labelClass}>
-                    Valor contado (R$)
-                    <input
-                      className={inputClass}
-                      inputMode="decimal"
-                      value={counted}
-                      disabled={saving}
-                      placeholder="0,00"
-                      onChange={(e) => setCounted(e.target.value)}
-                    />
-                  </label>
+                  <Input
+                    label="Valor contado (R$)"
+                    inputMode="decimal"
+                    value={counted}
+                    disabled={saving}
+                    placeholder="0,00"
+                    onChange={(e) => setCounted(e.target.value)}
+                  />
                 </div>
                 <div className="flex items-center gap-2 text-sm text-gray-700">
                   Diferença:
@@ -347,22 +314,17 @@ export function CashRegisterDrawer({ token, companyId, registerId, canWrite, zon
                   Depois de fechado, o caixa e os lançamentos dele não podem mais ser alterados.
                 </p>
                 <div className="flex justify-end gap-2">
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => startMode('view')}
-                    className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-60"
-                  >
+                  <Button disabled={saving} onClick={() => startMode('view')}>
                     Cancelar
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    variant="primary"
                     disabled={saving || countedCents === null}
+                    isLoading={saving}
                     onClick={() => void submitClose()}
-                    className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
                   >
-                    {saving && <Loader2 className="h-4 w-4 animate-spin" />} Confirmar fechamento
-                  </button>
+                    Confirmar fechamento
+                  </Button>
                 </div>
               </div>
             )}

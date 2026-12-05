@@ -1,6 +1,7 @@
 import React from 'react';
-import { Check, Loader2, Lock, Pencil, Wallet, X } from 'lucide-react';
+import { Check, Loader2, Lock, Pencil, X } from 'lucide-react';
 import type { FinancialEntry } from '../../types';
+import { EmptyState } from '../ui/custom/EmptyState';
 import { formatDateBr } from '../../lib/zonedTime';
 import {
   FINANCIAL_STATUS_META,
@@ -34,21 +35,18 @@ export function CashFlowTable({
 }: Props) {
   if (items.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-2 px-6 py-14 text-center">
-        <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
-          <Wallet className="h-6 w-6" />
-        </span>
-        <p className="text-sm font-bold text-gray-900">
-          {hasAnyInPeriod ? 'Nenhum lançamento com esses filtros' : 'Nenhum lançamento neste mês'}
-        </p>
-        <p className="max-w-sm text-xs text-gray-500">
-          {hasAnyInPeriod
+      <EmptyState
+        icon="file-text"
+        title={hasAnyInPeriod ? 'Nenhum lançamento com esses filtros' : 'Nenhum lançamento neste mês'}
+        description={
+          hasAnyInPeriod
             ? 'Mude o tipo, a situação ou a busca para ver os outros lançamentos do mês.'
             : canWrite
               ? 'Use "Novo recebimento" ou "Nova despesa" para registrar o primeiro lançamento.'
-              : 'Quando um administrador registrar receitas e despesas, elas aparecem aqui.'}
-        </p>
-      </div>
+              : 'Quando um administrador registrar receitas e despesas, elas aparecem aqui.'
+        }
+        className="px-6"
+      />
     );
   }
 
