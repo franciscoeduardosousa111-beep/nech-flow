@@ -4,6 +4,9 @@ import { useSession } from '../../app/SessionProvider';
 import { useVertical } from '../../hooks/useVertical';
 import { textosVertical } from '../../lib/verticalText';
 import { HealthDataNotice } from '../customers/HealthDataNotice';
+import { Button } from '../ui/custom/Button';
+import { PageHeading } from '../ui/custom/PageHeading';
+import { Select } from '../ui/custom/Select';
 import { APPOINTMENT_STATUS_META, APPOINTMENT_STATUS_ORDER } from '../../lib/appointmentFormat';
 import { monthTitle } from '../../lib/agendaMonth';
 import {
@@ -25,9 +28,6 @@ import {
 } from '../../lib/zonedTime';
 import type { Appointment, AppointmentStatus } from '../../types';
 import { fetchAppointments, fetchCompanyTimeZone, updateAppointmentRequest } from './appointmentsApi';
-
-const buttonClass =
-  'rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50';
 
 export function AppointmentPipeline() {
   const { authAccessToken, activeCompanyId, isAuthenticatedWorkspace, currentWorkspaceRole } = useSession();
@@ -137,36 +137,32 @@ export function AppointmentPipeline() {
 
   return (
     <section className="space-y-5">
-      <div>
-        <h2 className="font-display text-3xl font-bold text-gray-900">Funil de {txt.plural}</h2>
-        <p className="mt-1 text-xs text-gray-500">
-          {canWrite
+      <PageHeading
+        title={`Funil de ${txt.plural}`}
+        subtitle={
+          canWrite
             ? 'Arraste o card ou use o seletor para mudar a situação. Nenhuma mensagem é enviada.'
-            : 'Seu acesso é somente leitura.'}
-        </p>
-      </div>
+            : 'Seu acesso é somente leitura.'
+        }
+      />
       <HealthDataNotice vertical={verticalKey} />
 
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm">
-        <button type="button" className={buttonClass} onClick={() => tz && setDate(todayInZone(tz))}>
-          Hoje
-        </button>
-        <button
-          type="button"
-          className={buttonClass}
+        <Button onClick={() => tz && setDate(todayInZone(tz))}>Hoje</Button>
+        <Button
+          variant="ghost"
           aria-label="Período anterior"
           onClick={() => date && setDate(shiftKanbanDate(period, date, -1))}
         >
           <ChevronLeft className="h-4 w-4" />
-        </button>
-        <button
-          type="button"
-          className={buttonClass}
+        </Button>
+        <Button
+          variant="ghost"
           aria-label="Próximo período"
           onClick={() => date && setDate(shiftKanbanDate(period, date, 1))}
         >
           <ChevronRight className="h-4 w-4" />
-        </button>
+        </Button>
         <span className="text-sm font-bold capitalize text-gray-900">{heading}</span>
         <div role="group" aria-label="Período" className="ml-auto inline-flex rounded-xl bg-gray-100 p-1">
           {(
@@ -226,7 +222,7 @@ export function AppointmentPipeline() {
                 setDragOver(null);
                 void move(e.dataTransfer.getData('text/plain'), status);
               }}
-              className={`flex min-h-[220px] flex-col overflow-hidden rounded-3xl border bg-white shadow-sm ${
+              className={`flex min-h-[220px] flex-col overflow-hidden rounded-[24px] border bg-white shadow-sm ${
                 dragOver === status ? 'border-indigo-500 ring-2 ring-indigo-200' : 'border-gray-200'
               }`}
             >
@@ -246,7 +242,7 @@ export function AppointmentPipeline() {
                       draggable={canWrite && !busyId}
                       onDragStart={(e) => e.dataTransfer.setData('text/plain', a.id)}
                       onDragEnd={() => setDragOver(null)}
-                      className={`space-y-1.5 rounded-2xl border border-l-4 border-gray-200 bg-white p-4 ${meta.bar} ${
+                      className={`space-y-1.5 rounded-[16px] border border-l-4 border-gray-200 bg-white p-4 shadow-sm ${meta.bar} ${
                         canWrite ? 'cursor-grab' : ''
                       } ${busyId === a.id ? 'opacity-60' : ''}`}
                     >
@@ -264,22 +260,17 @@ export function AppointmentPipeline() {
                           .join(' · ') || '—'}
                       </p>
                       {canWrite && (
-                        <select
+                        <Select
+                          className="!appearance-auto !pr-3 !text-xs"
                           value={a.status}
                           disabled={busyId !== null}
                           aria-label="Alterar situação"
+                          options={APPOINTMENT_STATUS_ORDER.map((s) => ({ value: s, label: APPOINTMENT_STATUS_META[s].label }))}
                           onChange={(e) => {
                             const next = parseKanbanStatus(e.target.value);
                             if (next) void move(a.id, next);
                           }}
-                          className="w-full rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-xs text-gray-800 disabled:opacity-60"
-                        >
-                          {APPOINTMENT_STATUS_ORDER.map((s) => (
-                            <option key={s} value={s}>
-                              {APPOINTMENT_STATUS_META[s].label}
-                            </option>
-                          ))}
-                        </select>
+                        />
                       )}
                     </div>
                   );

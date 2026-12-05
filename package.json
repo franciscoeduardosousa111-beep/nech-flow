@@ -74,6 +74,7 @@
     "test:agenda-header": "vitest run tests/agendaHeader.test.ts",
     "test:agenda-list": "vitest run tests/agendaList.test.ts",
     "test:agenda-form": "vitest run tests/agendaForm.test.ts",
+    "test:agenda-pipeline": "vitest run tests/agendaPipeline.test.ts",
     "test:customer-detail": "vitest run tests/customerDetail.test.ts",
     "test:customer-form": "vitest run tests/customerForm.test.ts",
     "test:customer-tabs": "vitest run tests/customerTabs.test.ts"
