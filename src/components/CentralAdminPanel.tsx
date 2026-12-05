@@ -44,6 +44,7 @@ import {
   type ModuloVertical,
   type VerticalKey,
 } from '../config/verticals';
+import { leadToCompanyForm } from '../app/leadToCompany';
 import {
   defaultModulePrices,
   estimateCompanyMonthly,
@@ -302,6 +303,12 @@ export function CentralAdminPanel({
   const [isSaving, setIsSaving] = useState(false);
   const [createdAdminAccess, setCreatedAdminAccess] = useState<{ companyName: string; email: string; password: string; kind?: 'created' | 'reset' } | null>(null);
   const [resettingPasswordFor, setResettingPasswordFor] = useState<string | null>(null);
+  const [newFromLead, setNewFromLead] = useState<{ id: string; name: string } | null>(null);
+
+  // Limpa newFromLead quando o formulário fecha
+  useEffect(() => {
+    if (!showCreateForm) setNewFromLead(null);
+  }, [showCreateForm]);
 
   // Edit company inline state
   const [editingCompany, setEditingCompany] = useState<CentralCompanySummary | null>(null);
@@ -532,6 +539,9 @@ export function CentralAdminPanel({
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error || 'Erro ao criar empresa.');
 
+      // Guardar lead para marcar como convertido ANTES de limpar o estado
+      const leadToMark = newFromLead;
+
       // Limpar campos do formulário
       setNewName('');
       setNewSlug('');
@@ -549,6 +559,29 @@ export function CentralAdminPanel({
         email: data.admin.email,
         password: data.provisionalPassword,
       });
+
+      // Se veio de um interessado, tentar marcar como Convertido (won)
+      if (leadToMark) {
+        setNewFromLead(null);
+        try {
+          const patchRes = await fetch(`/api/platform/demo-leads/${leadToMark.id}`, {
+            method: 'PATCH',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${authAccessToken}`,
+            },
+            body: JSON.stringify({ status: 'won' }),
+          });
+          if (patchRes.ok) {
+            setDemoLeads((prev) => prev.map((l) => (l.id === leadToMark.id ? { ...l, status: 'won' } : l)));
+            setStatusNotice('Interessado marcado como Convertido.');
+          } else {
+            setErrorMsg('A empresa foi criada, mas não foi possível marcar o interessado como Convertido. Mude o status na aba Interessados.');
+          }
+        } catch {
+          setErrorMsg('A empresa foi criada, mas não foi possível marcar o interessado como Convertido. Mude o status na aba Interessados.');
+        }
+      }
 
       await loadOverview();
     } catch (err: any) {
@@ -659,6 +692,36 @@ export function CentralAdminPanel({
     // Abre WhatsApp em nova aba SÓ ao clicar (nunca automático)
     const digits = whatsapp.replace(/\D/g, '');
     window.open(`https://wa.me/55${digits}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleCreateCompanyFromLead = (lead: {
+    id: string;
+    created_at: string;
+    name: string;
+    whatsapp: string;
+    sector: string;
+    team_size: string | null;
+    recommended_modules: string[];
+    message: string | null;
+    consent: boolean;
+    status: string;
+    source: string;
+  }) => {
+    const f = leadToCompanyForm(lead);
+    setErrorMsg(null);
+    setNewName('');
+    setNewSlug('');
+    setNewVertical(f.vertical);
+    setNewEnabledModules(f.modules);
+    setNewPlan('starter');
+    setNewPresetId(NICHE_PRESETS[0]?.id || '');
+    setNewAdminEmail('');
+    setNewAdminName(f.adminName);
+    setNewFromLead({ id: lead.id, name: lead.name });
+    setCreatedAdminAccess(null);
+    setSubTab('companies');
+    setShowCreateForm(true);
+    setStatusNotice('Dados de ' + lead.name + ' preenchidos. Digite o nome da empresa e o e-mail do administrador (o interessado não informou e-mail) e clique em Cadastrar.');
   };
 
   const startEdit = (company: CentralCompanySummary) => {
@@ -914,6 +977,12 @@ export function CentralAdminPanel({
       <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
         <h3 className="font-display text-lg font-bold text-gray-900">Nova empresa</h3>
         <p className="mb-4 text-xs text-gray-500">Cadastre uma empresa cliente com o modelo base e o plano.</p>
+        {newFromLead && (
+          <div className="mb-4 flex items-center gap-2">
+            <Badge tone="brand">Interessado da demonstração</Badge>
+            <span className="text-xs text-gray-600">Criando a partir de: {newFromLead.name}.</span>
+          </div>
+        )}
         <form
           onSubmit={handleCreateCompany}
           className="grid grid-cols-1 md:grid-cols-2 gap-4"
@@ -2110,6 +2179,16 @@ export function CentralAdminPanel({
                       </td>
                       <td className="py-3 pr-4">
                         <div className="flex items-center gap-2">
+                          {lead.status !== 'won' && isSuperAdmin && isConfigured && (
+                            <Button
+                              type="button"
+                              variant="primary"
+                              size="sm"
+                              onClick={() => handleCreateCompanyFromLead(lead)}
+                            >
+                              Criar empresa
+                            </Button>
+                          )}
                           <button
                             type="button"
                             onClick={() => handleOpenWhatsApp(lead.whatsapp)}

@@ -59,6 +59,7 @@
     "test:platform-shell": "vitest run tests/platformShell.test.tsx",
     "test:platform-companies": "vitest run tests/platformCompanies.test.tsx",
     "test:platform-tabs": "vitest run tests/platformTabs.test.tsx",
+    "test:lead-to-company": "vitest run tests/leadToCompany.test.ts",
     "test:new-company": "vitest run tests/newCompany.test.ts",
     "test:new-company-integration": "vitest run tests/newCompanyIntegration.test.ts",
     "test:admin-password-reset": "vitest run tests/adminPasswordReset.test.ts",
