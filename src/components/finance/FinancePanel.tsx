@@ -1,8 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowDownCircle, ArrowUpCircle, ChevronLeft, ChevronRight, Clock, Loader2, Plus, Scale, Search, Shield } from 'lucide-react';
+import { ArrowDownCircle, ArrowUpCircle, ChevronLeft, ChevronRight, Clock, Loader2, Plus, Scale, Shield } from 'lucide-react';
 import { useSession } from '../../app/SessionProvider';
 import { useVertical } from '../../hooks/useVertical';
 import { StatCard } from '../ui/StatCard';
+import { Button } from '../ui/custom/Button';
+import { PageHeading } from '../ui/custom/PageHeading';
+import { SearchInput } from '../ui/custom/SearchInput';
+import { Select } from '../ui/custom/Select';
+import { Tabs } from '../ui/custom/Tabs';
 import { fetchCompanyTimeZone } from '../agenda/appointmentsApi';
 import { DEFAULT_TIME_ZONE, safeTimeZone, todayInZone } from '../../lib/zonedTime';
 import {
@@ -29,20 +34,35 @@ import {
 } from './financeApi';
 import { buildSectorSample } from '../../demo/sampleData';
 
-const inputClass =
-  'rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500';
-
 type Tab = 'flow' | 'cash' | 'transactions';
+
+const TAB_LIST: [Tab, string][] = [
+  ['flow', 'Fluxo de caixa'],
+  ['cash', 'Fechamento de caixa'],
+  ['transactions', 'Transações'],
+];
+
+const KIND_OPTIONS = [
+  { value: 'all', label: 'Receitas e despesas' },
+  { value: 'income', label: `${KIND_LABEL.income}s` },
+  { value: 'expense', label: `${KIND_LABEL.expense}s` },
+];
+
+const STATUS_OPTIONS = [
+  { value: 'all', label: 'Todas as situações' },
+  ...(['planned', 'paid', 'cancelled'] as FinancialStatus[]).map((s) => ({
+    value: s,
+    label: FINANCIAL_STATUS_META[s].label,
+  })),
+];
 
 function Header({ action }: { action?: React.ReactNode }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <p className="text-xs font-medium text-gray-500">Receitas e despesas da empresa em um só lugar</p>
-        <h2 className="font-display text-3xl font-bold text-gray-900">Financeiro</h2>
-      </div>
-      {action}
-    </div>
+    <PageHeading
+      title="Financeiro"
+      subtitle="Receitas e despesas da empresa em um só lugar"
+      actions={action}
+    />
   );
 }
 
@@ -94,22 +114,12 @@ export function FinancePanel() {
         <Header
           action={
             <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                disabled
-                className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm font-semibold text-gray-500 cursor-not-allowed"
-                title="Disponível na conta real"
-              >
+              <Button variant="primary" disabled title="Disponível na conta real">
                 <Plus className="h-4 w-4" /> Novo recebimento
-              </button>
-              <button
-                type="button"
-                disabled
-                className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm font-semibold text-gray-500 cursor-not-allowed"
-                title="Disponível na conta real"
-              >
+              </Button>
+              <Button disabled title="Disponível na conta real">
                 <Plus className="h-4 w-4" /> Nova despesa
-              </button>
+              </Button>
             </div>
           }
         />
@@ -150,68 +160,58 @@ export function FinancePanel() {
         </div>
 
         <div className="rounded-3xl border border-gray-200 bg-white shadow-sm">
-          <div className="flex flex-wrap gap-1 border-b border-gray-200 px-4">
-            {(
-              [
-                ['flow', 'Fluxo de caixa'],
-                ['cash', 'Fechamento de caixa'],
-                ['transactions', 'Transações'],
-              ] as [Tab, string][]
-            ).map(([key, label]) => (
+          <div className="flex flex-wrap gap-[27px] border-b border-gray-200 px-6">
+            {TAB_LIST.map(([key, label]) => (
               <button
                 key={key}
                 type="button"
                 disabled
-                className={`border-b-2 px-4 py-3 text-sm font-semibold ${
-                  tab === key
-                    ? 'border-indigo-600 text-indigo-700'
-                    : 'border-transparent text-gray-500'
+                className={`relative min-h-[45px] pt-3 pb-4 text-[11px] font-medium cursor-not-allowed ${
+                  tab === key ? 'text-indigo-700' : 'text-gray-500'
                 }`}
                 title="Disponível na conta real"
               >
                 {label}
+                <span
+                  className={`absolute bottom-0 left-0 right-0 h-[3px] ${tab === key ? 'bg-indigo-700' : 'bg-transparent'}`}
+                  aria-hidden="true"
+                />
               </button>
             ))}
           </div>
 
           <div className="p-4">
             <div className="flex flex-wrap items-center gap-3 border-b border-gray-100 p-4">
-              <div className="relative min-w-[12rem] flex-1">
-                <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-gray-400" />
-                <input
-                  className={`${inputClass} w-full pl-9`}
+              <div className="min-w-[12rem] flex-1 [&>label]:block [&>label]:max-w-none">
+                <SearchInput
                   placeholder="Buscar por descrição, categoria ou cliente"
                   value={search}
                   maxLength={80}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onChange={setSearch}
+                  disabled
+                  title="Disponível na conta real"
+                />
+              </div>
+              <div className="w-full sm:w-56">
+                <Select
+                  aria-label="Tipo"
+                  className="!appearance-auto !pr-3"
+                  options={KIND_OPTIONS}
+                  value={kindFilter}
+                  onChange={(e) => setKindFilter(e.target.value as FinancialKind | 'all')}
                   disabled
                 />
               </div>
-              <select
-                className={inputClass}
-                aria-label="Tipo"
-                value={kindFilter}
-                onChange={(e) => setKindFilter(e.target.value as FinancialKind | 'all')}
-                disabled
-              >
-                <option value="all">Receitas e despesas</option>
-                <option value="income">{KIND_LABEL.income}s</option>
-                <option value="expense">{KIND_LABEL.expense}s</option>
-              </select>
-              <select
-                className={inputClass}
-                aria-label="Situação"
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value as FinancialStatus | 'all')}
-                disabled
-              >
-                <option value="all">Todas as situações</option>
-                {(['planned', 'paid', 'cancelled'] as FinancialStatus[]).map((s) => (
-                  <option key={s} value={s}>
-                    {FINANCIAL_STATUS_META[s].label}
-                  </option>
-                ))}
-              </select>
+              <div className="w-full sm:w-56">
+                <Select
+                  aria-label="Situação"
+                  className="!appearance-auto !pr-3"
+                  options={STATUS_OPTIONS}
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value as FinancialStatus | 'all')}
+                  disabled
+                />
+              </div>
             </div>
 
             {financeiro && (
@@ -419,28 +419,25 @@ export function FinancePanel() {
         action={
           canWrite && (
             <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
+              <Button
+                variant="primary"
                 onClick={() => {
                   setEditing(null);
                   setFormError(null);
                   setFormKind('income');
                 }}
-                className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
               >
                 <Plus className="h-4 w-4" /> Novo recebimento
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
                 onClick={() => {
                   setEditing(null);
                   setFormError(null);
                   setFormKind('expense');
                 }}
-                className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50"
               >
                 <Plus className="h-4 w-4" /> Nova despesa
-              </button>
+              </Button>
             </div>
           )
         }
@@ -507,14 +504,9 @@ export function FinancePanel() {
             <ChevronRight className="h-4 w-4" />
           </button>
         </div>
-        <button
-          type="button"
-          disabled={!today}
-          onClick={() => today && setMonthRef(monthBounds(today).from)}
-          className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-        >
+        <Button disabled={!today} onClick={() => today && setMonthRef(monthBounds(today).from)}>
           Este mês
-        </button>
+        </Button>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -564,30 +556,19 @@ export function FinancePanel() {
         </div>
       )}
 
-      <div className="rounded-3xl border border-gray-200 bg-white shadow-sm">
-        <div className="flex flex-wrap gap-1 border-b border-gray-200 px-4">
-          {(
-            [
-              ['flow', 'Fluxo de caixa'],
-              ['cash', 'Fechamento de caixa'],
-              ['transactions', 'Transações'],
-            ] as [Tab, string][]
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setTab(key)}
-              className={`border-b-2 px-4 py-3 text-sm font-semibold ${
-                tab === key
-                  ? 'border-indigo-600 text-indigo-700'
-                  : 'border-transparent text-gray-500 hover:text-gray-700'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+      <Tabs
+        ariaLabel="Seções do financeiro"
+        items={TAB_LIST.map(([id, label]) => ({ id, label }))}
+        activeId={tab}
+        onChange={(id) => setTab(id as Tab)}
+      />
 
+      <div
+        role="tabpanel"
+        id={`panel-${tab}`}
+        aria-labelledby={`tab-${tab}`}
+        className="rounded-3xl border border-gray-200 bg-white shadow-sm"
+      >
         {tab === 'cash' && authAccessToken && activeCompanyId ? (
           <CashRegisterTab
             token={authAccessToken}
@@ -605,39 +586,32 @@ export function FinancePanel() {
         ) : tab === 'flow' ? (
           <>
             <div className="flex flex-wrap items-center gap-3 border-b border-gray-100 p-4">
-              <div className="relative min-w-[12rem] flex-1">
-                <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-gray-400" />
-                <input
-                  className={`${inputClass} w-full pl-9`}
+              <div className="min-w-[12rem] flex-1 [&>label]:block [&>label]:max-w-none">
+                <SearchInput
                   placeholder="Buscar por descrição, categoria ou cliente"
                   value={search}
                   maxLength={80}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onChange={setSearch}
                 />
               </div>
-              <select
-                className={inputClass}
-                aria-label="Tipo"
-                value={kindFilter}
-                onChange={(e) => setKindFilter(e.target.value as FinancialKind | 'all')}
-              >
-                <option value="all">Receitas e despesas</option>
-                <option value="income">{KIND_LABEL.income}s</option>
-                <option value="expense">{KIND_LABEL.expense}s</option>
-              </select>
-              <select
-                className={inputClass}
-                aria-label="Situação"
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value as FinancialStatus | 'all')}
-              >
-                <option value="all">Todas as situações</option>
-                {(['planned', 'paid', 'cancelled'] as FinancialStatus[]).map((s) => (
-                  <option key={s} value={s}>
-                    {FINANCIAL_STATUS_META[s].label}
-                  </option>
-                ))}
-              </select>
+              <div className="w-full sm:w-56">
+                <Select
+                  aria-label="Tipo"
+                  className="!appearance-auto !pr-3"
+                  options={KIND_OPTIONS}
+                  value={kindFilter}
+                  onChange={(e) => setKindFilter(e.target.value as FinancialKind | 'all')}
+                />
+              </div>
+              <div className="w-full sm:w-56">
+                <Select
+                  aria-label="Situação"
+                  className="!appearance-auto !pr-3"
+                  options={STATUS_OPTIONS}
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value as FinancialStatus | 'all')}
+                />
+              </div>
             </div>
             <CashFlowTable
               items={visible}
