@@ -17,6 +17,8 @@ export type NavItem = {
 interface AppShellProps {
   nav: NavItem[];
   topbar?: React.ReactNode;
+  /** Caminho da página (só telas médias e grandes; no celular fica a marca). */
+  breadcrumb?: React.ReactNode;
   children: React.ReactNode;
 }
 
@@ -85,7 +87,7 @@ function NavLink({ item, active }: { item: NavItem; active: boolean; key?: React
   );
 }
 
-export function AppShell({ nav, topbar, children }: AppShellProps) {
+export function AppShell({ nav, topbar, breadcrumb, children }: AppShellProps) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const groups = groupNav(nav);
 
@@ -118,8 +120,9 @@ export function AppShell({ nav, topbar, children }: AppShellProps) {
       <div className="flex min-w-0 flex-1 flex-col bg-gray-50 md:rounded-[26px] md:border md:border-gray-200">
         {/* Barra superior; no celular traz a marca e o menu em linha rolável */}
         <header className="sticky top-0 z-40 border-b border-gray-200 bg-white md:rounded-t-[25px]">
-          <div className="flex min-h-16 flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2 sm:px-6">
+          <div className="flex min-h-16 flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2 sm:px-6 md:min-h-[76px] md:px-8">
             <span className="font-display text-lg font-semibold text-gray-900 md:hidden">Nech Flow</span>
+            {breadcrumb && <div className="hidden min-w-0 md:block">{breadcrumb}</div>}
             <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">{topbar}</div>
           </div>
           <nav

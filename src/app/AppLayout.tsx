@@ -31,6 +31,11 @@ import { buildCompanySelectorOptions, shouldShowCompanySelector } from '../lib/c
 import { AppShell, type NavItem } from '../components/AppShell';
 import { DiagnosticoDemo, estadoDoModuloNaDemo, modulosBloqueadosDaDemo, modulosDoMenuNaDemo } from '../demo/demoSession';
 import { ordenarMenu } from './navOrder';
+import { tituloDaRota } from './breadcrumbTitle';
+import { Breadcrumb } from '../components/topbar/Breadcrumb';
+import { NotificationsButton } from '../components/topbar/NotificationsButton';
+import { UserMenu } from '../components/topbar/UserMenu';
+import { Badge } from '../components/ui/custom/Badge';
 import { ModuloBloqueadoDemo } from '../demo/ModuloBloqueadoDemo';
 
 const iconClass = 'h-4 w-4 shrink-0';
@@ -89,7 +94,7 @@ export function AppLayout() {
   }));
 
   const selectClass =
-    'appearance-none max-w-[16rem] truncate bg-gray-50 hover:bg-gray-100 border border-gray-200 text-xs text-gray-900 font-semibold rounded-xl pl-3 pr-8 py-2 focus:outline-none focus:border-indigo-500 cursor-pointer';
+    'appearance-none max-w-[9rem] sm:max-w-[22rem] truncate bg-gray-50 hover:bg-gray-100 border border-gray-200 text-xs text-gray-900 font-semibold rounded-xl pl-3 pr-8 py-2 focus:outline-none focus:border-indigo-500 cursor-pointer';
 
   const topbar = buildTopbar({
     isAuthenticatedWorkspace,
@@ -115,7 +120,11 @@ export function AppLayout() {
   });
 
   return (
-    <AppShell nav={nav} topbar={topbar}>
+    <AppShell
+      nav={nav}
+      topbar={topbar}
+      breadcrumb={<Breadcrumb title={tituloDaRota(pathname, verticalData.rotulos)} />}
+    >
       {/* Faixa de contexto quando há empresa real aberta */}
       {isAuthenticatedWorkspace && activeWorkspace && (
         <div className="border-b border-indigo-100 bg-indigo-50 text-indigo-800">
@@ -477,14 +486,15 @@ function buildTopbar({
   selectClass,
   handleLogout,
 }: BuildTopbarParams) {
+  // Papel mostrado no menu do usuário (SuperAdmin sem empresa aberta não tem papel de empresa)
+  const roleLabel = isSuperadmin
+    ? roleDisplayName('superadmin_nech')
+    : currentWorkspaceRole
+      ? roleDisplayName(currentWorkspaceRole)
+      : null;
+
   return (
     <>
-      {isAuthenticatedWorkspace && activeWorkspace && (
-        <span className="hidden text-[11px] text-gray-500 lg:inline">
-          {activeWorkspace.company.name} · Perfil: {roleDisplayName(currentWorkspaceRole)}
-        </span>
-      )}
-
       {shouldShowCompanySelector({
         isAuthenticatedWorkspace,
         hasSession: Boolean(sessionProfile),
@@ -522,6 +532,7 @@ function buildTopbar({
       ) : isDemoDiagnostico ? (
         // Topo no modo demo pós-diagnóstico: mostra setor + botões
         <div className="flex items-center gap-2">
+          <Badge tone="warning">Dados de exemplo</Badge>
           <span className="hidden text-[11px] text-gray-500 lg:inline flex items-center gap-1.5">
             <Lock className="h-3.5 w-3.5 text-amber-600" strokeWidth={2} />
             <span className="font-medium">Demonstração: {verticals[verticalKey].nome}</span>
@@ -567,19 +578,28 @@ function buildTopbar({
         </div>
       )}
 
+      {/* Empresa real: setor como texto fixo (o setor é da empresa, não se troca) */}
+      {isAuthenticatedWorkspace && activeWorkspace && (
+        <span className="hidden text-[11px] text-gray-500 lg:inline">
+          Setor: <span className="font-semibold text-gray-700">{verticals[verticalKey].nome}</span>
+        </span>
+      )}
+
       {sessionProfile ? (
-        // Logado: botão "Sair" simples - usa handleLogout passado por parâmetro (NÃO chama hook no handler)
-        <button
-          type="button"
-          onClick={async () => {
-            await handleLogout();
-            navigate({ to: '/login', replace: true });
-          }}
-          className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 transition-colors"
-        >
-          <LogOut className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">Sair</span>
-        </button>
+        // Logado: sino + menu do usuário. O "Sair" usa handleLogout passado por parâmetro (NÃO chama hook no handler)
+        <>
+          <NotificationsButton />
+          <UserMenu
+            name={sessionProfile.fullName}
+            email={sessionProfile.email}
+            roleLabel={roleLabel}
+            onAccount={isAuthenticatedWorkspace ? () => navigate({ to: '/ajustes' }) : undefined}
+            onLogout={async () => {
+              await handleLogout();
+              navigate({ to: '/login', replace: true });
+            }}
+          />
+        </>
       ) : (
         // Não logado (sandbox): botão "Entrar" abre painel de auth
         <button
