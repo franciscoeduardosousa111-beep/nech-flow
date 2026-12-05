@@ -5,20 +5,20 @@ import {
   Bot,
   Building2,
   Check,
-  CreditCard,
   Edit3,
   Eye,
   ExternalLink,
-  HelpCircle,
   MessageSquare,
   Plus,
   Power,
   RefreshCw,
-  Server,
   ShieldAlert,
   Users,
   X,
 } from 'lucide-react';
+import { Badge } from './ui/custom/Badge';
+import { Button } from './ui/custom/Button';
+import { Tabs } from './ui/custom/Tabs';
 import {
   AuthSessionProfile,
   AuthStatusInfo,
@@ -749,13 +749,11 @@ export function CentralAdminPanel({
       {/* Cabeçalho da página */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <p className="text-xs font-medium text-gray-500">Gestão da plataforma</p>
+          <p className="text-[11px] font-medium text-gray-500">Gestão da plataforma</p>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-display text-3xl font-bold text-gray-900">Plataforma</h2>
+            <h2 className="font-display text-[30px] font-semibold tracking-tight text-gray-900">Plataforma</h2>
             {overview?.isDemonstrationData && (
-              <span className="rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
-                DADOS DE DEMONSTRAÇÃO (NÃO PERSISTIDOS)
-              </span>
+              <Badge tone="warning">DADOS DE DEMONSTRAÇÃO (NÃO PERSISTIDOS)</Badge>
             )}
           </div>
           <p className="mt-1 text-xs text-gray-500">
@@ -766,71 +764,53 @@ export function CentralAdminPanel({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
+          <Button
+            variant="default"
             onClick={loadOverview}
             disabled={isLoading}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+            isLoading={isLoading}
           >
             <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
             <span>Atualizar</span>
-          </button>
+          </Button>
 
           {!isConfigured && (
-            <button
-              type="button"
+            <Button
+              variant={useDemoMode ? 'default' : 'primary'}
               onClick={() => setUseDemoMode((v) => !v)}
-              className={`cursor-pointer rounded-xl border px-4 py-2.5 text-sm font-semibold ${
-                useDemoMode
-                  ? 'border-amber-300 bg-amber-100 text-amber-950'
-                  : 'border-indigo-600 bg-indigo-600 text-white hover:bg-indigo-700'
-              }`}
             >
               {useDemoMode ? 'Fechar Demonstração' : 'Ver demonstração da Plataforma'}
-            </button>
+            </Button>
           )}
 
           {isConfigured && isSuperAdmin && (
-            <button
-              type="button"
+            <Button
+              variant="primary"
               onClick={() => setShowCreateForm((v) => !v)}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
             >
               <Plus className="h-4 w-4" />
               <span>Nova Empresa</span>
-            </button>
+            </Button>
           )}
         </div>
       </div>
 
       {/* Abas */}
-      <nav aria-label="Seções da Plataforma" className="flex gap-1 overflow-x-auto border-b border-gray-200">
-        {[
-          { id: 'companies' as const, label: 'Empresas', icon: Building2 },
-          { id: 'monitoring' as const, label: 'Monitoramento', icon: Activity },
-          { id: 'commercial' as const, label: 'Planos e pagamentos', icon: CreditCard },
-          { id: 'health' as const, label: 'Saúde do sistema', icon: Server },
-          { id: 'support' as const, label: 'Suporte', icon: HelpCircle },
-          { id: 'demo_leads' as const, label: 'Interessados da demonstração', icon: MessageSquare },
-        ].map((item) => {
-          const Icon = item.icon;
-          const active = subTab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setSubTab(item.id)}
-              aria-current={active ? 'page' : undefined}
-              className={`-mb-px flex cursor-pointer items-center gap-1.5 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-semibold ${
-                active ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-gray-500 hover:text-gray-800'
-              }`}
-            >
-              <Icon className="h-4 w-4" />
-              <span>{item.label}</span>
-            </button>
-          );
-        })}
-      </nav>
+      <div className="overflow-x-auto [&_[role=tablist]]:shrink-0 [&_[role=tab]]:whitespace-nowrap">
+        <Tabs
+          ariaLabel="Seções da Plataforma"
+          activeId={subTab}
+          onChange={(id) => setSubTab(id as CentralSubTab)}
+          items={[
+            { id: 'companies', label: 'Empresas' },
+            { id: 'monitoring', label: 'Monitoramento' },
+            { id: 'commercial', label: 'Planos e pagamentos' },
+            { id: 'health', label: 'Saúde do sistema' },
+            { id: 'support', label: 'Suporte' },
+            { id: 'demo_leads', label: 'Interessados da demonstração' },
+          ]}
+        />
+      </div>
 
       {errorMsg && (
         <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">

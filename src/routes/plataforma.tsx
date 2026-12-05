@@ -8,7 +8,7 @@ export const Route = createFileRoute('/plataforma')({
 });
 function Page() {
   const navigate = useNavigate();
-  const { sessionProfile, authAccessToken, isDemoDiagnostico } = useSession();
+  const { sessionProfile, authAccessToken, authStatus, setActiveTab, handleOpenCompanyWorkspace } = useSession();
 
   // Se não é superadmin, redireciona para "/"
   // NOTA: não usa isAuthenticatedWorkspace (superadmin tem token e perfil mas não tem empresa aberta)
@@ -26,45 +26,6 @@ function Page() {
   if (!isLoggedIn || !isSuperadmin) {
     return null;
   }
-
-  const {
-    activeTab,
-    setActiveTab,
-    sandboxBusinessConfig,
-    setSandboxBusinessConfig,
-    sandboxLeads,
-    setSandboxLeads,
-    authStatus,
-    setAuthStatus,
-    activeCompanyId,
-    setActiveCompanyId,
-    activeWorkspace,
-    setActiveWorkspace,
-    workspaceError,
-    setWorkspaceError,
-    isAuthenticatedWorkspace,
-    currentWorkspaceRole,
-    isViewerRole,
-    canEditAgentConfig,
-    activeBusinessConfig,
-    activeLeads,
-    getSandboxLeadsStorageKey,
-    getDefaultSandboxLeadsForBusiness,
-    readCompanySandboxLeads,
-    loadCompanyWorkspace,
-    handleLoginSuccess,
-    handleLogout,
-    handleOpenCompanyWorkspace,
-    refreshActiveLeads,
-    triggerLeadWebhooks,
-    handleSaveLead,
-    handleUpdateLead,
-    handleDeleteLead,
-    handleAddSampleLeads,
-    handleSaveCompanyConfig,
-    handleSendPromptToChat,
-    roleDisplayName,
-  } = useSession();
 
   return (
     <CentralAdminPanel
