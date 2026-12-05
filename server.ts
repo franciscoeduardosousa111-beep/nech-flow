@@ -1380,7 +1380,7 @@ app.post('/api/auth/logout', sameOriginTestGuard, async (req, res) => {
   const token = extractBearerToken(req);
   if (token) {
     try {
-      await getSupabaseAdminClient().auth.admin.signOut(token);
+      await getSupabaseAdminClient().auth.admin.signOut(token, 'local');
     } catch {
       // Engole qualquer erro: token vencido/inválido, Supabase não configurado, etc.
       // Nunca impede a limpeza do cookie nem muda o JSON de resposta.

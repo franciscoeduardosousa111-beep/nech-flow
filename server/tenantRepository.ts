@@ -114,6 +114,7 @@ import {
   ProvisionError,
   type NewCompanyInput,
 } from './newCompany';
+import { validateResetInput, resetCompanyAdminPassword, ResetError } from './adminPasswordReset';
 import { normalizeEnabledModules } from './moduleGuard';
 import { verticals } from '../src/config/verticals';
 import { validateModulePricePatch } from './modulePrices';
@@ -1116,8 +1117,6 @@ export async function resetCompanyAdminPasswordAsSuperAdmin(
       });
     },
   };
-
-  const { resetCompanyAdminPassword, ResetError } = await import('./adminPasswordReset');
 
   try {
     return await resetCompanyAdminPassword(deps, { companyId, userId });

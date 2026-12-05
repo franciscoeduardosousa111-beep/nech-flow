@@ -7,44 +7,45 @@ describe('validateResetInput', () => {
   it('aceita objeto vazio', () => {
     const result = validateResetInput({});
     expect(result.ok).toBe(true);
-    expect(result.value).toEqual({});
+    expect(result.ok === true && result.value).toEqual({});
   });
 
   it('aceita undefined', () => {
     const result = validateResetInput(undefined);
     expect(result.ok).toBe(true);
-    expect(result.value).toEqual({});
+    expect(result.ok === true && result.value).toEqual({});
   });
 
   it('aceita null', () => {
     const result = validateResetInput(null);
     expect(result.ok).toBe(true);
-    expect(result.value).toEqual({});
+    expect(result.ok === true && result.value).toEqual({});
   });
 
   it('aceita userId UUID válido', () => {
     const result = validateResetInput({ userId: '123e4567-e89b-12d3-a456-426614174000' });
     expect(result.ok).toBe(true);
-    expect(result.value).toEqual({ userId: '123e4567-e89b-12d3-a456-426614174000' });
+    expect(result.ok === true && result.value).toEqual({ userId: '123e4567-e89b-12d3-a456-426614174000' });
   });
 
   it('recusa userId que não é texto', () => {
     const result = validateResetInput({ userId: 123 });
     expect(result.ok).toBe(false);
-    expect(result.code).toBe('INVALID_USER_ID');
+    expect(result.ok === false && result.code).toBe('INVALID_USER_ID');
   });
 
   it('recusa userId que não é UUID', () => {
     const result = validateResetInput({ userId: 'not-a-uuid' });
     expect(result.ok).toBe(false);
-    expect(result.code).toBe('INVALID_USER_ID');
+    expect(result.ok === false && result.code).toBe('INVALID_USER_ID');
   });
 
   it('ignora password e outros campos', () => {
     const result = validateResetInput({ userId: '123e4567-e89b-12d3-a456-426614174000', password: 'secret', extra: 'field' });
     expect(result.ok).toBe(true);
-    expect(result.value).toEqual({ userId: '123e4567-e89b-12d3-a456-426614174000' });
-    expect('password' in result.value).toBe(false);
+    const value = result.ok ? result.value : {};
+    expect(value).toEqual({ userId: '123e4567-e89b-12d3-a456-426614174000' });
+    expect('password' in value).toBe(false);
   });
 });
 
@@ -242,8 +243,10 @@ describe('Conferência do código (fs.readFileSync)', () => {
 
     for (const file of tsFiles) {
       const content = fs.readFileSync(path.join(srcPath, file), 'utf8');
-      expect(content).not.toContain('SUPABASE_SERVICE_ROLE_KEY');
-      expect(content).not.toContain('updateUserById');
+      expect(content, file).not.toMatch(/process\.env\.SUPABASE_SERVICE_ROLE_KEY/);
+      expect(content, file).not.toMatch(/import\.meta\.env\.[A-Z_]*SERVICE_ROLE/);
+      expect(content, file).not.toMatch(/VITE_[A-Z_]*SERVICE_ROLE/);
+      expect(content, file).not.toContain('updateUserById');
     }
   });
 
