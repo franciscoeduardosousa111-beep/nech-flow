@@ -44,6 +44,7 @@
     "test:company-selector": "vitest run tests/companySelector.test.ts",
     "test:nav-order": "vitest run tests/navOrder.test.ts",
     "test:topbar": "vitest run tests/topbar.test.tsx",
+    "test:sidebar-footer": "vitest run tests/sidebarFooter.test.tsx",
     "test:demo": "vitest run tests/demoSectors.test.ts",
     "test:demo-data": "vitest run tests/demoSampleData.test.ts",
     "test:demo-previews": "vitest run tests/demoModulePreviews.test.ts",

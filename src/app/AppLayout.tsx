@@ -32,6 +32,7 @@ import { AppShell, type NavItem } from '../components/AppShell';
 import { DiagnosticoDemo, estadoDoModuloNaDemo, modulosBloqueadosDaDemo, modulosDoMenuNaDemo } from '../demo/demoSession';
 import { ordenarMenu } from './navOrder';
 import { tituloDaRota } from './breadcrumbTitle';
+import { rotuloDoPlano } from './sidebarFooter';
 import { Breadcrumb } from '../components/topbar/Breadcrumb';
 import { NotificationsButton } from '../components/topbar/NotificationsButton';
 import { UserMenu } from '../components/topbar/UserMenu';
@@ -124,6 +125,7 @@ export function AppLayout() {
       nav={nav}
       topbar={topbar}
       breadcrumb={<Breadcrumb title={tituloDaRota(pathname, verticalData.rotulos)} />}
+      planLabel={isAuthenticatedWorkspace && activeWorkspace ? rotuloDoPlano(activeWorkspace.company) : null}
     >
       {/* Faixa de contexto quando há empresa real aberta */}
       {isAuthenticatedWorkspace && activeWorkspace && (
