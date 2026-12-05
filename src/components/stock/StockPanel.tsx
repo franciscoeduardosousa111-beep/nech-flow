@@ -1,5 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowDownToLine, ArrowUpFromLine, Loader2, Package, Pencil, Plus, ShieldAlert, Shield } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import {
+  AlertTriangle,
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  CheckCircle2,
+  Loader2,
+  Package,
+  Pencil,
+  Plus,
+  Shield,
+  ShieldAlert,
+} from 'lucide-react';
 import { useSession } from '../../app/SessionProvider';
 import { useVertical } from '../../hooks/useVertical';
 import { STOCK_UNITS, type StockItem, type StockKind, type StockMovement, type StockUnit } from '../../lib/stockTypes';
@@ -9,6 +21,18 @@ import {
   formatStockQuantity,
   parseStockQuantityInput,
 } from '../../lib/stockFormat';
+import { StatCard } from '../ui/StatCard';
+import { Badge } from '../ui/custom/Badge';
+import { Button } from '../ui/custom/Button';
+import { Card } from '../ui/custom/Card';
+import { EmptyState } from '../ui/custom/EmptyState';
+import { Input } from '../ui/custom/Input';
+import { Modal } from '../ui/custom/Modal';
+import { PageHeading } from '../ui/custom/PageHeading';
+import { SearchInput } from '../ui/custom/SearchInput';
+import { Select } from '../ui/custom/Select';
+import { Table, type Column } from '../ui/custom/Table';
+import { Tabs } from '../ui/custom/Tabs';
 import {
   addStockMovementRequest,
   createStockItemRequest,
@@ -21,13 +45,39 @@ import { buildSectorSample, type EstoqueExemplo } from '../../demo/sampleData';
 const NAME_MAX = 80;
 const REASON_MAX = 120;
 
-const inputClass =
-  'w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:bg-gray-100';
+type Tab = 'items' | 'history';
+
+const TAB_LIST: { id: Tab; label: string }[] = [
+  { id: 'items', label: 'Em estoque' },
+  { id: 'history', label: 'Histórico de movimentos' },
+];
+
+type StatusFilter = 'all' | 'active' | 'inactive' | 'zero';
+
+const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
+  { value: 'all', label: 'Todos os produtos' },
+  { value: 'active', label: 'Somente ativos' },
+  { value: 'inactive', label: 'Somente desativados' },
+  { value: 'zero', label: 'Ativos sem saldo' },
+];
+
+const UNIT_OPTIONS = STOCK_UNITS.map((u) => ({ value: u, label: STOCK_UNIT_LABELS[u] }));
+
+const INFO_NOTE =
+  'As quantidades são sempre números inteiros. Para o que se mede em quilo ou litro, use gramas (g) ou mililitros (ml). O saldo é a soma das entradas menos as saídas e uma saída nunca pode passar do saldo. Um movimento lançado não se altera nem se apaga: se errar, registre o movimento contrário.';
 
 function formatWhen(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
   return d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+}
+
+function normalizeText(text: string): string {
+  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+}
+
+function Header({ action }: { action?: React.ReactNode }) {
+  return <PageHeading title="Estoque" subtitle="Entradas, saídas e saldo" actions={action} />;
 }
 
 export function StockPanel() {
@@ -42,6 +92,10 @@ export function StockPanel() {
   // Demo data
   const demoData = isDemoDiagnostico ? buildSectorSample(verticalKey) : null;
 
+  const [tab, setTab] = useState<Tab>('items');
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+
   const [items, setItems] = useState<StockItem[] | null>(null);
   const [movements, setMovements] = useState<StockMovement[] | null>(null);
   const [filterItemId, setFilterItemId] = useState<string>('');
@@ -49,19 +103,22 @@ export function StockPanel() {
   const [error, setError] = useState<string | null>(null);
 
   // Novo produto
+  const [showNew, setShowNew] = useState(false);
   const [newName, setNewName] = useState('');
   const [newUnit, setNewUnit] = useState<StockUnit>('un');
   const [creating, setCreating] = useState(false);
 
-  // Renomear
+  // Renomear (janela)
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
+  const [editError, setEditError] = useState<string | null>(null);
 
-  // Movimento em andamento (um produto por vez)
+  // Movimento em andamento (um produto por vez, em janela)
   const [moveItemId, setMoveItemId] = useState<string | null>(null);
   const [moveKind, setMoveKind] = useState<StockKind>('in');
   const [moveQty, setMoveQty] = useState('');
   const [moveReason, setMoveReason] = useState('');
+  const [moveError, setMoveError] = useState<string | null>(null);
 
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -97,6 +154,17 @@ export function StockPanel() {
     return map;
   }, [items]);
 
+  const visibleItems = useMemo(() => {
+    const term = normalizeText(search.trim());
+    return (items || []).filter((item) => {
+      if (term && !normalizeText(item.name).includes(term)) return false;
+      if (statusFilter === 'active') return item.is_active;
+      if (statusFilter === 'inactive') return !item.is_active;
+      if (statusFilter === 'zero') return item.is_active && item.balance === 0;
+      return true;
+    });
+  }, [items, search, statusFilter]);
+
   const createItem = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!authAccessToken || !activeCompanyId) return;
@@ -110,6 +178,7 @@ export function StockPanel() {
     try {
       await createStockItemRequest(authAccessToken, activeCompanyId, { name: clean, unit: newUnit });
       setNewName('');
+      setShowNew(false);
       await load();
     } catch (err: any) {
       setError(err?.message || 'Não foi possível cadastrar o produto.');
@@ -118,11 +187,18 @@ export function StockPanel() {
     }
   };
 
-  const saveName = async (item: StockItem) => {
+  const openEdit = (item: StockItem) => {
+    setEditingId(item.id);
+    setEditName(item.name);
+    setEditError(null);
+  };
+
+  const saveName = async (e: React.FormEvent, item: StockItem) => {
+    e.preventDefault();
     if (!authAccessToken || !activeCompanyId) return;
     const clean = editName.trim().replace(/\s+/g, ' ');
     if (!clean) {
-      setError('Informe o nome do produto.');
+      setEditError('Informe o nome do produto.');
       return;
     }
     if (clean === item.name) {
@@ -130,13 +206,13 @@ export function StockPanel() {
       return;
     }
     setBusyId(item.id);
-    setError(null);
+    setEditError(null);
     try {
       await updateStockItemRequest(authAccessToken, activeCompanyId, item.id, { name: clean });
       setEditingId(null);
       await load();
     } catch (err: any) {
-      setError(err?.message || 'Não foi possível salvar o novo nome.');
+      setEditError(err?.message || 'Não foi possível salvar o novo nome.');
     } finally {
       setBusyId(null);
     }
@@ -162,7 +238,7 @@ export function StockPanel() {
     setMoveKind(kind);
     setMoveQty('');
     setMoveReason('');
-    setError(null);
+    setMoveError(null);
   };
 
   const submitMove = async (e: React.FormEvent, item: StockItem) => {
@@ -170,15 +246,15 @@ export function StockPanel() {
     if (!authAccessToken || !activeCompanyId) return;
     const quantity = parseStockQuantityInput(moveQty);
     if (quantity === null) {
-      setError('Informe a quantidade como número inteiro, sem vírgula nem ponto (de 1 a 1.000.000.000).');
+      setMoveError('Informe a quantidade como número inteiro, sem vírgula nem ponto (de 1 a 1.000.000.000).');
       return;
     }
     if (moveKind === 'out' && quantity > item.balance) {
-      setError(`Saldo insuficiente: há ${formatStockQuantity(item.balance, item.unit)} em estoque.`);
+      setMoveError(`Saldo insuficiente: há ${formatStockQuantity(item.balance, item.unit)} em estoque.`);
       return;
     }
     setBusyId(item.id);
-    setError(null);
+    setMoveError(null);
     try {
       const reason = moveReason.trim().replace(/\s+/g, ' ');
       await addStockMovementRequest(authAccessToken, activeCompanyId, {
@@ -190,7 +266,7 @@ export function StockPanel() {
       setMoveItemId(null);
       await load();
     } catch (err: any) {
-      setError(err?.message || 'Não foi possível registrar o movimento.');
+      setMoveError(err?.message || 'Não foi possível registrar o movimento.');
     } finally {
       setBusyId(null);
     }
@@ -199,107 +275,136 @@ export function StockPanel() {
   // Modo demo pós-diagnóstico: mostra dados de exemplo
   if (isDemoDiagnostico) {
     const estoqueDemo = demoData?.financeiro?.estoque ?? [];
+    const baixoCount = estoqueDemo.filter((i) => i.baixo).length;
+
+    const demoColumns: Column<EstoqueExemplo>[] = [
+      {
+        key: 'item',
+        header: 'Produto',
+        render: (row) => <span className="font-semibold text-gray-900">{row.item}</span>,
+      },
+      {
+        key: 'quantidade',
+        header: 'Saldo',
+        render: (row) => (
+          <span className="font-semibold tabular-nums text-gray-900">
+            {row.quantidade} {row.unidade}
+          </span>
+        ),
+      },
+      {
+        key: 'minimo',
+        header: 'Mínimo',
+        render: (row) => (
+          <span className="tabular-nums text-gray-600">
+            {row.minimo} {row.unidade}
+          </span>
+        ),
+      },
+      {
+        key: 'situacao',
+        header: 'Situação',
+        render: (row) => <Badge tone={row.baixo ? 'danger' : 'success'}>{row.baixo ? 'Estoque baixo' : 'OK'}</Badge>,
+      },
+      {
+        key: 'acoes',
+        header: 'Ações',
+        render: () => (
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" disabled title="Disponível na conta real">
+              <ArrowDownToLine className="h-4 w-4" /> Entrada
+            </Button>
+            <Button size="sm" disabled title="Disponível na conta real">
+              <ArrowUpFromLine className="h-4 w-4" /> Saída
+            </Button>
+            <Button size="sm" variant="ghost" disabled title="Disponível na conta real">
+              <Pencil className="h-4 w-4" /> Renomear
+            </Button>
+            <Button size="sm" variant="ghost" disabled title="Disponível na conta real">
+              Desativar
+            </Button>
+          </div>
+        ),
+      },
+    ];
 
     return (
       <section className="space-y-5">
-        <header className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-medium text-gray-500">Entradas, saídas e saldo</p>
-            <h2 className="font-display text-3xl font-bold text-gray-900">Estoque</h2>
-          </div>
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-700">
-            <Package className="h-5 w-5" />
-          </span>
-        </header>
+        <Header
+          action={
+            <Button variant="primary" disabled title="Disponível na conta real">
+              <Plus className="h-4 w-4" /> Novo produto
+            </Button>
+          }
+        />
 
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 flex items-center gap-2">
           <Shield className="h-3.5 w-3.5 flex-shrink-0" strokeWidth={2} />
           <span>Exemplo fictício — nada é salvo</span>
         </div>
 
-        <p className="rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 text-xs text-gray-600">
-          As quantidades são sempre números inteiros. Para o que se mede em quilo ou litro, use gramas (g) ou mililitros
-          (ml). O saldo é a soma das entradas menos as saídas e uma saída nunca pode passar do saldo. Um movimento
-          lançado não se altera nem se apaga: se errar, registre o movimento contrário.
-        </p>
-
-        <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
-          <div className="mb-4">
-            <h3 className="font-display text-lg font-bold text-gray-900">Produtos</h3>
-            <p className="text-xs text-gray-500">{estoqueDemo.length} itens de exemplo</p>
-          </div>
-          <ul className="divide-y divide-gray-100">
-            {estoqueDemo.map((item: EstoqueExemplo) => (
-              <li key={item.item} className="py-4">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-gray-900">{item.item}</p>
-                    <p className="mt-0.5 flex items-center gap-1.5 text-xs text-gray-500">
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                          item.baixo ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'
-                        }`}
-                      >
-                        {item.baixo ? 'Estoque baixo' : 'OK'}
-                      </span>
-                      Saldo:{' '}
-                      <strong className="text-sm text-gray-900">{item.quantidade} {item.unidade}</strong>
-                      <span className="text-gray-500">· Mínimo: {item.minimo} {item.unidade}</span>
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      disabled
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm font-semibold text-gray-400 cursor-not-allowed"
-                      title="Disponível na conta real"
-                    >
-                      <ArrowDownToLine className="h-4 w-4" /> Entrada
-                    </button>
-                    <button
-                      type="button"
-                      disabled
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm font-semibold text-gray-400 cursor-not-allowed"
-                      title="Disponível na conta real"
-                    >
-                      <ArrowUpFromLine className="h-4 w-4" /> Saída
-                    </button>
-                    <button
-                      type="button"
-                      disabled
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm font-semibold text-gray-400 cursor-not-allowed"
-                      title="Disponível na conta real"
-                    >
-                      <Pencil className="h-4 w-4" /> Renomear
-                    </button>
-                    <button
-                      type="button"
-                      disabled
-                      className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm font-semibold text-gray-400 cursor-not-allowed"
-                      title="Disponível na conta real"
-                    >
-                      Desativar
-                    </button>
-                  </div>
-                </div>
-              </li>
-            ))}
-            {estoqueDemo.length === 0 && (
-              <li className="py-4 text-sm text-gray-600">Nenhum item de estoque de exemplo para este setor.</li>
-            )}
-          </ul>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <StatCard
+            label="Produtos de exemplo"
+            value={estoqueDemo.length}
+            note="Itens no estoque"
+            icon={<Package className="h-[18px] w-[18px]" />}
+            tone="info"
+          />
+          <StatCard
+            label="Estoque baixo"
+            value={baixoCount}
+            note="Abaixo do mínimo"
+            icon={<AlertTriangle className="h-[18px] w-[18px]" />}
+            tone="warning"
+          />
+          <StatCard
+            label="Em dia"
+            value={estoqueDemo.length - baixoCount}
+            note="Com saldo suficiente"
+            icon={<CheckCircle2 className="h-[18px] w-[18px]" />}
+            tone="success"
+          />
         </div>
 
-        <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
-          <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h3 className="font-display text-lg font-bold text-gray-900">Histórico de movimentos</h3>
-              <p className="text-xs text-gray-500">Em uma conta real, aparecem aqui as entradas e saídas registradas.</p>
-            </div>
+        <div>
+          <div className="flex flex-wrap gap-[27px] border-b border-gray-200">
+            {TAB_LIST.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                disabled
+                className={`relative min-h-[45px] pb-4 text-[11px] font-medium cursor-not-allowed ${
+                  t.id === 'items' ? 'text-indigo-700' : 'text-gray-500'
+                }`}
+                title="Disponível na conta real"
+              >
+                {t.label}
+                <span
+                  className={`absolute bottom-0 left-0 right-0 h-[3px] ${t.id === 'items' ? 'bg-indigo-700' : 'bg-transparent'}`}
+                  aria-hidden="true"
+                />
+              </button>
+            ))}
           </div>
-          <ul className="divide-y divide-gray-100">
-            <li className="py-3 text-sm text-gray-600">Nenhum movimento registrado na demonstração.</li>
-          </ul>
+
+          <div className="mt-4 space-y-4">
+            <p className="rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 text-xs text-gray-600">{INFO_NOTE}</p>
+            {estoqueDemo.length === 0 ? (
+              <Card>
+                <EmptyState
+                  icon="package"
+                  title="Nenhum item de estoque de exemplo"
+                  description="Este setor não tem itens de estoque de exemplo."
+                />
+              </Card>
+            ) : (
+              <Table<EstoqueExemplo> columns={demoColumns} data={estoqueDemo} keyExtractor={(row) => row.item} />
+            )}
+            <p className="text-xs text-gray-500">
+              Em uma conta real, o histórico de movimentos mostra aqui as entradas e saídas registradas.
+            </p>
+          </div>
         </div>
       </section>
     );
@@ -323,24 +428,133 @@ export function StockPanel() {
   }
 
   const activeCount = (items || []).filter((i) => i.is_active).length;
+  const zeroCount = (items || []).filter((i) => i.is_active && i.balance === 0).length;
+  const moveItem = moveItemId ? itemById.get(moveItemId) ?? null : null;
+  const editItem = editingId ? itemById.get(editingId) ?? null : null;
+
+  const itemColumns: Column<StockItem>[] = [
+    {
+      key: 'name',
+      header: 'Produto',
+      render: (row) => <span className="font-semibold text-gray-900">{row.name}</span>,
+    },
+    {
+      key: 'balance',
+      header: 'Saldo',
+      render: (row) => (
+        <span className="font-semibold tabular-nums text-gray-900">{formatStockQuantity(row.balance, row.unit)}</span>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Situação',
+      render: (row) =>
+        !row.is_active ? (
+          <Badge tone="muted">Desativado</Badge>
+        ) : row.balance === 0 ? (
+          <Badge tone="warning">Sem saldo</Badge>
+        ) : (
+          <Badge tone="success">Ativo</Badge>
+        ),
+    },
+    {
+      key: 'actions',
+      header: 'Ações',
+      render: (row) => (
+        <div className="flex flex-wrap gap-2">
+          {row.is_active && (
+            <>
+              <Button
+                size="sm"
+                className="!bg-emerald-50 !text-emerald-700 hover:!bg-emerald-100"
+                onClick={() => openMove(row, 'in')}
+              >
+                <ArrowDownToLine className="h-4 w-4" /> Entrada
+              </Button>
+              <Button
+                size="sm"
+                variant="danger"
+                disabled={row.balance === 0}
+                title={row.balance === 0 ? 'Sem saldo para retirar' : undefined}
+                onClick={() => openMove(row, 'out')}
+              >
+                <ArrowUpFromLine className="h-4 w-4" /> Saída
+              </Button>
+            </>
+          )}
+          {canManage && (
+            <Button size="sm" variant="ghost" onClick={() => openEdit(row)}>
+              <Pencil className="h-4 w-4" /> Renomear
+            </Button>
+          )}
+          {canManage && (
+            <Button
+              size="sm"
+              variant={row.is_active ? 'ghost' : 'primary'}
+              disabled={busyId === row.id}
+              onClick={() => void toggleActive(row)}
+            >
+              {row.is_active ? 'Desativar' : 'Reativar'}
+            </Button>
+          )}
+        </div>
+      ),
+    },
+  ];
+
+  const movementColumns: Column<StockMovement>[] = [
+    {
+      key: 'when',
+      header: 'Data',
+      render: (row) => <span className="whitespace-nowrap text-gray-600">{formatWhen(row.created_at)}</span>,
+    },
+    {
+      key: 'product',
+      header: 'Produto',
+      render: (row) => {
+        const item = itemById.get(row.item_id);
+        return <span className="font-semibold text-gray-900">{item ? item.name : 'Produto'}</span>;
+      },
+    },
+    {
+      key: 'kind',
+      header: 'Tipo',
+      render: (row) => (
+        <Badge tone={row.kind === 'in' ? 'success' : 'danger'}>{STOCK_KIND_LABELS[row.kind]}</Badge>
+      ),
+    },
+    {
+      key: 'quantity',
+      header: 'Quantidade',
+      render: (row) => {
+        const item = itemById.get(row.item_id);
+        return (
+          <span
+            className={`whitespace-nowrap font-semibold tabular-nums ${row.kind === 'in' ? 'text-emerald-700' : 'text-red-700'}`}
+          >
+            {row.kind === 'in' ? '+' : '−'} {item ? formatStockQuantity(row.quantity, item.unit) : row.quantity}
+          </span>
+        );
+      },
+    },
+    {
+      key: 'reason',
+      header: 'Motivo',
+      render: (row) => <span className="text-gray-600">{row.reason || '—'}</span>,
+    },
+  ];
 
   return (
     <section className="space-y-5">
-      <header className="flex items-center justify-between gap-3">
-        <div>
-          <p className="text-xs font-medium text-gray-500">Entradas, saídas e saldo</p>
-          <h2 className="font-display text-3xl font-bold text-gray-900">Estoque</h2>
-        </div>
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-700">
-          <Package className="h-5 w-5" />
-        </span>
-      </header>
-
-      <p className="rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 text-xs text-gray-600">
-        As quantidades são sempre números inteiros. Para o que se mede em quilo ou litro, use gramas (g) ou mililitros
-        (ml). O saldo é a soma das entradas menos as saídas e uma saída nunca pode passar do saldo. Um movimento
-        lançado não se altera nem se apaga: se errar, registre o movimento contrário.
-      </p>
+      <Header
+        action={
+          canManage ? (
+            <Button variant="primary" onClick={() => setShowNew((v) => !v)} aria-expanded={showNew}>
+              <Plus className="h-4 w-4" /> Novo produto
+            </Button>
+          ) : undefined
+        }
+      />
 
       {error && (
         <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
@@ -348,254 +562,239 @@ export function StockPanel() {
         </p>
       )}
 
-      {canManage && (
-        <form onSubmit={createItem} className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
-          <p className="mb-2 text-xs font-semibold text-gray-700">Novo produto</p>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <input
-              className={inputClass}
-              aria-label="Nome do produto"
-              value={newName}
-              maxLength={NAME_MAX}
-              disabled={creating}
-              placeholder="Ex.: Farinha de trigo"
-              onChange={(e) => setNewName(e.target.value)}
-            />
-            <select
-              className={`${inputClass} sm:w-48`}
-              aria-label="Unidade"
-              value={newUnit}
-              disabled={creating}
-              onChange={(e) => setNewUnit(e.target.value as StockUnit)}
-            >
-              {STOCK_UNITS.map((u) => (
-                <option key={u} value={u}>
-                  {STOCK_UNIT_LABELS[u]}
-                </option>
-              ))}
-            </select>
-            <button
-              type="submit"
-              disabled={creating}
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
-            >
-              {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Cadastrar
-            </button>
-          </div>
-          <p className="mt-2 text-[11px] text-gray-500">A unidade não pode ser trocada depois de cadastrado.</p>
-        </form>
+      {items && (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <StatCard
+            label="Produtos cadastrados"
+            value={items.length}
+            note="Itens no estoque"
+            icon={<Package className="h-[18px] w-[18px]" />}
+            tone="info"
+          />
+          <StatCard
+            label="Produtos ativos"
+            value={activeCount}
+            note="Recebem entradas e saídas"
+            icon={<CheckCircle2 className="h-[18px] w-[18px]" />}
+            tone="success"
+          />
+          <StatCard
+            label="Sem saldo"
+            value={zeroCount}
+            note="Ativos com saldo zero"
+            icon={<AlertTriangle className="h-[18px] w-[18px]" />}
+            tone="warning"
+          />
+        </div>
       )}
 
-      {loading && !items ? (
-        <div className="flex items-center gap-2 text-sm text-gray-600">
-          <Loader2 className="h-4 w-4 animate-spin" /> Carregando estoque…
-        </div>
-      ) : (
-        <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
-          <div className="mb-4">
-            <h3 className="font-display text-lg font-bold text-gray-900">Produtos</h3>
-            <p className="text-xs text-gray-500">{items ? `${items.length} no total, ${activeCount} ativos` : ''}</p>
-          </div>
-          <ul className="divide-y divide-gray-100">
-            {(items || []).map((item) => (
-              <li key={item.id} className="py-4">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="min-w-0">
-                    {editingId === item.id ? (
-                      <div className="flex flex-col gap-2 sm:flex-row">
-                        <input
-                          className={inputClass}
-                          aria-label="Novo nome do produto"
-                          value={editName}
-                          maxLength={NAME_MAX}
-                          onChange={(e) => setEditName(e.target.value)}
-                        />
-                        <button
-                          type="button"
-                          disabled={busyId === item.id}
-                          onClick={() => void saveName(item)}
-                          className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
-                        >
-                          Salvar
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setEditingId(null)}
-                          className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50"
-                        >
-                          Cancelar
-                        </button>
-                      </div>
-                    ) : (
-                      <p className="truncate text-sm font-semibold text-gray-900">{item.name}</p>
-                    )}
-                    <p className="mt-0.5 flex items-center gap-1.5 text-xs text-gray-500">
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                          item.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-600'
-                        }`}
-                      >
-                        {item.is_active ? 'Ativo' : 'Desativado'}
-                      </span>
-                      Saldo:{' '}
-                      <strong className="text-sm text-gray-900">{formatStockQuantity(item.balance, item.unit)}</strong>
-                    </p>
-                  </div>
+      {canManage && showNew && (
+        <Card className="!p-6">
+          <form onSubmit={createItem}>
+            <p className="mb-3 text-sm font-semibold text-gray-900">Novo produto</p>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+              <div className="flex-1">
+                <Input
+                  label="Nome do produto"
+                  value={newName}
+                  maxLength={NAME_MAX}
+                  disabled={creating}
+                  placeholder="Ex.: Farinha de trigo"
+                  onChange={(e) => setNewName(e.target.value)}
+                />
+              </div>
+              <div className="w-full sm:w-48">
+                <Select
+                  label="Unidade"
+                  className="!appearance-auto !pr-3"
+                  options={UNIT_OPTIONS}
+                  value={newUnit}
+                  disabled={creating}
+                  onChange={(e) => setNewUnit(e.target.value as StockUnit)}
+                />
+              </div>
+              <Button type="submit" variant="primary" isLoading={creating}>
+                {creating ? null : <Plus className="h-4 w-4" />} Cadastrar
+              </Button>
+              <Button type="button" disabled={creating} onClick={() => setShowNew(false)}>
+                Cancelar
+              </Button>
+            </div>
+            <p className="mt-2 text-[11px] text-gray-500">A unidade não pode ser trocada depois de cadastrado.</p>
+          </form>
+        </Card>
+      )}
 
-                  <div className="flex flex-wrap gap-2">
-                    {item.is_active && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => openMove(item, 'in')}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100"
-                        >
-                          <ArrowDownToLine className="h-4 w-4" /> Entrada
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openMove(item, 'out')}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-100"
-                        >
-                          <ArrowUpFromLine className="h-4 w-4" /> Saída
-                        </button>
-                      </>
-                    )}
-                    {canManage && editingId !== item.id && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingId(item.id);
-                          setEditName(item.name);
-                        }}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"
-                      >
-                        <Pencil className="h-4 w-4" /> Renomear
-                      </button>
-                    )}
-                    {canManage && (
-                      <button
-                        type="button"
-                        disabled={busyId === item.id}
-                        onClick={() => void toggleActive(item)}
-                        className={`rounded-xl px-3 py-2 text-sm font-semibold disabled:opacity-50 ${
-                          item.is_active
-                            ? 'border border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
-                            : 'bg-indigo-600 text-white hover:bg-indigo-700'
-                        }`}
-                      >
-                        {item.is_active ? 'Desativar' : 'Reativar'}
-                      </button>
-                    )}
-                  </div>
+      <div>
+        <Tabs items={TAB_LIST} activeId={tab} onChange={(id) => setTab(id as Tab)} ariaLabel="Seções do estoque" />
+
+        <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="mt-4 space-y-4">
+          {tab === 'items' ? (
+            <>
+              <p className="rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 text-xs text-gray-600">{INFO_NOTE}</p>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="min-w-[12rem] flex-1 [&>label]:block [&>label]:max-w-none">
+                  <SearchInput placeholder="Buscar produto" value={search} maxLength={NAME_MAX} onChange={setSearch} />
                 </div>
-
-                {moveItemId === item.id && item.is_active && (
-                  <form
-                    onSubmit={(e) => void submitMove(e, item)}
-                    className="mt-3 space-y-2 rounded-2xl border border-gray-200 bg-gray-50 p-4"
-                  >
-                    <p className="text-xs font-semibold text-gray-700">
-                      {STOCK_KIND_LABELS[moveKind]} de {item.name} (em {item.unit})
-                    </p>
-                    <div className="flex flex-col gap-2 sm:flex-row">
-                      <input
-                        className={`${inputClass} sm:w-40`}
-                        aria-label="Quantidade"
-                        inputMode="numeric"
-                        value={moveQty}
-                        maxLength={10}
-                        placeholder="Quantidade"
-                        onChange={(e) => setMoveQty(e.target.value)}
-                      />
-                      <input
-                        className={inputClass}
-                        aria-label="Motivo (opcional)"
-                        value={moveReason}
-                        maxLength={REASON_MAX}
-                        placeholder="Motivo (opcional). Ex.: compra do fornecedor"
-                        onChange={(e) => setMoveReason(e.target.value)}
-                      />
-                    </div>
-                    <div className="flex gap-2">
-                      <button
-                        type="submit"
-                        disabled={busyId === item.id}
-                        className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
-                      >
-                        {busyId === item.id ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Registrar{' '}
-                        {moveKind === 'in' ? 'entrada' : 'saída'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setMoveItemId(null)}
-                        className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50"
-                      >
-                        Cancelar
-                      </button>
-                    </div>
-                  </form>
+                <div className="w-full sm:w-56">
+                  <Select
+                    aria-label="Situação do produto"
+                    className="!appearance-auto !pr-3"
+                    options={STATUS_OPTIONS}
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
+                  />
+                </div>
+                {items && (
+                  <span className="text-xs text-gray-500">
+                    {visibleItems.length} {visibleItems.length === 1 ? 'registro' : 'registros'}
+                  </span>
                 )}
-              </li>
-            ))}
-            {items && items.length === 0 && (
-              <li className="py-4 text-sm text-gray-600">
-                {canManage
-                  ? 'Nenhum produto cadastrado ainda. Cadastre o primeiro acima.'
-                  : 'Nenhum produto cadastrado ainda. Peça a um administrador para cadastrar.'}
-              </li>
-            )}
-          </ul>
-        </div>
-      )}
+              </div>
 
-      <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
-        <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h3 className="font-display text-lg font-bold text-gray-900">Histórico de movimentos</h3>
-            <p className="text-xs text-gray-500">Os 100 mais recentes, do mais novo para o mais antigo.</p>
-          </div>
-          <select
-            className={`${inputClass} sm:w-64`}
-            aria-label="Filtrar por produto"
-            value={filterItemId}
-            onChange={(e) => setFilterItemId(e.target.value)}
-          >
-            <option value="">Todos os produtos</option>
-            {(items || []).map((i) => (
-              <option key={i.id} value={i.id}>
-                {i.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <ul className="divide-y divide-gray-100">
-          {(movements || []).map((m) => {
-            const item = itemById.get(m.item_id);
-            return (
-              <li key={m.id} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-gray-900">{item ? item.name : 'Produto'}</p>
-                  <p className="text-xs text-gray-500">
-                    {formatWhen(m.created_at)}
-                    {m.reason ? ` · ${m.reason}` : ''}
-                  </p>
+              {loading && !items ? (
+                <div className="flex items-center gap-2 text-sm text-gray-600">
+                  <Loader2 className="h-4 w-4 animate-spin" /> Carregando estoque…
                 </div>
-                <span
-                  className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
-                    m.kind === 'in' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'
-                  }`}
-                >
-                  {m.kind === 'in' ? '+' : '−'} {item ? formatStockQuantity(m.quantity, item.unit) : m.quantity}
-                </span>
-              </li>
-            );
-          })}
-          {movements && movements.length === 0 && (
-            <li className="py-3 text-sm text-gray-600">Nenhum movimento registrado ainda.</li>
+              ) : items && items.length === 0 ? (
+                <Card>
+                  <EmptyState
+                    icon="package"
+                    title="Nenhum produto cadastrado ainda"
+                    description={
+                      canManage
+                        ? 'Use o botão "Novo produto" para cadastrar o primeiro.'
+                        : 'Peça a um administrador para cadastrar.'
+                    }
+                  />
+                </Card>
+              ) : items && visibleItems.length === 0 ? (
+                <Card>
+                  <EmptyState
+                    icon="search"
+                    title="Nenhum produto com esses filtros"
+                    description="Mude a busca ou a situação para ver outros produtos."
+                  />
+                </Card>
+              ) : items ? (
+                <Table<StockItem> columns={itemColumns} data={visibleItems} keyExtractor={(row) => row.id} />
+              ) : null}
+            </>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="w-full sm:w-72">
+                  <Select
+                    aria-label="Filtrar por produto"
+                    className="!appearance-auto !pr-3"
+                    options={[
+                      { value: '', label: 'Todos os produtos' },
+                      ...(items || []).map((i) => ({ value: i.id, label: i.name })),
+                    ]}
+                    value={filterItemId}
+                    onChange={(e) => setFilterItemId(e.target.value)}
+                  />
+                </div>
+                <span className="text-xs text-gray-500">Os 100 mais recentes, do mais novo para o mais antigo.</span>
+              </div>
+
+              {loading && !movements ? (
+                <div className="flex items-center gap-2 text-sm text-gray-600">
+                  <Loader2 className="h-4 w-4 animate-spin" /> Carregando histórico…
+                </div>
+              ) : movements && movements.length === 0 ? (
+                <Card>
+                  <EmptyState
+                    icon="inbox"
+                    title="Nenhum movimento registrado ainda"
+                    description="As entradas e saídas aparecem aqui assim que forem lançadas."
+                  />
+                </Card>
+              ) : movements ? (
+                <Table<StockMovement> columns={movementColumns} data={movements} keyExtractor={(row) => row.id} />
+              ) : null}
+            </>
           )}
-        </ul>
+        </div>
       </div>
+
+      {moveItem &&
+        moveItem.is_active &&
+        createPortal(
+          <Modal
+            isOpen
+            onClose={() => setMoveItemId(null)}
+            title={`${STOCK_KIND_LABELS[moveKind]} de ${moveItem.name}`}
+            description={`Quantidade em ${moveItem.unit}. Saldo atual: ${formatStockQuantity(moveItem.balance, moveItem.unit)}.`}
+          >
+            <form onSubmit={(e) => void submitMove(e, moveItem)} className="space-y-4">
+              {moveError && (
+                <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+                  {moveError}
+                </p>
+              )}
+              <Input
+                label="Quantidade"
+                inputMode="numeric"
+                value={moveQty}
+                maxLength={10}
+                placeholder="Ex.: 25"
+                hint="Número inteiro, sem vírgula nem ponto."
+                onChange={(e) => setMoveQty(e.target.value)}
+              />
+              <Input
+                label="Motivo (opcional)"
+                value={moveReason}
+                maxLength={REASON_MAX}
+                placeholder="Ex.: compra do fornecedor"
+                onChange={(e) => setMoveReason(e.target.value)}
+              />
+              <div className="flex justify-end gap-2">
+                <Button type="button" onClick={() => setMoveItemId(null)}>
+                  Cancelar
+                </Button>
+                <Button type="submit" variant="primary" isLoading={busyId === moveItem.id}>
+                  Registrar {moveKind === 'in' ? 'entrada' : 'saída'}
+                </Button>
+              </div>
+            </form>
+          </Modal>,
+          document.body
+        )}
+
+      {editItem &&
+        createPortal(
+          <Modal
+            isOpen
+            onClose={() => setEditingId(null)}
+            title="Renomear produto"
+            description="A unidade não pode ser trocada depois de cadastrado."
+          >
+            <form onSubmit={(e) => void saveName(e, editItem)} className="space-y-4">
+              {editError && (
+                <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+                  {editError}
+                </p>
+              )}
+              <Input
+                label="Novo nome do produto"
+                value={editName}
+                maxLength={NAME_MAX}
+                onChange={(e) => setEditName(e.target.value)}
+              />
+              <div className="flex justify-end gap-2">
+                <Button type="button" onClick={() => setEditingId(null)}>
+                  Cancelar
+                </Button>
+                <Button type="submit" variant="primary" isLoading={busyId === editItem.id}>
+                  Salvar
+                </Button>
+              </div>
+            </form>
+          </Modal>,
+          document.body
+        )}
     </section>
   );
 }
