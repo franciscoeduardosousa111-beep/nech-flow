@@ -6,6 +6,11 @@ import { useVertical } from '../../hooks/useVertical';
 import { temModulo } from '../../config/verticals';
 import { textosVertical } from '../../lib/verticalText';
 import { Avatar } from '../ui/Avatar';
+import { Badge } from '../ui/custom/Badge';
+import { Button } from '../ui/custom/Button';
+import { Card } from '../ui/custom/Card';
+import { EmptyState } from '../ui/custom/EmptyState';
+import { Tabs } from '../ui/custom/Tabs';
 import type { Customer } from '../../types';
 import { CustomerAppointmentsTab, formatAppointmentWhen, useCustomerAppointments } from './CustomerAppointments';
 import { CustomerDebitsTab } from './CustomerDebits';
@@ -116,7 +121,9 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
           <Shield className="h-3.5 w-3.5 flex-shrink-0" strokeWidth={2} />
           <span>Exemplo fictício — nada é salvo</span>
         </div>
-        <p className="text-sm text-gray-700">O detalhe do cadastro está disponível na conta real.</p>
+        <Card>
+          <EmptyState icon="users" title="O detalhe do cadastro está disponível na conta real." />
+        </Card>
       </section>
     );
   }
@@ -237,15 +244,17 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
             <div className="flex items-center gap-4">
               <Avatar name={customer.name} size="lg" />
               <div className="min-w-0">
-                <p className="text-xs font-medium text-gray-500">Ficha de {customer.name}</p>
-                <h2 className="font-display text-3xl font-bold text-gray-900">{customer.name}</h2>
+                <p className="text-xs font-medium text-gray-500">Ficha de {vertical.rotulos.cliente.toLowerCase()}</p>
+                <h1 className="font-display text-[30px] font-semibold tracking-tight text-gray-900 [overflow-wrap:anywhere]">
+                  {customer.name}
+                </h1>
                 <div className="mt-2 flex flex-wrap gap-1.5">
-                  <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-[11px] font-semibold text-gray-600">
+                  <Badge tone={customer.status === 'archived' ? 'muted' : 'success'}>
                     {customer.status === 'archived' ? (customer.anonymized ? 'Anonimizado' : 'Arquivado') : 'Ativo'}
-                  </span>
+                  </Badge>
                   {customer.tags.map((t) => (
-                    <span key={t} className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-medium text-indigo-700">
-                      {t}
+                    <span key={t}>
+                      <Badge tone="brand">{t}</Badge>
                     </span>
                   ))}
                 </div>
@@ -253,11 +262,9 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {canWrite && !customer.anonymized && (
-                <button
-                  type="button"
+                <Button
                   disabled={saving}
                   onClick={() => void save({ status: customer.status === 'active' ? 'archived' : 'active' })}
-                  className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
                 >
                   {customer.status === 'active' ? (
                     <>
@@ -268,12 +275,12 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
                       <ArchiveRestore className="h-4 w-4" /> Reativar
                     </>
                   )}
-                </button>
+                </Button>
               )}
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-indigo-100 bg-indigo-50/60 px-4 py-3 text-sm">
+          <div className="flex flex-wrap items-center gap-2 rounded-[24px] border border-gray-200 bg-white px-5 py-4 text-sm shadow-sm">
             <CalendarDays className="h-4 w-4 text-indigo-600" />
             <span className="text-gray-600">{txt.proximo}</span>
             <strong className="text-gray-900">
@@ -298,28 +305,20 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
             </div>
           )}
 
-          <div role="tablist" aria-label="Seções da ficha" className="flex gap-1 border-b border-gray-200">
-            {sortedTabs.map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={tab === key}
-                onClick={() => setTab(key)}
-                className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold ${
-                  tab === key
-                    ? 'border-indigo-600 text-indigo-700'
-                    : 'border-transparent text-gray-500 hover:text-gray-800'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
+          {/* Rola para o lado no celular quando o setor tem muitas abas */}
+          <div className="overflow-x-auto">
+            <Tabs
+              ariaLabel="Seções da ficha"
+              className="min-w-max whitespace-nowrap"
+              activeId={tab}
+              onChange={(id) => setTab(id as TabKey)}
+              items={sortedTabs.map(([key, label]) => ({ id: key, label }))}
+            />
           </div>
 
           {tab === 'sobre' && (
             <>
-            <div className="space-y-4 rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
+            <Card className="space-y-4">
               {saved && (
                 <div className="flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-xs font-medium text-green-700">
                   <Check className="h-4 w-4" /> Alterações salvas.
@@ -336,7 +335,7 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
                 }}
                 onSubmit={save}
               />
-            </div>
+            </Card>
             {canSeePriceTable && <CustomerPriceTable customerId={customer.id} disabled={readOnly} />}
             {canSeeQuotes && activeCompanyId && authAccessToken && (
               <CustomerQuotes
@@ -367,7 +366,7 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
           )}
           {tab === 'dados' && (
             <>
-            <div className="space-y-4 rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
+            <Card className="space-y-4">
               {saved && (
                 <div className="flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-xs font-medium text-green-700">
                   <Check className="h-4 w-4" /> Alterações salvas.
@@ -384,7 +383,7 @@ export function CustomerDetailPanel({ customerId }: { customerId: string }) {
                 }}
                 onSubmit={save}
               />
-            </div>
+            </Card>
             {canSeePriceTable && <CustomerPriceTable customerId={customer.id} disabled={readOnly} />}
             </>
           )}
