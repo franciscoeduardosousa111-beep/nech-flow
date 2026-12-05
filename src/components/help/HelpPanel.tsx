@@ -1,10 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronDown, LifeBuoy, Search } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { useSession } from '../../app/SessionProvider';
+import { Badge } from '../ui/custom/Badge';
+import { Card } from '../ui/custom/Card';
+import { EmptyState } from '../ui/custom/EmptyState';
+import { PageHeading, SectionHeading } from '../ui/custom/PageHeading';
+import { SearchInput } from '../ui/custom/SearchInput';
 import { HELP_FAQS, HELP_TOPICS, audienceAllowed, matchesHelpQuery } from '../../lib/helpContent';
 
-const inputClass =
-  'w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-9 pr-3 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500';
 
 export function HelpPanel() {
   const { isAuthenticatedWorkspace, currentWorkspaceRole } = useSession();
@@ -44,40 +47,24 @@ export function HelpPanel() {
 
   return (
     <section className="space-y-5">
-      <div>
-        <p className="text-xs font-medium text-gray-500">Como usar cada parte do Nech Flow</p>
-        <h2 className="font-display text-3xl font-bold text-gray-900">Ajuda</h2>
-      </div>
+      <PageHeading title="Central de ajuda" subtitle="Como usar cada parte do Nech Flow" />
 
-      <div className="relative max-w-md">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Buscar na ajuda"
-          aria-label="Buscar na ajuda"
-          className={inputClass}
-        />
-      </div>
+      <SearchInput placeholder="Buscar na ajuda" value={query} onChange={setQuery} />
 
       {empty && (
-        <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
-          <div className="flex items-start gap-3">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
-              <LifeBuoy className="h-6 w-6" />
-            </div>
-            <div>
-              <p className="text-sm font-bold text-gray-900">Nada encontrado para essa busca</p>
-              <p className="mt-1 text-xs text-gray-500">Tente outra palavra, por exemplo "caixa", "cliente" ou "agenda".</p>
-            </div>
-          </div>
-        </div>
+        <Card className="!p-6">
+          <EmptyState
+            icon="search"
+            title="Nada encontrado para essa busca"
+            description='Tente outra palavra, por exemplo "caixa", "cliente" ou "agenda".'
+            className="!py-6"
+          />
+        </Card>
       )}
 
       {topics.length > 0 && (
-        <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
-          <h3 className="font-display text-lg font-bold text-gray-900">Guias por área</h3>
+        <Card className="!p-6">
+          <SectionHeading title="Guias por área" action={<Badge tone="muted">{`${topics.length} guias`}</Badge>} />
           <div className="mt-3 divide-y divide-gray-100">
             {topics.map((topic) => {
               const isOpen = openTopic === topic.id || query.trim() !== '';
@@ -87,10 +74,10 @@ export function HelpPanel() {
                     type="button"
                     onClick={() => setOpenTopic(openTopic === topic.id ? null : topic.id)}
                     aria-expanded={isOpen}
-                    className="flex w-full items-center justify-between gap-3 py-3 text-left"
+                    className="flex w-full items-center justify-between gap-3 rounded-[12px] py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                   >
                     <span>
-                      <span className="block text-sm font-bold text-gray-900">{topic.title}</span>
+                      <span className="block text-sm font-semibold text-gray-900">{topic.title}</span>
                       <span className="block text-xs text-gray-500">{topic.summary}</span>
                     </span>
                     <ChevronDown
@@ -108,21 +95,21 @@ export function HelpPanel() {
               );
             })}
           </div>
-        </div>
+        </Card>
       )}
 
       {faqs.length > 0 && (
-        <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
-          <h3 className="font-display text-lg font-bold text-gray-900">Perguntas frequentes</h3>
+        <Card className="!p-6">
+          <SectionHeading title="Perguntas frequentes" />
           <dl className="mt-3 space-y-4">
             {faqs.map((faq) => (
               <div key={faq.id}>
-                <dt className="text-sm font-bold text-gray-900">{faq.question}</dt>
+                <dt className="text-sm font-semibold text-gray-900">{faq.question}</dt>
                 <dd className="mt-1 text-sm text-gray-700">{faq.answer}</dd>
               </div>
             ))}
           </dl>
-        </div>
+        </Card>
       )}
     </section>
   );

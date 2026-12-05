@@ -149,3 +149,25 @@ describe('Etapa 6j-2 - Ajustes: Catálogo, Tabelas de preço, Questionários e M
     }
   });
 });
+
+const ajuda = read('src/components/help/HelpPanel.tsx');
+
+describe('Etapa 6k - Central de ajuda no visual novo', () => {
+  it('usa os componentes do tema e mantém a busca e os guias', () => {
+    for (const nome of ['Card', 'EmptyState', 'PageHeading', 'SearchInput', 'Badge']) {
+      expect(ajuda).toContain(`/ui/custom/${nome}'`);
+    }
+    expect(ajuda).toContain('<PageHeading title="Central de ajuda"');
+    expect(ajuda).toContain('placeholder="Buscar na ajuda"');
+    expect(ajuda).toContain('aria-expanded={isOpen}');
+    expect(ajuda).toContain('Nada encontrado para essa busca');
+    expect(ajuda).toContain('Guias por área');
+    expect(ajuda).toContain('Perguntas frequentes');
+  });
+
+  it('as regras de quem vê o quê continuam iguais, sem rede nem armazenamento', () => {
+    expect(ajuda).toContain('audienceAllowed(t.audience, canSeeFinance, canSeeTeam)');
+    expect(ajuda).toContain('audienceAllowed(f.audience, canSeeFinance, canSeeTeam)');
+    expect(/fetch\(|VITE_|localStorage|sessionStorage|setInterval/.test(ajuda)).toBe(false);
+  });
+});
