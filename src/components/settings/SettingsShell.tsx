@@ -1,6 +1,8 @@
 import React from 'react';
-import { Link, useRouterState } from '@tanstack/react-router';
+import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { useSession } from '../../app/SessionProvider';
+import { PageHeading } from '../ui/custom/PageHeading';
+import { Tabs } from '../ui/custom/Tabs';
 
 function isActive(pathname: string, to: string): boolean {
   const clean = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
@@ -10,6 +12,7 @@ function isActive(pathname: string, to: string): boolean {
 /** Cabeçalho "Ajustes" com as abas Empresa, Equipe, Contas, Catálogo, Tabelas de preço e Questionários, em volta de cada tela. */
 export function SettingsShell({ children }: { children: React.ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const navigate = useNavigate();
   const { isAuthenticatedWorkspace, currentWorkspaceRole } = useSession();
 
   // A aba Equipe só aparece para quem pode gerenciar a equipe (administrador da empresa ou superadmin).
@@ -34,32 +37,30 @@ export function SettingsShell({ children }: { children: React.ReactNode }) {
     ...(canSeeQuestionnaires ? [{ label: 'Questionários', to: '/questionarios' }] : []),
   ];
 
+  // Cada aba é uma rota própria: o id da aba é o próprio endereço.
+  const active = tabs.find((tab) => isActive(pathname, tab.to))?.to ?? '/ajustes';
+
+  const handleChange = (to: string) => {
+    if (to === active) return;
+    if (!tabs.some((tab) => tab.to === to)) return;
+    void navigate({ to: to as never });
+  };
+
   return (
     <section className="space-y-5">
-      <div>
-        <p className="text-xs font-medium text-gray-500">Seu negócio, do seu jeito</p>
-        <h2 className="font-display text-3xl font-bold text-gray-900">Ajustes</h2>
+      <PageHeading title="Ajustes" subtitle="Seu negócio, do seu jeito" />
+
+      <div className="overflow-x-auto">
+        <Tabs
+          items={tabs.map((tab) => ({ id: tab.to, label: tab.label }))}
+          activeId={active}
+          onChange={handleChange}
+          ariaLabel="Seções de Ajustes"
+          className="min-w-max"
+        />
       </div>
 
-      <nav aria-label="Seções de Ajustes" className="flex flex-wrap gap-1 border-b border-gray-200">
-        {tabs.map((tab) => {
-          const active = isActive(pathname, tab.to);
-          return (
-            <Link
-              key={tab.to}
-              to={tab.to as never}
-              aria-current={active ? 'page' : undefined}
-              className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold ${
-                active ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-gray-500 hover:text-gray-800'
-              }`}
-            >
-              {tab.label}
-            </Link>
-          );
-        })}
-      </nav>
-
-      <div>{children}</div>
+      <div role="tabpanel">{children}</div>
     </section>
   );
 }

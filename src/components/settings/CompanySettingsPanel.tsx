@@ -1,9 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { Building2, Check, ImagePlus, Loader2, Save } from 'lucide-react';
+import { Check, ImagePlus, Loader2, Save } from 'lucide-react';
 import { useSession } from '../../app/SessionProvider';
 import { useVertical } from '../../hooks/useVertical';
 import { isVerticalKey, verticalList, type VerticalKey } from '../../config/verticals';
 import type { CompanySettings } from '../../types';
+import { Button } from '../ui/custom/Button';
+import { Card } from '../ui/custom/Card';
+import { Input } from '../ui/custom/Input';
+import { SectionHeading } from '../ui/custom/PageHeading';
+import { Select } from '../ui/custom/Select';
 
 type FormState = {
   name: string;
@@ -29,6 +34,10 @@ const TIMEZONES: Array<{ value: string; label: string }> = [
   { value: 'America/Noronha', label: 'Fernando de Noronha — America/Noronha (UTC−2)' },
 ];
 
+// Campo bloqueado continua legível (só leitura para quem não é administrador).
+const READ_ONLY = 'disabled:!opacity-100 disabled:!bg-gray-100 disabled:!text-gray-500';
+const SELECT_CLASS = `!appearance-auto !pr-3 ${READ_ONLY}`;
+
 function toForm(s: CompanySettings): FormState {
   return {
     name: s.name,
@@ -42,9 +51,7 @@ function toForm(s: CompanySettings): FormState {
   };
 }
 
-const inputClass =
-  'w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500';
-const labelClass = 'block space-y-1.5 text-xs font-semibold text-gray-700';
+const VERTICAL_OPTIONS = verticalList.map((v) => ({ value: v.id, label: v.nome }));
 
 export function CompanySettingsPanel() {
   const {
@@ -55,7 +62,7 @@ export function CompanySettingsPanel() {
     isAuthenticatedWorkspace,
     currentWorkspaceRole,
   } = useSession();
-  const { key: verticalKey, isFromCompany, setDemoVertical } = useVertical();
+  const { key: verticalKey, setDemoVertical } = useVertical();
 
   const canEdit = currentWorkspaceRole === 'company_admin' || currentWorkspaceRole === 'superadmin_nech';
 
@@ -176,23 +183,6 @@ export function CompanySettingsPanel() {
     }
   };
 
-  const verticalSelect = (value: VerticalKey, onChange: (v: VerticalKey) => void, disabled: boolean) => (
-    <select
-      value={value}
-      disabled={disabled}
-      onChange={(e) => {
-        if (isVerticalKey(e.target.value)) onChange(e.target.value);
-      }}
-      className={inputClass}
-    >
-      {verticalList.map((v) => (
-        <option key={v.id} value={v.id}>
-          {v.nome}
-        </option>
-      ))}
-    </select>
-  );
-
   // Modo demonstração: sem empresa real aberta.
   if (!isAuthenticatedWorkspace) {
     return (
@@ -202,12 +192,17 @@ export function CompanySettingsPanel() {
           Você está no modo demonstração. Entre com uma conta e abra uma empresa para editar os dados reais. Aqui você
           só pode escolher o segmento de demonstração, que vale apenas neste navegador.
         </div>
-        <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
-          <label className={labelClass}>
-            Segmento (demonstração)
-            {verticalSelect(verticalKey, setDemoVertical, false)}
-          </label>
-        </div>
+        <Card className="!p-6">
+          <Select
+            label="Segmento (demonstração)"
+            options={VERTICAL_OPTIONS}
+            value={verticalKey}
+            className="!appearance-auto !pr-3"
+            onChange={(e) => {
+              if (isVerticalKey(e.target.value)) setDemoVertical(e.target.value);
+            }}
+          />
+        </Card>
       </section>
     );
   }
@@ -216,6 +211,8 @@ export function CompanySettingsPanel() {
     form && !TIMEZONES.some((t) => t.value === form.timezone)
       ? [...TIMEZONES, { value: form.timezone, label: form.timezone }]
       : TIMEZONES;
+
+  const locked = !canEdit || saving;
 
   return (
     <section className="space-y-5">
@@ -240,143 +237,122 @@ export function CompanySettingsPanel() {
       )}
 
       {form && (
-        <form onSubmit={handleSave} className="space-y-6 rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
-          <div className="grid gap-6 lg:grid-cols-[1fr_220px]">
-            <div className="space-y-6">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label className={labelClass}>
-                  Nome da empresa
-                  <input
-                    className={inputClass}
+        <Card className="!p-6">
+          <form onSubmit={handleSave} className="space-y-6">
+            <div className="grid gap-6 lg:grid-cols-[1fr_220px]">
+              <div className="space-y-6">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Input
+                    label="Nome da empresa"
+                    className={READ_ONLY}
                     value={form.name}
-                    disabled={!canEdit || saving}
+                    disabled={locked}
                     maxLength={120}
                     onChange={(e) => change('name', e.target.value)}
                   />
-                </label>
-                <label className={labelClass}>
-                  Documento (CNPJ ou CPF)
-                  <input
-                    className={inputClass}
+                  <Input
+                    label="Documento (CNPJ ou CPF)"
+                    className={READ_ONLY}
                     value={form.document}
-                    disabled={!canEdit || saving}
+                    disabled={locked}
                     maxLength={32}
                     onChange={(e) => change('document', e.target.value)}
                   />
-                </label>
-                <label className={labelClass}>
-                  Nome usado nas comunicações
-                  <input
-                    className={inputClass}
+                  <Input
+                    label="Nome usado nas comunicações"
+                    className={READ_ONLY}
                     value={form.display_name}
-                    disabled={!canEdit || saving}
+                    disabled={locked}
                     maxLength={120}
                     onChange={(e) => change('display_name', e.target.value)}
                   />
-                </label>
-                <label className={labelClass}>
-                  Responsável
-                  <input
-                    className={inputClass}
+                  <Input
+                    label="Responsável"
+                    className={READ_ONLY}
                     value={form.responsible_name}
-                    disabled={!canEdit || saving}
+                    disabled={locked}
                     maxLength={120}
                     onChange={(e) => change('responsible_name', e.target.value)}
                   />
-                </label>
-                <label className={`${labelClass} sm:col-span-2`}>
-                  Segmento do negócio
-                  {verticalSelect(form.vertical, (v) => change('vertical', v), !canEdit || saving)}
-                </label>
-              </div>
-
-              <div>
-                <div className="mb-3 border-t border-gray-100 pt-5">
-                  <h3 className="font-display text-lg font-bold text-gray-900">Horário de funcionamento</h3>
-                  <p className="text-xs text-gray-500">Abertura, fechamento e fuso horário</p>
+                  <div className="sm:col-span-2">
+                    <Select
+                      label="Segmento do negócio"
+                      options={VERTICAL_OPTIONS}
+                      value={form.vertical}
+                      disabled={locked}
+                      className={SELECT_CLASS}
+                      onChange={(e) => {
+                        if (isVerticalKey(e.target.value)) change('vertical', e.target.value);
+                      }}
+                    />
+                  </div>
                 </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <label className={labelClass}>
-                    Abertura
-                    <input
+
+                <div>
+                  <div className="mb-3 border-t border-gray-100 pt-5">
+                    <h3 className="font-display text-lg font-semibold text-gray-900">Horário de funcionamento</h3>
+                    <p className="text-xs text-gray-500">Abertura, fechamento e fuso horário</p>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Input
+                      label="Abertura"
                       type="time"
-                      className={inputClass}
+                      className={READ_ONLY}
                       value={form.opening_time}
-                      disabled={!canEdit || saving}
+                      disabled={locked}
                       onChange={(e) => change('opening_time', e.target.value)}
                     />
-                  </label>
-                  <label className={labelClass}>
-                    Fechamento
-                    <input
+                    <Input
+                      label="Fechamento"
                       type="time"
-                      className={inputClass}
+                      className={READ_ONLY}
                       value={form.closing_time}
-                      disabled={!canEdit || saving}
+                      disabled={locked}
                       onChange={(e) => change('closing_time', e.target.value)}
                     />
-                  </label>
-                  <label className={`${labelClass} sm:col-span-2`}>
-                    Fuso horário
-                    <select
-                      className={inputClass}
-                      value={form.timezone}
-                      disabled={!canEdit || saving}
-                      onChange={(e) => change('timezone', e.target.value)}
-                    >
-                      {timezoneOptions.map((t) => (
-                        <option key={t.value} value={t.value}>
-                          {t.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                    <div className="sm:col-span-2">
+                      <Select
+                        label="Fuso horário"
+                        options={timezoneOptions}
+                        value={form.timezone}
+                        disabled={locked}
+                        className={SELECT_CLASS}
+                        onChange={(e) => change('timezone', e.target.value)}
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
+
+              <aside className="space-y-2">
+                <span className="block text-xs font-medium text-gray-700">Logo da empresa</span>
+                <div className="flex h-32 items-center justify-center rounded-2xl border-2 border-dashed border-gray-300 bg-gray-50 text-gray-400">
+                  <ImagePlus className="h-8 w-8" />
+                </div>
+                <p className="text-[11px] text-gray-500">Em breve. O envio de logo ainda não está disponível.</p>
+              </aside>
             </div>
 
-            <aside className="space-y-2">
-              <span className="block text-xs font-semibold text-gray-700">Logo da empresa</span>
-              <div className="flex h-32 items-center justify-center rounded-2xl border-2 border-dashed border-gray-300 bg-gray-50 text-gray-400">
-                <ImagePlus className="h-8 w-8" />
-              </div>
-              <p className="text-[11px] text-gray-500">Em breve. O envio de logo ainda não está disponível.</p>
-            </aside>
-          </div>
-
-          <div className="flex items-center justify-between gap-3 border-t border-gray-100 pt-4">
-            <span role="status" className="flex items-center gap-1.5 text-xs font-medium text-emerald-700">
-              {saved && (
-                <>
-                  <Check className="h-4 w-4" /> Alterações salvas
-                </>
-              )}
-            </span>
-            <button
-              type="submit"
-              disabled={!canEdit || saving}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-              Salvar alterações
-            </button>
-          </div>
-        </form>
+            <div className="flex items-center justify-between gap-3 border-t border-gray-100 pt-4">
+              <span role="status" className="flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                {saved && (
+                  <>
+                    <Check className="h-4 w-4" /> Alterações salvas
+                  </>
+                )}
+              </span>
+              <Button type="submit" variant="primary" isLoading={saving} disabled={!canEdit}>
+                {!saving && <Save className="h-4 w-4" />}
+                Salvar alterações
+              </Button>
+            </div>
+          </form>
+        </Card>
       )}
     </section>
   );
 }
 
 function Header() {
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <div>
-        <h2 className="font-display text-lg font-bold text-gray-900">Dados da empresa</h2>
-        <p className="text-xs text-gray-500">Identificação, segmento e funcionamento</p>
-      </div>
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-700">
-        <Building2 className="h-5 w-5" />
-      </span>
-    </div>
-  );
+  return <SectionHeading title="Dados da empresa" subtitle="Identificação, segmento e funcionamento" />;
 }

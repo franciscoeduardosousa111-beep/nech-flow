@@ -1,12 +1,19 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Loader2, ShieldAlert, UsersRound } from 'lucide-react';
+import { Loader2, ShieldAlert } from 'lucide-react';
 import { Avatar } from '../ui/Avatar';
+import { Badge } from '../ui/custom/Badge';
+import { Button } from '../ui/custom/Button';
+import { Card } from '../ui/custom/Card';
+import { EmptyState } from '../ui/custom/EmptyState';
+import { SectionHeading } from '../ui/custom/PageHeading';
+import { Select } from '../ui/custom/Select';
 import { useSession } from '../../app/SessionProvider';
 import { TEAM_ROLE_HELP, TEAM_ROLE_LABELS } from '../../lib/teamRoles';
 import type { CompanyRole, TeamListResult, TeamMember } from '../../types';
 import { fetchTeam, updateTeamMember } from './teamApi';
 
 const ROLE_ORDER: CompanyRole[] = ['company_admin', 'company_agent', 'company_viewer'];
+const ROLE_OPTIONS = ROLE_ORDER.map((r) => ({ value: r, label: TEAM_ROLE_LABELS[r] }));
 
 function formatSince(iso: string): string {
   const d = new Date(iso);
@@ -59,15 +66,13 @@ export function TeamPanel() {
 
   if (!isAuthenticatedWorkspace) {
     return (
-      <div className="mx-auto max-w-3xl rounded-3xl border border-gray-200 bg-white p-6 text-sm text-gray-600 shadow-sm">
-        Entre com uma empresa para ver a equipe.
-      </div>
+      <Card className="mx-auto max-w-3xl !p-6 text-sm text-gray-600">Entre com uma empresa para ver a equipe.</Card>
     );
   }
 
   if (!canManage) {
     return (
-      <div className="mx-auto flex max-w-3xl items-start gap-3 rounded-3xl border border-amber-200 bg-amber-50 p-6 text-sm text-gray-700">
+      <div className="mx-auto flex max-w-3xl items-start gap-3 rounded-[24px] border border-amber-200 bg-amber-50 p-6 text-sm text-gray-700">
         <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
         <p>Só administradores da empresa podem ver e gerenciar a equipe.</p>
       </div>
@@ -83,15 +88,7 @@ export function TeamPanel() {
 
   return (
     <div className="space-y-5">
-      <header className="flex items-center justify-between gap-3">
-        <div>
-          <h2 className="font-display text-lg font-bold text-gray-900">Equipe</h2>
-          <p className="text-xs text-gray-500">Defina o que cada pessoa pode fazer e quem está com acesso ativo.</p>
-        </div>
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-700">
-          <UsersRound className="h-5 w-5" />
-        </span>
-      </header>
+      <SectionHeading title="Equipe" subtitle="Defina o que cada pessoa pode fazer e quem está com acesso ativo." />
 
       <p className="rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 text-xs text-gray-600">
         Para incluir uma pessoa nova na empresa, fale com a Nech. Aqui você ajusta o papel e ativa ou desativa o acesso de
@@ -109,17 +106,13 @@ export function TeamPanel() {
           <Loader2 className="h-4 w-4 animate-spin" /> Carregando equipe…
         </div>
       ) : (
-        <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
+        <Card className="!p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="font-display text-lg font-bold text-gray-900">Membros</h2>
+              <h3 className="font-display text-lg font-semibold text-gray-900">Membros</h3>
               <p className="text-xs text-gray-500">{team ? `${team.members.length} na equipe` : ''}</p>
             </div>
-            {limitText && (
-              <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
-                {limitText}
-              </span>
-            )}
+            {limitText && <Badge tone="brand">{limitText}</Badge>}
           </div>
           <ul className="divide-y divide-gray-100">
             {(team?.members || []).map((m) => (
@@ -127,70 +120,56 @@ export function TeamPanel() {
                 <div className="flex min-w-0 items-center gap-3">
                   <Avatar name={m.full_name || m.email} />
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-gray-900">
-                      {m.full_name || 'Sem nome cadastrado'}
-                      {m.is_self && (
-                        <span className="ml-2 rounded-full bg-indigo-50 px-2 py-0.5 text-xs text-indigo-700">você</span>
-                      )}
+                    <p className="flex flex-wrap items-center gap-2 truncate text-sm font-semibold text-gray-900">
+                      <span className="truncate">{m.full_name || 'Sem nome cadastrado'}</span>
+                      {m.is_self && <Badge tone="brand">você</Badge>}
                     </p>
                     <p className="truncate text-xs text-gray-600">{m.email || 'E-mail não disponível'}</p>
-                    <p className="mt-0.5 flex items-center gap-1.5 text-xs text-gray-500">
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                          m.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-600'
-                        }`}
-                      >
+                    <p className="mt-1 flex items-center gap-1.5 text-xs text-gray-500">
+                      <Badge tone={m.is_active ? 'success' : 'muted'}>
                         {m.is_active ? 'Acesso ativo' : 'Acesso desativado'}
-                      </span>
+                      </Badge>
                       {formatSince(m.created_at) ? `desde ${formatSince(m.created_at)}` : ''}
                     </p>
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <label className="sr-only" htmlFor={`role-${m.id}`}>
-                    Papel de {m.full_name || m.email || 'membro'}
-                  </label>
-                  <select
-                    id={`role-${m.id}`}
-                    value={m.role}
-                    disabled={busyId === m.id}
-                    onChange={(e) => void apply(m, { role: e.target.value as CompanyRole })}
-                    className="rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none disabled:bg-gray-100"
-                    title={TEAM_ROLE_HELP[m.role]}
-                  >
-                    {ROLE_ORDER.map((r) => (
-                      <option key={r} value={r}>
-                        {TEAM_ROLE_LABELS[r]}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
+                  <div className="w-48">
+                    <Select
+                      id={`role-${m.id}`}
+                      aria-label={`Papel de ${m.full_name || m.email || 'membro'}`}
+                      options={ROLE_OPTIONS}
+                      value={m.role}
+                      disabled={busyId === m.id}
+                      className="!appearance-auto !pr-3"
+                      title={TEAM_ROLE_HELP[m.role]}
+                      onChange={(e) => void apply(m, { role: e.target.value as CompanyRole })}
+                    />
+                  </div>
+                  <Button
+                    variant={m.is_active ? 'default' : 'primary'}
                     disabled={busyId === m.id}
                     onClick={() => void apply(m, { is_active: !m.is_active })}
-                    className={`rounded-xl px-4 py-2.5 text-sm font-semibold disabled:opacity-50 ${
-                      m.is_active
-                        ? 'border border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
-                        : 'bg-indigo-600 text-white hover:bg-indigo-700'
-                    }`}
                   >
                     {busyId === m.id ? 'Salvando…' : m.is_active ? 'Desativar' : 'Reativar'}
-                  </button>
+                  </Button>
                 </div>
               </li>
             ))}
-            {team && team.members.length === 0 && (
-              <li className="py-4 text-sm text-gray-600">Nenhum membro encontrado.</li>
-            )}
           </ul>
-        </div>
+          {team && team.members.length === 0 && (
+            <EmptyState icon="users" title="Nenhum membro encontrado." className="!py-8" />
+          )}
+        </Card>
       )}
 
       <dl className="grid gap-3 text-xs text-gray-600 sm:grid-cols-3">
         {ROLE_ORDER.map((r) => (
-          <div key={r} className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
-            <dt className="font-display text-sm font-bold text-gray-900">{TEAM_ROLE_LABELS[r]}</dt>
-            <dd className="mt-1">{TEAM_ROLE_HELP[r]}</dd>
+          <div key={r}>
+            <Card className="!p-4">
+              <dt className="font-display text-sm font-semibold text-gray-900">{TEAM_ROLE_LABELS[r]}</dt>
+              <dd className="mt-1">{TEAM_ROLE_HELP[r]}</dd>
+            </Card>
           </div>
         ))}
       </dl>

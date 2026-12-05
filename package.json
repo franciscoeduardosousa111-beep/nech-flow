@@ -85,6 +85,7 @@
     "test:assistant": "vitest run tests/assistantTabs.test.ts",
     "test:assistant-screens": "vitest run tests/assistantScreens.test.ts",
     "test:channels": "vitest run tests/channels.test.ts",
+    "test:settings-screens": "vitest run tests/settingsScreens.test.ts",
     "test:customer-detail": "vitest run tests/customerDetail.test.ts",
     "test:customer-form": "vitest run tests/customerForm.test.ts",
     "test:customer-tabs": "vitest run tests/customerTabs.test.ts"

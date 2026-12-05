@@ -1,7 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Landmark, Loader2, Plus, ShieldAlert } from 'lucide-react';
+import { Loader2, Plus, ShieldAlert } from 'lucide-react';
 import { useSession } from '../../app/SessionProvider';
 import type { FinancialAccount } from '../../types';
+import { Badge } from '../ui/custom/Badge';
+import { Button } from '../ui/custom/Button';
+import { Card } from '../ui/custom/Card';
+import { EmptyState } from '../ui/custom/EmptyState';
+import { Input } from '../ui/custom/Input';
+import { SectionHeading } from '../ui/custom/PageHeading';
 import {
   createFinancialAccountRequest,
   fetchFinancialAccounts,
@@ -9,9 +15,6 @@ import {
 } from './accountsApi';
 
 const NAME_MAX = 60;
-
-const inputClass =
-  'w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:bg-gray-100';
 
 function formatSince(iso: string): string {
   const d = new Date(iso);
@@ -91,15 +94,13 @@ export function AccountsPanel() {
 
   if (!isAuthenticatedWorkspace) {
     return (
-      <div className="mx-auto max-w-3xl rounded-3xl border border-gray-200 bg-white p-6 text-sm text-gray-600 shadow-sm">
-        Entre com uma empresa para ver as contas.
-      </div>
+      <Card className="mx-auto max-w-3xl !p-6 text-sm text-gray-600">Entre com uma empresa para ver as contas.</Card>
     );
   }
 
   if (!canManage) {
     return (
-      <div className="mx-auto flex max-w-3xl items-start gap-3 rounded-3xl border border-amber-200 bg-amber-50 p-6 text-sm text-gray-700">
+      <div className="mx-auto flex max-w-3xl items-start gap-3 rounded-[24px] border border-amber-200 bg-amber-50 p-6 text-sm text-gray-700">
         <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
         <p>Só administradores da empresa podem ver e gerenciar as contas.</p>
       </div>
@@ -110,15 +111,7 @@ export function AccountsPanel() {
 
   return (
     <div className="space-y-5">
-      <header className="flex items-center justify-between gap-3">
-        <div>
-          <h2 className="font-display text-lg font-bold text-gray-900">Contas</h2>
-          <p className="text-xs text-gray-500">As contas que aparecem ao abrir um caixa no Financeiro.</p>
-        </div>
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-700">
-          <Landmark className="h-5 w-5" />
-        </span>
-      </header>
+      <SectionHeading title="Contas" subtitle="As contas que aparecem ao abrir um caixa no Financeiro." />
 
       <p className="rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 text-xs text-gray-600">
         O nome de uma conta não pode ser alterado, para o histórico dos caixas continuar igual. Se precisar de outro
@@ -132,78 +125,61 @@ export function AccountsPanel() {
         </p>
       )}
 
-      <form onSubmit={create} className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
-        <label className="block space-y-1.5 text-xs font-semibold text-gray-700">
-          Nova conta
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <input
-              className={inputClass}
-              value={name}
-              maxLength={NAME_MAX}
-              disabled={creating}
-              placeholder="Ex.: Caixa da recepção"
-              onChange={(e) => setName(e.target.value)}
-            />
-            <button
-              type="submit"
-              disabled={creating}
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
-            >
-              {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Cadastrar
-            </button>
-          </div>
-        </label>
-      </form>
+      <Card className="!p-6">
+        <form onSubmit={create} className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <Input
+            label="Nova conta"
+            value={name}
+            maxLength={NAME_MAX}
+            disabled={creating}
+            placeholder="Ex.: Caixa da recepção"
+            onChange={(e) => setName(e.target.value)}
+          />
+          <Button type="submit" variant="primary" isLoading={creating} className="shrink-0">
+            {!creating && <Plus className="h-4 w-4" />} Cadastrar
+          </Button>
+        </form>
+      </Card>
 
       {loading && !accounts ? (
         <div className="flex items-center gap-2 text-sm text-gray-600">
           <Loader2 className="h-4 w-4 animate-spin" /> Carregando contas…
         </div>
       ) : (
-        <div className="rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
+        <Card className="!p-6">
           <div className="mb-4">
-            <h2 className="font-display text-lg font-bold text-gray-900">Contas cadastradas</h2>
-            <p className="text-xs text-gray-500">
-              {accounts ? `${accounts.length} no total, ${activeCount} ativas` : ''}
-            </p>
+            <h3 className="font-display text-lg font-semibold text-gray-900">Contas cadastradas</h3>
+            <p className="text-xs text-gray-500">{accounts ? `${accounts.length} no total, ${activeCount} ativas` : ''}</p>
           </div>
           <ul className="divide-y divide-gray-100">
             {(accounts || []).map((a) => (
               <li key={a.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-gray-900">{a.name}</p>
-                  <p className="mt-0.5 flex items-center gap-1.5 text-xs text-gray-500">
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                        a.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-600'
-                      }`}
-                    >
-                      {a.is_active ? 'Ativa' : 'Desativada'}
-                    </span>
+                  <p className="mt-1 flex items-center gap-1.5 text-xs text-gray-500">
+                    <Badge tone={a.is_active ? 'success' : 'muted'}>{a.is_active ? 'Ativa' : 'Desativada'}</Badge>
                     {formatSince(a.created_at) ? `desde ${formatSince(a.created_at)}` : ''}
                   </p>
                 </div>
-                <button
-                  type="button"
+                <Button
+                  variant={a.is_active ? 'default' : 'primary'}
                   disabled={busyId === a.id}
                   onClick={() => void toggle(a)}
-                  className={`rounded-xl px-4 py-2.5 text-sm font-semibold disabled:opacity-50 ${
-                    a.is_active
-                      ? 'border border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
-                      : 'bg-indigo-600 text-white hover:bg-indigo-700'
-                  }`}
                 >
                   {busyId === a.id ? 'Salvando…' : a.is_active ? 'Desativar' : 'Reativar'}
-                </button>
+                </Button>
               </li>
             ))}
-            {accounts && accounts.length === 0 && (
-              <li className="py-4 text-sm text-gray-600">
-                Nenhuma conta cadastrada ainda. Cadastre a primeira acima para poder abrir um caixa.
-              </li>
-            )}
           </ul>
-        </div>
+          {accounts && accounts.length === 0 && (
+            <EmptyState
+              icon="inbox"
+              title="Nenhuma conta cadastrada ainda."
+              description="Cadastre a primeira acima para poder abrir um caixa."
+              className="!py-8"
+            />
+          )}
+        </Card>
       )}
     </div>
   );
