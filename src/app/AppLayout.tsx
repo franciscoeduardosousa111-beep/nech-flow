@@ -53,6 +53,7 @@ export function AppLayout() {
     demoDiagnostico,
     isDemoDiagnostico,
     sairDaDemonstracao,
+    handleLogout,
   } = useSession();
 
   const navigate = useNavigate();
@@ -109,6 +110,7 @@ export function AppLayout() {
     handleOpenCompanyWorkspace,
     navigate,
     selectClass,
+    handleLogout,
   });
 
   return (
@@ -449,6 +451,7 @@ interface BuildTopbarParams {
   handleOpenCompanyWorkspace: (companyId: string) => void;
   navigate: ReturnType<typeof useNavigate>;
   selectClass: string;
+  handleLogout: () => Promise<void>;
 }
 
 function buildTopbar({
@@ -471,6 +474,7 @@ function buildTopbar({
   handleOpenCompanyWorkspace,
   navigate,
   selectClass,
+  handleLogout,
 }: BuildTopbarParams) {
   return (
     <>
@@ -563,13 +567,12 @@ function buildTopbar({
       )}
 
       {sessionProfile ? (
-        // Logado: botão "Sair" simples
+        // Logado: botão "Sair" simples - usa handleLogout passado por parâmetro (NÃO chama hook no handler)
         <button
           type="button"
           onClick={async () => {
-            const { handleLogout } = useSession();
             await handleLogout();
-            navigate({ to: '/login' });
+            navigate({ to: '/login', replace: true });
           }}
           className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 transition-colors"
         >

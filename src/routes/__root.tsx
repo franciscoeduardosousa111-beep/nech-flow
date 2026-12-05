@@ -1,5 +1,6 @@
 import { createRootRoute, useRouterState, useNavigate } from '@tanstack/react-router';
 import { Outlet } from '@tanstack/react-router';
+import { useEffect } from 'react';
 import { AppLayout } from '../app/AppLayout';
 import { TabRouteSync } from '../app/TabRouteSync';
 import { useSession } from '../app/SessionProvider';
@@ -19,6 +20,9 @@ export const Route = createRootRoute({
     const isLoggedIn = Boolean(authAccessToken && sessionProfile);
     const isDemo = isDemoDiagnostico;
     const isSuperadmin = sessionProfile?.globalRole === 'superadmin_nech';
+    // Sandbox local (DEV): permite visitante em qualquer rota exceto /plataforma
+    // Só ativo em desenvolvimento com VITE_ALLOW_SANDBOX=true
+    const allowDevSandbox = import.meta.env.DEV === true && import.meta.env.VITE_ALLOW_SANDBOX === 'true';
 
     const decision = decideAccess({
       pathname,
@@ -26,10 +30,22 @@ export const Route = createRootRoute({
       isLoggedIn,
       isDemo,
       isSuperadmin,
+      allowDevSandbox,
     });
 
-    // Enquanto carrega: tela neutra, não decide nada
-    if (decision === 'loading') {
+    // Redirecionamentos via useEffect (não durante render)
+    useEffect(() => {
+      if (decision === 'redirect:/login') {
+        navigate({ to: '/login', replace: true });
+      } else if (decision === 'redirect:/') {
+        navigate({ to: '/', replace: true });
+      } else if (decision === 'redirect:/plataforma') {
+        navigate({ to: '/plataforma', replace: true });
+      }
+    }, [decision, navigate]);
+
+    // Enquanto carrega ou redireciona: tela neutra, não decide nada
+    if (decision === 'loading' || decision.startsWith('redirect:')) {
       return (
         <div className="min-h-screen flex items-center justify-center bg-gray-50">
           <div className="text-center">
@@ -43,16 +59,6 @@ export const Route = createRootRoute({
           </div>
         </div>
       );
-    }
-
-    // Redirecionamentos
-    if (decision === 'redirect:/login') {
-      navigate({ to: '/login', replace: true });
-      return null;
-    }
-    if (decision === 'redirect:/') {
-      navigate({ to: '/', replace: true });
-      return null;
     }
 
     // allow: renderiza normalmente

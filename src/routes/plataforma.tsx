@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { useEffect } from 'react';
 import { useSession } from '../app/SessionProvider';
 import { CentralAdminPanel } from '../components/CentralAdminPanel';
 
@@ -14,8 +15,15 @@ function Page() {
   const isLoggedIn = Boolean(authAccessToken && sessionProfile);
   const isSuperadmin = sessionProfile?.globalRole === 'superadmin_nech';
 
+  // Redirecionamento via useEffect (não durante render)
+  useEffect(() => {
+    if (!isLoggedIn || !isSuperadmin) {
+      navigate({ to: '/', replace: true });
+    }
+  }, [isLoggedIn, isSuperadmin, navigate]);
+
+  // Enquanto redireciona, não renderiza o painel
   if (!isLoggedIn || !isSuperadmin) {
-    navigate({ to: '/', replace: true });
     return null;
   }
 

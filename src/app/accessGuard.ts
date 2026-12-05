@@ -3,13 +3,14 @@
  * Decide o que fazer dado o estado da sessão e a rota atual.
  *
  * Estados:
- * - 'loading'        → sessionLoading === true (não decide nada, mostra tela neutra)
- * - 'allow'          → pode acessar a rota
- * - 'redirect:/login' → visitante tentando rota protegida
- * - 'redirect:/'      → logado em /login, ou não-superadmin em /plataforma
+ * - 'loading'            → sessionLoading === true (não decide nada, mostra tela neutra)
+ * - 'allow'              → pode acessar a rota
+ * - 'redirect:/login'    → visitante tentando rota protegida
+ * - 'redirect:/'         → logado em /login (não-superadmin), ou não-superadmin em /plataforma
+ * - 'redirect:/plataforma' → superadmin logado em /login
  */
 
-export type AccessDecision = 'loading' | 'allow' | 'redirect:/login' | 'redirect:/';
+export type AccessDecision = 'loading' | 'allow' | 'redirect:/login' | 'redirect:/' | 'redirect:/plataforma';
 
 export interface AccessGuardInput {
   /** Caminho da rota atual (ex.: '/', '/mensagens', '/plataforma', '/login', '/demonstracao') */
@@ -22,6 +23,8 @@ export interface AccessGuardInput {
   isDemo: boolean;
   /** true se globalRole === 'superadmin_nech' */
   isSuperadmin: boolean;
+  /** true em dev local com VITE_ALLOW_SANDBOX=true (permite visitante em qualquer rota exceto /plataforma) */
+  allowDevSandbox?: boolean;
 }
 
 /**
@@ -36,7 +39,7 @@ const VISITOR_ALLOWED_PATHS = new Set(['/login', '/demonstracao']);
  * Função pura, testável, sem dependências externas.
  */
 export function decideAccess(input: AccessGuardInput): AccessDecision {
-  const { pathname, sessionLoading, isLoggedIn, isDemo, isSuperadmin } = input;
+  const { pathname, sessionLoading, isLoggedIn, isDemo, isSuperadmin, allowDevSandbox = false } = input;
 
   // 1. Enquanto carrega a sessão, NÃO decide nada (evita expulsar no F5)
   if (sessionLoading) {
@@ -49,6 +52,10 @@ export function decideAccess(input: AccessGuardInput): AccessDecision {
     if (VISITOR_ALLOWED_PATHS.has(pathname)) {
       return 'allow';
     }
+    // Sandbox local (DEV + VITE_ALLOW_SANDBOX=true): visitante passa em qualquer rota EXCETO /plataforma
+    if (allowDevSandbox && pathname !== '/plataforma') {
+      return 'allow';
+    }
     // Qualquer outra rota (incluindo $ e inexistentes) → /login
     return 'redirect:/login';
   }
@@ -56,8 +63,12 @@ export function decideAccess(input: AccessGuardInput): AccessDecision {
   // 3. Logado OU em demonstração: passa em todas as rotas como hoje
   // Exceto regras específicas abaixo
 
-  // 3a. Logado acessando /login → redireciona para "/"
+  // 3a. Logado acessando /login
   if (isLoggedIn && pathname === '/login') {
+    // Superadmin vai para /plataforma, demais vão para "/"
+    if (isSuperadmin) {
+      return 'redirect:/plataforma';
+    }
     return 'redirect:/';
   }
 
