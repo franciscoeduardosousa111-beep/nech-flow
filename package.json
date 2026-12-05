@@ -57,6 +57,7 @@
     "test:demo-d4": "vitest run tests/demoD4.test.ts",
     "test:demo-d41": "vitest run tests/demoD41.test.ts",
     "test:platform-shell": "vitest run tests/platformShell.test.tsx",
+    "test:platform-companies": "vitest run tests/platformCompanies.test.tsx",
     "test:leads": "vitest run tests/platformLeads.test.ts",
     "test:access": "vitest run tests/access.test.ts",
     "test:session": "vitest run tests/session.test.ts",

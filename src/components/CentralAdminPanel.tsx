@@ -1342,20 +1342,22 @@ export function CentralAdminPanel({
                             );
                           })()}
                           <div className="flex items-center gap-2">
-                            <button
+                            <Button
                               type="submit"
+                              variant="primary"
+                              size="sm"
                               disabled={isSaving}
-                              className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
                             >
                               <Check className="w-3.5 h-3.5" /> Salvar
-                            </button>
-                            <button
+                            </Button>
+                            <Button
                               type="button"
+                              variant="default"
+                              size="sm"
                               onClick={() => setEditingCompany(null)}
-                              className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"
                             >
                               <X className="w-3.5 h-3.5" /> Cancelar
-                            </button>
+                            </Button>
                           </div>
                         </form>
                       ) : (
@@ -1365,17 +1367,14 @@ export function CentralAdminPanel({
                               <h4 className="text-sm font-semibold text-gray-900">{company.name}</h4>
                               <span className="text-xs text-gray-500 font-mono">/{company.slug}</span>
                               {company.usage.alertLevel !== 'ok' && (
-                                <span
-                                  className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
-                                    company.usage.alertLevel === 'limit_reached'
-                                      ? 'bg-red-100 text-red-800'
-                                      : 'bg-amber-100 text-amber-900'
-                                  }`}
+                                <Badge
+                                  tone={company.usage.alertLevel === 'limit_reached' ? 'danger' : 'warning'}
+                                  className="text-[11px]"
                                 >
                                   {company.usage.alertLevel === 'limit_reached'
                                     ? 'Limite IA Atingido'
                                     : 'Consumo IA >= 80%'}
-                                </span>
+                                </Badge>
                               )}
                             </div>
                             <p className="text-xs text-gray-600">
@@ -1392,44 +1391,40 @@ export function CentralAdminPanel({
                           </div>
 
                           <div className="flex items-center gap-2 flex-wrap shrink-0">
-                            <button
-                              type="button"
+                            <Button
+                              variant="default"
+                              size="sm"
                               onClick={() => handleInspectCompany(company)}
-                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
                             >
                               <Eye className="w-3.5 h-3.5" />
                               <span>Detalhes</span>
-                            </button>
+                            </Button>
                             {!overview.isDemonstrationData && (
-                              <button
-                                type="button"
+                              <Button
+                                variant="primary"
+                                size="sm"
                                 onClick={() => onOpenCompanyWorkspace(company.id)}
-                                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
                               >
                                 <ExternalLink className="w-3.5 h-3.5" />
                                 <span>Abrir Espaço</span>
-                              </button>
+                              </Button>
                             )}
-                            <button
-                              type="button"
+                            <Button
+                              variant="default"
+                              size="sm"
                               onClick={() => startEdit(company)}
-                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
                             >
                               <Edit3 className="w-3.5 h-3.5" />
                               <span>Editar</span>
-                            </button>
-                            <button
-                              type="button"
+                            </Button>
+                            <Button
+                              variant={company.status === 'active' ? 'danger' : 'default'}
+                              size="sm"
                               onClick={() => handleToggleStatus(company)}
-                              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold ${
-                                company.status === 'active'
-                                  ? 'border-red-200 text-red-700 hover:bg-red-50'
-                                  : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'
-                              }`}
                             >
                               <Power className="w-3.5 h-3.5" />
                               <span>{company.status === 'active' ? 'Suspender' : 'Ativar'}</span>
-                            </button>
+                            </Button>
                           </div>
                         </div>
                       )}
