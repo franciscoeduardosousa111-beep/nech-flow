@@ -3,7 +3,6 @@ import {
   Bot,
   User,
   UserCheck,
-  Search,
   Send,
   Plus,
   Clock,
@@ -30,6 +29,14 @@ import {
 } from '../types';
 
 import { Avatar } from './ui/Avatar';
+import { Badge } from './ui/custom/Badge';
+import { Button } from './ui/custom/Button';
+import { Card } from './ui/custom/Card';
+import { EmptyState } from './ui/custom/EmptyState';
+import { Input } from './ui/custom/Input';
+import { PageHeading } from './ui/custom/PageHeading';
+import { SearchInput } from './ui/custom/SearchInput';
+import { Select } from './ui/custom/Select';
 interface InboxPanelProps {
   businessConfig: BusinessConfig;
   leads: LeadItem[];
@@ -1118,10 +1125,7 @@ export function InboxPanel({
 
   return (
     <div className="space-y-5">
-      <div>
-        <p className="text-xs font-medium text-gray-500">Relacionamento em cada conversa</p>
-        <h2 className="font-display text-3xl font-bold text-gray-900">Mensagens</h2>
-      </div>
+      <PageHeading title="Mensagens" subtitle="Relacionamento em cada conversa" />
 
       {demoMode && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 flex items-center gap-2">
@@ -1141,7 +1145,7 @@ export function InboxPanel({
       )}
 
       {errorMsg && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700 font-medium">
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700 font-medium">
           {errorMsg}
         </div>
       )}
@@ -1154,99 +1158,89 @@ export function InboxPanel({
       {/* 3-Column Inbox Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch min-h-[640px]">
         {/* LEFT COLUMN: Conversation List & Filters */}
-        <div className="lg:col-span-3 bg-white border border-gray-200 rounded-3xl shadow-sm flex flex-col overflow-hidden">
+        <Card className="lg:col-span-3 !p-0 flex flex-col overflow-hidden">
           <div className="p-4 border-b border-gray-200 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="font-display text-base font-bold text-gray-900 flex items-center gap-2">
+              <h3 className="font-display text-base font-semibold text-gray-900 flex items-center gap-2">
                 <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
                   <MessageSquare className="w-4 h-4" />
                 </span>
                 <span>Inbox ({conversations.length})</span>
               </h3>
               {!isReadOnlyRole && !demoMode && (
-                <button
-                  type="button"
-                  onClick={() => setShowNewConvModal((v) => !v)}
-                  className="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
-                >
+                <Button variant="primary" size="sm" onClick={() => setShowNewConvModal((v) => !v)}>
                   <Plus className="w-3.5 h-3.5" /> Nova
-                </button>
+                </Button>
               )}
             </div>
 
             {showNewConvModal && (
               <form onSubmit={handleCreateConversation} className="p-3 rounded-2xl bg-gray-50 border border-gray-200 space-y-2">
-                <input
-                  type="text"
+                <Input
                   required
+                  aria-label="Nome do cliente"
                   value={newContactName}
                   onChange={(e) => setNewContactName(e.target.value)}
                   placeholder="Nome do cliente"
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs bg-white"
                 />
-                <input
-                  type="text"
+                <Input
+                  aria-label="Telefone (opcional)"
                   value={newContactPhone}
                   onChange={(e) => setNewContactPhone(e.target.value)}
                   placeholder="Telefone (opcional)"
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs bg-white"
                 />
                 <div className="flex gap-1.5">
-                  <button type="submit" className="flex-1 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold cursor-pointer">
+                  <Button type="submit" variant="primary" className="flex-1">
                     Criar
-                  </button>
-                  <button type="button" onClick={() => setShowNewConvModal(false)} className="px-3 py-2 rounded-xl border border-gray-200 text-xs cursor-pointer">
-                    Cancelar
-                  </button>
+                  </Button>
+                  <Button onClick={() => setShowNewConvModal(false)}>Cancelar</Button>
                 </div>
               </form>
             )}
 
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Buscar nome ou telefone..."
-                className="w-full pl-8 pr-3 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-xs focus:bg-white focus:outline-none focus:border-indigo-500"
-              />
-            </div>
+            <SearchInput
+              value={searchQuery}
+              onChange={setSearchQuery}
+              placeholder="Buscar nome ou telefone..."
+            />
 
             <div className="grid grid-cols-2 gap-2">
-              <select
+              <Select
+                aria-label="Filtrar por status"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as any)}
-                className="px-2.5 py-2 rounded-xl border border-gray-200 text-xs bg-white text-gray-700"
-              >
-                <option value="all">Todos status</option>
-                <option value="open">IA Ativa</option>
-                <option value="waiting_human">Aguardando Humano</option>
-                <option value="in_human_care">Em Humano</option>
-                <option value="resolved">Resolvidas</option>
-              </select>
-              <select
+                className="!appearance-auto !pr-3 !text-xs"
+                options={[
+                  { value: 'all', label: 'Todos status' },
+                  { value: 'open', label: 'IA Ativa' },
+                  { value: 'waiting_human', label: 'Aguardando Humano' },
+                  { value: 'in_human_care', label: 'Em Humano' },
+                  { value: 'resolved', label: 'Resolvidas' },
+                ]}
+              />
+              <Select
+                aria-label="Filtrar por período"
                 value={periodFilter}
                 onChange={(e) => setPeriodFilter(e.target.value as any)}
-                className="px-2.5 py-2 rounded-xl border border-gray-200 text-xs bg-white text-gray-700"
-              >
-                <option value="all">Todo período</option>
-                <option value="today">Hoje</option>
-                <option value="7d">Últimos 7 dias</option>
-                <option value="30d">Últimos 30 dias</option>
-              </select>
+                className="!appearance-auto !pr-3 !text-xs"
+                options={[
+                  { value: 'all', label: 'Todo período' },
+                  { value: 'today', label: 'Hoje' },
+                  { value: '7d', label: 'Últimos 7 dias' },
+                  { value: '30d', label: 'Últimos 30 dias' },
+                ]}
+              />
             </div>
           </div>
 
           <div className="flex-1 overflow-y-auto divide-y divide-gray-100">
             {conversations.length === 0 ? (
-              <div className="flex flex-col items-center gap-2 p-8 text-center">
-                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
-                  <MessageSquare className="w-6 h-6" />
-                </span>
-                <p className="text-sm font-semibold text-gray-800">Nenhuma conversa encontrada</p>
-                <p className="text-xs text-gray-500">Nenhuma conversa corresponde aos filtros selecionados.</p>
-              </div>
+              <EmptyState
+                icon="inbox"
+                title="Nenhuma conversa encontrada"
+                description="Nenhuma conversa corresponde aos filtros selecionados."
+                className="px-4"
+              />
             ) : (
               conversations.map((conv) => {
                 const isSelected = selectedConvId === conv.id;
@@ -1277,22 +1271,20 @@ export function InboxPanel({
                           {conv.last_message_preview || 'Sem mensagens'}
                         </p>
                         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">
-                            {conv.channel_type === 'web_widget' ? '🌐 Widget Site' : '💬 Simulador'}
-                          </span>
-                          <span
-                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                          <Badge>{conv.channel_type === 'web_widget' ? '🌐 Widget Site' : '💬 Simulador'}</Badge>
+                          <Badge
+                            tone={
                               conv.status === 'resolved'
-                                ? 'bg-indigo-100 text-indigo-700'
+                                ? 'brand'
                                 : conv.status === 'waiting_human'
-                                  ? 'bg-red-100 text-red-700'
+                                  ? 'danger'
                                   : isHuman
-                                    ? 'bg-amber-100 text-amber-800'
-                                    : 'bg-emerald-100 text-emerald-700'
-                            }`}
+                                    ? 'warning'
+                                    : 'success'
+                            }
                           >
                             {isHuman && statusText(conv.status) === 'IA Ativa' ? 'Humano' : statusText(conv.status)}
-                          </span>
+                          </Badge>
                         </div>
                       </div>
                     </div>
@@ -1301,96 +1293,77 @@ export function InboxPanel({
               })
             )}
           </div>
-        </div>
+        </Card>
 
         {/* CENTER COLUMN: Chronological Conversation & AI/Human Control */}
-        <div className="lg:col-span-6 bg-white border border-gray-200 rounded-3xl shadow-sm flex flex-col overflow-hidden">
+        <Card className="lg:col-span-6 !p-0 flex flex-col overflow-hidden">
           {!selectedDetail ? (
-            <div className="flex-1 flex flex-col items-center justify-center gap-2 p-8 text-center">
-              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
-                <MessageSquare className="w-6 h-6" />
-              </span>
-              <p className="text-sm font-semibold text-gray-800">Nenhuma conversa aberta</p>
-              <p className="text-xs text-gray-500">Selecione uma conversa à esquerda para visualizar o histórico completo.</p>
-            </div>
+            <EmptyState
+              icon="inbox"
+              title="Nenhuma conversa aberta"
+              description="Selecione uma conversa à esquerda para visualizar o histórico completo."
+              className="flex-1"
+            />
           ) : (
             <>
               {/* Conversation Header with Clear AI / Human Identity */}
-              <div className="px-5 py-4 border-b border-gray-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70">
+              <div className="px-5 py-4 border-b border-gray-200 flex flex-wrap items-center justify-between gap-3 bg-gray-50/70">
                 <div className="flex items-center gap-3">
                   <Avatar name={selectedDetail.conversation.contactName} />
                   <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="font-display text-base font-bold text-gray-900">
-                      {selectedDetail.conversation.contactName}
-                    </h3>
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
-                      {selectedDetail.conversation.channel_type === 'web_widget' ? '🌐 Widget Site' : 'Simulador'}
-                    </span>
-                    <span className="text-xs text-gray-400">·</span>
-                    {selectedDetail.conversation.status === 'resolved' ? (
-                      <span className="text-xs font-semibold text-indigo-700 flex items-center gap-1">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        Conversa Concluída
-                      </span>
-                    ) : selectedDetail.conversation.attendance_mode === 'human' ? (
-                      <span className="text-xs font-semibold text-amber-700 flex items-center gap-1">
-                        <UserCheck className="w-3.5 h-3.5" />
-                        Atendimento Humano (IA Pausada)
-                      </span>
-                    ) : (
-                      <span className="text-xs font-semibold text-emerald-700 flex items-center gap-1">
-                        <Bot className="w-3.5 h-3.5" />
-                        IA Ativa
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-gray-500 mt-0.5">
-                    {selectedDetail.contact.phone || 'Contato Web'} · Canal: {selectedDetail.conversation.channel_type}
-                  </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-display text-base font-semibold text-gray-900">
+                        {selectedDetail.conversation.contactName}
+                      </h3>
+                      <Badge>{selectedDetail.conversation.channel_type === 'web_widget' ? '🌐 Widget Site' : 'Simulador'}</Badge>
+                      <span className="text-xs text-gray-400">·</span>
+                      {selectedDetail.conversation.status === 'resolved' ? (
+                        <span className="text-xs font-semibold text-indigo-700 flex items-center gap-1">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          Conversa Concluída
+                        </span>
+                      ) : selectedDetail.conversation.attendance_mode === 'human' ? (
+                        <span className="text-xs font-semibold text-amber-700 flex items-center gap-1">
+                          <UserCheck className="w-3.5 h-3.5" />
+                          Atendimento Humano (IA Pausada)
+                        </span>
+                      ) : (
+                        <span className="text-xs font-semibold text-emerald-700 flex items-center gap-1">
+                          <Bot className="w-3.5 h-3.5" />
+                          IA Ativa
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      {selectedDetail.contact.phone || 'Contato Web'} · Canal: {selectedDetail.conversation.channel_type}
+                    </p>
                   </div>
                 </div>
 
                 {!isReadOnlyRole && !demoMode ? (
                   <div className="flex items-center gap-2 flex-wrap">
                     {selectedDetail.conversation.status === 'resolved' ? (
-                      <button
-                        type="button"
-                        onClick={handleReleaseToAi}
-                        className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-                      >
+                      <Button onClick={handleReleaseToAi}>
                         <RotateCcw className="w-3.5 h-3.5" />
                         <span>Reabrir para IA</span>
-                      </button>
+                      </Button>
                     ) : (
                       <>
                         {selectedDetail.conversation.attendance_mode === 'human' ? (
-                          <button
-                            type="button"
-                            onClick={handleReleaseToAi}
-                            className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-                          >
+                          <Button onClick={handleReleaseToAi}>
                             <RotateCcw className="w-3.5 h-3.5" />
                             <span>Devolver para IA</span>
-                          </button>
+                          </Button>
                         ) : (
-                          <button
-                            type="button"
-                            onClick={handleTakeoverHuman}
-                            className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-                          >
-                            <UserCheck className="w-3.5 h-3.5 text-amber-400" />
+                          <Button variant="primary" onClick={handleTakeoverHuman}>
+                            <UserCheck className="w-3.5 h-3.5" />
                             <span>Assumir Atendimento</span>
-                          </button>
+                          </Button>
                         )}
-                        <button
-                          type="button"
-                          onClick={handleResolveConversation}
-                          className="px-3.5 py-2 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-                        >
+                        <Button onClick={handleResolveConversation}>
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           <span>Concluir</span>
-                        </button>
+                        </Button>
                       </>
                     )}
                   </div>
@@ -1463,7 +1436,7 @@ export function InboxPanel({
               {/* Message Composer */}
               <form onSubmit={handleSendMessage} className="p-4 border-t border-gray-200 bg-white space-y-2.5">
                 {!isReadOnlyRole && !demoMode && (
-                  <div className="flex items-center justify-between gap-2 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div className="flex items-center gap-1 p-1 bg-gray-100 rounded-xl">
                       <button
                         type="button"
@@ -1496,9 +1469,9 @@ export function InboxPanel({
                   </div>
                 )}
 
-                <div className="flex gap-2">
-                  <input
-                    type="text"
+                <div className="flex items-start gap-2">
+                  <Input
+                    aria-label="Mensagem"
                     disabled={isReadOnlyRole || isSending || selectedDetail.conversation.status === 'resolved' || demoMode}
                     value={messageInput}
                     onChange={(e) => setMessageInput(e.target.value)}
@@ -1511,29 +1484,29 @@ export function InboxPanel({
                         ? 'Escreva a resposta do atendente humano...'
                         : 'Digite uma mensagem como cliente para testar resposta/pausa da IA...'
                     }
-                    className="flex-1 px-4 py-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-indigo-500 disabled:bg-gray-100"
                   />
-                  <button
+                  <Button
                     type="submit"
+                    variant="primary"
+                    className="min-h-[40px]"
                     disabled={
                       isReadOnlyRole ||
                       isSending ||
                       selectedDetail.conversation.status === 'resolved' ||
                       !messageInput.trim()
                     }
-                    className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-gray-300 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>{isSending ? 'Enviando...' : 'Enviar'}</span>
-                  </button>
+                  </Button>
                 </div>
               </form>
             </>
           )}
-        </div>
+        </Card>
 
         {/* RIGHT COLUMN: Contact Info, CRM Lead Integration & Notes/Audit History */}
-        <div className="lg:col-span-3 bg-white border border-gray-200 rounded-3xl shadow-sm p-5 flex flex-col gap-4 overflow-y-auto max-h-[680px]">
+        <Card className="lg:col-span-3 flex flex-col gap-4 overflow-y-auto max-h-[680px]">
           {!selectedDetail ? (
             <div className="text-xs text-gray-400 text-center py-8">
               Detalhes do contato e CRM aparecerão aqui.
@@ -1558,7 +1531,7 @@ export function InboxPanel({
                 </div>
                 <div className="flex items-center gap-3 py-1">
                   <Avatar name={selectedDetail.contact.name} size="lg" />
-                  <p className="font-display text-lg font-bold text-gray-900">{selectedDetail.contact.name}</p>
+                  <p className="font-display text-lg font-semibold text-gray-900">{selectedDetail.contact.name}</p>
                 </div>
                 <div className="space-y-1 text-xs text-gray-600">
                   <p className="flex items-center gap-1.5">
@@ -1580,8 +1553,21 @@ export function InboxPanel({
                 </h4>
                 {linkedLead ? (
                   <div className="space-y-1.5 text-xs">
-                    <p className="text-gray-700">
-                      <span className="font-semibold">Temperatura:</span> {linkedLead.temperatura}
+                    <p className="text-gray-700 flex items-center gap-1.5">
+                      <span className="font-semibold">Temperatura:</span>
+                      <Badge
+                        tone={
+                          linkedLead.temperatura === 'FRIO'
+                            ? 'info'
+                            : linkedLead.temperatura === 'MORNO'
+                              ? 'warning'
+                              : linkedLead.temperatura === 'QUENTE'
+                                ? 'danger'
+                                : 'success'
+                        }
+                      >
+                        {linkedLead.temperatura}
+                      </Badge>
                     </p>
                     <p className="text-gray-700">
                       <span className="font-semibold">Etapa comercial:</span> {linkedLead.status}
@@ -1605,24 +1591,24 @@ export function InboxPanel({
               {/* CRM Observations */}
               {!isReadOnlyRole && !demoMode && (
                 <form onSubmit={handleAddNote} className="space-y-2 pb-4 border-b border-gray-100">
-                  <label className="text-xs font-semibold uppercase tracking-wider text-gray-500 flex items-center gap-1.5">
+                  <label
+                    htmlFor="inbox-observacao"
+                    className="text-xs font-semibold uppercase tracking-wider text-gray-500 flex items-center gap-1.5"
+                  >
                     <StickyNote className="w-3.5 h-3.5 text-indigo-600" />
                     <span>Registrar Observação</span>
                   </label>
                   <textarea
+                    id="inbox-observacao"
                     rows={2}
                     value={noteInput}
                     onChange={(e) => setNoteInput(e.target.value)}
                     placeholder="Anote detalhes comerciais ou combinados com o cliente..."
-                    className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-indigo-500"
+                    className="w-full rounded-[12px] border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-900 placeholder:text-gray-400 transition-colors hover:border-gray-300 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
                   />
-                  <button
-                    type="submit"
-                    disabled={!noteInput.trim()}
-                    className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-gray-300 text-white text-xs font-semibold cursor-pointer"
-                  >
+                  <Button type="submit" variant="primary" className="w-full" disabled={!noteInput.trim()}>
                     Salvar Observação
-                  </button>
+                  </Button>
                 </form>
               )}
 
@@ -1675,7 +1661,7 @@ export function InboxPanel({
               </div>
             </>
           )}
-        </div>
+        </Card>
       </div>
     </div>
   );
