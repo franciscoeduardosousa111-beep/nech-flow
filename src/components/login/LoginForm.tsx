@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { Activity, ArrowRight, AlertTriangle } from 'lucide-react';
 import { Input } from '../ui/custom/Input';
 import { Button } from '../ui/custom/Button';
@@ -24,36 +24,32 @@ export function LoginForm({ configured, onLoginSuccess, onGoToDemo }: LoginFormP
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [showRecuperarModal, setShowRecuperarModal] = useState(false);
-  const emailError = useRef<string | null>(null);
-  const senhaError = useRef<string | null>(null);
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const [senhaError, setSenhaError] = useState<string | null>(null);
+  // Pedido de foco: o campo só pode receber foco depois de reabilitado (fim do envio)
+  const [pedidoDeFoco, setPedidoDeFoco] = useState<{ campo: 'email' | 'senha'; n: number } | null>(null);
   const emailInputRef = useRef<HTMLInputElement>(null);
   const senhaInputRef = useRef<HTMLInputElement>(null);
 
-  const clearFieldErrors = useCallback(() => {
-    emailError.current = null;
-    senhaError.current = null;
+  useEffect(() => {
+    if (!pedidoDeFoco || isSubmitting) return;
+    (pedidoDeFoco.campo === 'email' ? emailInputRef : senhaInputRef).current?.focus();
+  }, [pedidoDeFoco, isSubmitting]);
+
+  const pedirFoco = (campo: 'email' | 'senha') =>
+    setPedidoDeFoco((anterior) => ({ campo, n: (anterior?.n ?? 0) + 1 }));
+
+  const handleEmailChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    setEmail(e.target.value);
+    setEmailError(null);
     setSubmitError(null);
   }, []);
 
-  const handleEmailChange = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      setEmail(e.target.value);
-      if (emailError.current) {
-        emailError.current = null;
-      }
-    },
-    []
-  );
-
-  const handleSenhaChange = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      setSenha(e.target.value);
-      if (senhaError.current) {
-        senhaError.current = null;
-      }
-    },
-    []
-  );
+  const handleSenhaChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    setSenha(e.target.value);
+    setSenhaError(null);
+    setSubmitError(null);
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -62,21 +58,18 @@ export function LoginForm({ configured, onLoginSuccess, onGoToDemo }: LoginFormP
     if (isSubmitting) return;
 
     // Limpar erros anteriores
-    clearFieldErrors();
+    setEmailError(null);
+    setSenhaError(null);
     setSubmitError(null);
 
     // Validação client-side
     const erros = validarCamposDoLogin(email, senha);
     if (erros.email || erros.senha) {
-      emailError.current = erros.email ?? null;
-      senhaError.current = erros.senha ?? null;
+      setEmailError(erros.email ?? null);
+      setSenhaError(erros.senha ?? null);
 
       // Focar o primeiro campo inválido
-      if (erros.email) {
-        emailInputRef.current?.focus();
-      } else if (erros.senha) {
-        senhaInputRef.current?.focus();
-      }
+      pedirFoco(erros.email ? 'email' : 'senha');
       return;
     }
 
@@ -95,14 +88,14 @@ export function LoginForm({ configured, onLoginSuccess, onGoToDemo }: LoginFormP
         const msg = mensagemDeErroDoLogin({ status: response.status, code: data?.code });
         setSubmitError(msg);
         setSenha('');
-        senhaInputRef.current?.focus();
+        pedirFoco('senha');
         return;
       }
 
       if (!data.accessToken || !data.profile) {
         setSubmitError('Não foi possível entrar agora. Tente novamente em instantes.');
         setSenha('');
-        senhaInputRef.current?.focus();
+        pedirFoco('senha');
         return;
       }
 
@@ -112,7 +105,7 @@ export function LoginForm({ configured, onLoginSuccess, onGoToDemo }: LoginFormP
         await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
         setSenha('');
         setSubmitError(MENSAGEM_SEM_EMPRESA_ATIVA);
-        senhaInputRef.current?.focus();
+        pedirFoco('senha');
         return;
       }
 
@@ -124,7 +117,7 @@ export function LoginForm({ configured, onLoginSuccess, onGoToDemo }: LoginFormP
       const msg = mensagemDeErroDoLogin({ rede: true });
       setSubmitError(msg);
       setSenha('');
-      senhaInputRef.current?.focus();
+      pedirFoco('senha');
     } finally {
       setIsSubmitting(false);
     }
@@ -186,7 +179,7 @@ export function LoginForm({ configured, onLoginSuccess, onGoToDemo }: LoginFormP
               placeholder="voce@empresa.com.br"
               value={email}
               onChange={handleEmailChange}
-              error={emailError.current ?? undefined}
+              error={emailError ?? undefined}
               disabled={isDisabled || isSubmitting}
               required
             />
@@ -202,7 +195,7 @@ export function LoginForm({ configured, onLoginSuccess, onGoToDemo }: LoginFormP
               placeholder="Sua senha"
               value={senha}
               onChange={handleSenhaChange}
-              error={senhaError.current ?? undefined}
+              error={senhaError ?? undefined}
               disabled={isDisabled || isSubmitting}
               required
             />
