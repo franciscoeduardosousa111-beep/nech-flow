@@ -1,7 +1,6 @@
 // src/services/bancoQuestoesService.ts
 import { getDb } from '@/lib/db';
-import { enqueueOperation, enqueueCreatesEmLote } from '@/services/queueService';
-import { hashesExistentesNoServidor, invalidarFacetasBanco } from '@/services/bancoQuestoesRemoto';
+import { enqueueOperation } from '@/services/queueService';
 import type { QuestaoParsed } from '@/services/pdfBancoParser';
 
 export interface QuestaoBanco {
@@ -55,30 +54,29 @@ export async function importarQuestoesNoBanco(
   if (questoes.length === 0) return { success: true, novas: 0, jaExistentes: 0, erros: 0, idsInseridos: [] };
 
   let jaExistentes = 0;
+  let erros = 0;
   const idsInseridos: string[] = [];
+  const inseridas: QuestaoBanco[] = [];
 
   try {
+    const db = await getDb();
     const agora = nowIso();
 
-    // 1) Duplicatas: conferidas NO SERVIDOR (pelo índice de hash), em lotes.
-    //    O banco é global, então o hash vale para todas as usuárias.
-    //    Importar exige internet — é o único jeito de saber o que já existe.
-    const hashesLote = Array.from(new Set(questoes.map((q) => q.hash_dedup)));
-    const conf = await hashesExistentesNoServidor(hashesLote);
-    if (!conf.success) {
-      return { success: false, novas: 0, jaExistentes: 0, erros: 0, idsInseridos: [], error: conf.error };
-    }
-    const hashesVistos = conf.existentes;
+    // 1) Carrega os hashes que já existem UMA vez só (antes era um findOne por
+    //    questão, sem índice = uma varredura completa do banco para cada uma).
+    //    O hash é global (sem filtro de user_id) para não duplicar.
+    const docsExistentes = await db.banco_questoes.find({ selector: { isdeleted: false } }).exec();
+    const hashesVistos = new Set<string>(docsExistentes.map((d: any) => String(d.get('hash_dedup'))));
 
     // 2) Separa o que é novo (também descarta duplicatas dentro do próprio lote)
-    const paraEnviar: QuestaoBanco[] = [];
+    const paraInserir: QuestaoBanco[] = [];
     for (const q of questoes) {
       if (hashesVistos.has(q.hash_dedup)) {
         jaExistentes++;
         continue;
       }
       hashesVistos.add(q.hash_dedup);
-      paraEnviar.push({
+      paraInserir.push({
         id: crypto.randomUUID(),
         user_id: userId,
         banca: q.banca,
@@ -105,19 +103,40 @@ export async function importarQuestoesNoBanco(
       });
     }
 
-    // 3) Envia à nuvem em lotes. Não guarda cópia local: o banco agora é
-    //    consultado no servidor, e a questão vai para o aparelho só quando for
-    //    usada (caderno, prática). O que falhar vai para a fila de sync, que
-    //    guarda o conteúdo e tenta de novo depois.
-    const falhas: QuestaoBanco[] = [];
-    if (paraEnviar.length > 0) {
+    // 3) Grava no banco local em lotes (bulkInsert em vez de insert um a um)
+    const LOTE_LOCAL = 200;
+    for (let i = 0; i < paraInserir.length; i += LOTE_LOCAL) {
+      const chunk = paraInserir.slice(i, i + LOTE_LOCAL);
+      try {
+        const res = await db.banco_questoes.bulkInsert(chunk);
+        const idsComErro = new Set((res.error || []).map((e: any) => String(e.documentId)));
+        for (const doc of chunk) {
+          if (idsComErro.has(doc.id)) {
+            erros++;
+          } else {
+            inseridas.push(doc);
+            idsInseridos.push(doc.id);
+          }
+        }
+      } catch (e) {
+        console.warn('[bancoQuestoes] Erro ao inserir lote de questões:', e);
+        erros += chunk.length;
+      }
+    }
+
+    // 4) Envia à nuvem em lotes. Só entram na fila de sync as que FALHAREM:
+    //    antes, toda questão ia para a fila (e cada entrada na fila varre a
+    //    fila inteira), mesmo já tendo sido enviada com sucesso logo em seguida.
+    if (inseridas.length > 0) {
+      const falhas: QuestaoBanco[] = [];
       try {
         const { getSupabaseWithToken } = await import('@/lib/supabaseClient');
         const supabaseClient = await getSupabaseWithToken();
 
         const LOTE_NUVEM = 200;
-        for (let i = 0; i < paraEnviar.length; i += LOTE_NUVEM) {
-          const chunk = paraEnviar.slice(i, i + LOTE_NUVEM);
+        let upsertOk = 0;
+        for (let i = 0; i < inseridas.length; i += LOTE_NUVEM) {
+          const chunk = inseridas.slice(i, i + LOTE_NUVEM);
           const { error: upsertError } = await supabaseClient
             .from('banco_questoes')
             .upsert(chunk, { onConflict: 'id' });
@@ -126,32 +145,25 @@ export async function importarQuestoesNoBanco(
             console.error(`[bancoQuestoes] Erro no envio do lote ${Math.floor(i / LOTE_NUVEM) + 1}:`, upsertError);
             falhas.push(...chunk);
           } else {
-            for (const q of chunk) idsInseridos.push(q.id);
+            upsertOk += chunk.length;
           }
         }
+        console.log(`[bancoQuestoes] Envio pós-import: ${upsertOk} enviadas, ${falhas.length} para a fila.`);
       } catch (pushErr) {
-        console.error('[bancoQuestoes] Erro no envio da importação; enviando o restante para a fila:', pushErr);
-        const enviados = new Set(idsInseridos);
+        console.error('[bancoQuestoes] Erro no envio pós-importação; enviando tudo para a fila:', pushErr);
         falhas.length = 0;
-        falhas.push(...paraEnviar.filter((q) => !enviados.has(q.id)));
+        falhas.push(...inseridas);
       }
 
-      await enqueueCreatesEmLote('banco_questoes', falhas);
-      invalidarFacetasBanco(); // contagens e filtros mudaram
+      for (const q of falhas) {
+        await enqueueOperation('create', 'banco_questoes', q);
+      }
     }
 
-    // As enfileiradas também contam como importadas: a fila garante o envio.
-    const enfileiradas = falhas.map((q) => q.id);
-    return {
-      success: true,
-      novas: idsInseridos.length + enfileiradas.length,
-      jaExistentes,
-      erros: 0,
-      idsInseridos: [...idsInseridos, ...enfileiradas],
-    };
+    return { success: true, novas: inseridas.length, jaExistentes, erros, idsInseridos };
   } catch (e: any) {
     console.error('[bancoQuestoes] Erro ao importar lote:', e);
-    return { success: false, novas: idsInseridos.length, jaExistentes, erros: 0, idsInseridos, error: e?.message || 'Erro ao importar.' };
+    return { success: false, novas: inseridas.length, jaExistentes, erros, idsInseridos, error: e?.message || 'Erro ao importar.' };
   }
 }
 
