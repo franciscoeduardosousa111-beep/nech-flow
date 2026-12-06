@@ -190,6 +190,8 @@ describe('server.ts está ligado ao guard (conferência do código)', () => {
       'workspace', 'agent-config', 'members', 'team', 'indicators', 'support-requests', 'webhook-config',
       'webhook-dispatch', 'lgpd', 'settings', 'financial-accounts', 'catalog-items', 'price-tables',
       'questionnaire-templates', 'document-templates',
+      // Ajuda do app e tour guiado valem para qualquer empresa; 'generate-business-preset' é da configuração do robô (como 'agent-config').
+      'generate-business-preset', 'onboarding', 'app-assistant',
     ]);
     const found = new Set<string>();
     const re = /app\.(?:get|post|put|patch|delete)\('\/api\/companies\/:companyId\/([^/':]+)/g;

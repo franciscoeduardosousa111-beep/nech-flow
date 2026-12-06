@@ -13,6 +13,15 @@ import { NICHE_PRESETS } from './src/data/presets';
 import { BusinessConfig } from './src/types';
 import { getSupabaseStatus, getSupabaseAdminClient } from './server/supabaseClient';
 import { getClientIp } from './server/clientIp';
+import { parseTourStatusBody, readTourStatus, saveTourStatus } from './server/userOnboarding';
+import {
+  APP_ASSISTANT_FALLBACK_REPLY,
+  buildAppAssistantSystemPrompt,
+  buildManualText,
+  parseAppAssistantOutput,
+  sanitizeHistory,
+  sanitizeUserMessage,
+} from './server/appAssistant';
 import {
   clearModulesCache,
   isAllowedByModules,
@@ -4270,6 +4279,122 @@ app.post('/api/companies/:companyId/generate-business-preset', sameOriginTestGua
     return res.json(result);
   } catch (err: any) {
     return handleTenantRouteError(res, err, 'Erro ao gerar a base de conhecimento com IA.');
+  }
+});
+
+// ----------------------------------------------------------------------------
+// Tour guiado: estado por pessoa e por empresa (migration 031). Se a tabela não existir, o app segue
+// normal: a resposta diz available:false e o cartão do tour simplesmente não aparece.
+// ----------------------------------------------------------------------------
+app.get('/api/companies/:companyId/onboarding', sameOriginTestGuard, requireAuth, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const scope = assertCompanyScope(req.authContext!.actor, req.params.companyId);
+    if (scope.role === 'superadmin_nech') {
+      return res.json({ available: false, tourStatus: 'completed' });
+    }
+    try {
+      const tourStatus = await readTourStatus(getSupabaseAdminClient(), req.authContext!.actor.userId, scope.companyId);
+      return res.json({ available: true, tourStatus });
+    } catch (dbErr: any) {
+      recordRuntimeTechnicalEvent({
+        level: 'warn',
+        source: 'server',
+        code: 'ONBOARDING_READ_FAILED',
+        message: sanitizeErrorText(dbErr?.message),
+      });
+      return res.json({ available: false, tourStatus: 'completed' });
+    }
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao carregar o tour guiado.');
+  }
+});
+
+app.post('/api/companies/:companyId/onboarding', sameOriginTestGuard, requireAuth, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const scope = assertCompanyScope(req.authContext!.actor, req.params.companyId);
+    const status = parseTourStatusBody(req.body);
+    if (!status) {
+      return res.status(400).json({ code: 'INVALID_TOUR_STATUS', error: 'Estado do tour inválido.' });
+    }
+    if (scope.role === 'superadmin_nech') {
+      return res.json({ ok: true, tourStatus: status });
+    }
+    await saveTourStatus(getSupabaseAdminClient(), req.authContext!.actor.userId, scope.companyId, status);
+    return res.json({ ok: true, tourStatus: status });
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao salvar o estado do tour guiado.');
+  }
+});
+
+// ----------------------------------------------------------------------------
+// Ajuda com o app (Atendente IA > Ajuda com o app): responde dúvidas de uso e PROPÕE preenchimentos
+// da base de conhecimento. Não grava nada: quem grava é o administrador, pelo PUT agent-config.
+// ----------------------------------------------------------------------------
+app.post('/api/companies/:companyId/app-assistant/chat', sameOriginTestGuard, aiRateLimiter, requireAuth, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const scope = assertCompanyScope(req.authContext!.actor, req.params.companyId);
+    const message = sanitizeUserMessage(req.body?.message);
+    if (message.length < 1) {
+      return res.status(400).json({ code: 'EMPTY_MESSAGE', error: 'Escreva sua dúvida para continuar.' });
+    }
+    const history = sanitizeHistory(req.body?.history);
+    const canConfigure = scope.role === 'company_admin' || scope.role === 'superadmin_nech';
+    const canSeeFinance = scope.role !== 'company_viewer';
+    const canSeeTeam = canConfigure;
+
+    const activeConfig = await getActiveAgentConfigForCompany(
+      req.authContext!.actor,
+      req.authContext!.accessToken,
+      scope.companyId
+    );
+    const workspaceConfig = (activeConfig?.business_data ?? null) as unknown as Record<string, unknown> | null;
+    const companyName =
+      sanitizeShortText(workspaceConfig?.nomeEmpresa, 120) || 'sua empresa';
+
+    const systemInstruction = buildAppAssistantSystemPrompt({
+      manual: buildManualText(canSeeFinance, canSeeTeam),
+      config: workspaceConfig,
+      canConfigure,
+      companyName,
+    });
+    const contents = [...history, { role: 'user' as const, content: message }].map((turn) => ({
+      role: turn.role,
+      parts: [{ text: turn.content }],
+    }));
+    const promptChars = systemInstruction.length + JSON.stringify(contents).length;
+
+    try {
+      const { text: rawText, modelUsed, usageMetadata } = await generateContentWithRetryAndFallback({
+        contents,
+        systemInstruction,
+        responseMimeType: 'application/json',
+      });
+      trackAiCallUsage({
+        scopeId: scope.companyId,
+        persistToCompanyDb: true,
+        channelType: 'other',
+        usageMetadata,
+        promptChars,
+        replyChars: (rawText || '').length,
+        modelUsed,
+        usedFallback: false,
+      });
+      const parsed = parseAppAssistantOutput(rawText, canConfigure);
+      return res.json({ ...parsed, canConfigure, meta: { source: 'gemini', modelUsed, isFallback: false } });
+    } catch (aiErr: any) {
+      const reasonCode = aiErr instanceof GeminiUnavailableError ? aiErr.reasonCode : 'UPSTREAM_ERROR';
+      return res.json({
+        reply: APP_ASSISTANT_FALLBACK_REPLY,
+        proposals: [],
+        canConfigure,
+        meta: { source: 'local_fallback', modelUsed: null, isFallback: true, fallbackReason: reasonCode },
+      });
+    }
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao falar com o assistente de ajuda.');
   }
 });
 

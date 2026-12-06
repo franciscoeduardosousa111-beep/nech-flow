@@ -18,6 +18,7 @@ const TITULOS_FIXOS: Record<string, string> = {
   '/negocio': 'Atendente IA',
   '/objecoes': 'Atendente IA',
   '/prompt': 'Atendente IA',
+  '/ajuda-ia': 'Atendente IA',
   '/integracoes': 'Canais e integrações',
   '/ajustes': 'Ajustes',
   '/equipe': 'Ajustes',

@@ -1,7 +1,7 @@
 // Abas do Atendente IA. Cada aba continua sendo uma rota própria; esta lista só liga uma à outra.
 // Função pura: sem React, sem rede, sem armazenamento.
 
-export type AssistantTabId = 'visao' | 'config' | 'simulador' | 'objecoes' | 'prompt';
+export type AssistantTabId = 'visao' | 'config' | 'simulador' | 'objecoes' | 'prompt' | 'ajuda';
 
 export interface AssistantTab {
   id: AssistantTabId;
@@ -15,6 +15,7 @@ export const ASSISTANT_TABS: readonly AssistantTab[] = [
   { id: 'simulador', label: 'Simulador', to: '/simulador' },
   { id: 'objecoes', label: 'Objeções', to: '/objecoes' },
   { id: 'prompt', label: 'Prompt', to: '/prompt' },
+  { id: 'ajuda', label: 'Ajuda com o app', to: '/ajuda-ia' },
 ];
 
 /** Qual aba está ativa para este endereço? Endereço desconhecido cai em "Visão geral". */

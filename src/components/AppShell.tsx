@@ -65,6 +65,7 @@ function NavLink({
   return (
     <Link
       to={item.to as never}
+      data-tour-nav={item.to}
       className={`flex items-center rounded-[13px] text-[12px] font-medium transition-colors whitespace-nowrap ${
         compact ? 'justify-center px-0 py-[11px]' : 'gap-3 px-3.5 py-[11px]'
       } ${

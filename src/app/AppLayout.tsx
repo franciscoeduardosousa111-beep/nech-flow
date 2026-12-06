@@ -25,6 +25,8 @@ import {
 import { NICHE_PRESETS } from '../data/presets';
 import { useSession } from './SessionProvider';
 import { useVertical } from '../hooks/useVertical';
+import { TourProvider } from '../components/onboarding/TourProvider';
+import { TourInvite } from '../components/onboarding/TourInvite';
 import { verticals, temModulo, ModuloVertical, ROTULOS_DOS_MODULOS, VerticalDefinition, VerticalKey } from '../config/verticals';
 import { moduloDaRota } from '../lib/moduleRoutes';
 import { buildCompanySelectorOptions, shouldShowCompanySelector } from '../lib/companySelector';
@@ -121,6 +123,7 @@ export function AppLayout() {
   });
 
   return (
+    <TourProvider>
     <AppShell
       nav={nav}
       topbar={topbar}
@@ -173,6 +176,7 @@ export function AppLayout() {
       )}
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <TourInvite />
         {/* Empresa real: módulo não licenciado */}
         {moduloBloqueadoEmpresa ? (
           <div className="mx-auto max-w-xl rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center">
@@ -206,6 +210,7 @@ export function AppLayout() {
         </div>
       </footer>
     </AppShell>
+    </TourProvider>
   );
 }
 
@@ -316,7 +321,7 @@ function buildNav({
           nav.push({
             label: 'Atendente IA',
             to: '/simulador',
-            match: ['/atendente-ia', '/negocio', '/objecoes', '/prompt'],
+            match: ['/atendente-ia', '/negocio', '/objecoes', '/prompt', '/ajuda-ia'],
             group: 'Inteligência Artificial',
             icon: <Bot className={iconClass} />,
             locked,
@@ -408,7 +413,7 @@ function buildNav({
       nav.push({
         label: 'Atendente IA',
         to: '/simulador',
-        match: ['/atendente-ia', '/negocio', '/objecoes', '/prompt'],
+        match: ['/atendente-ia', '/negocio', '/objecoes', '/prompt', '/ajuda-ia'],
         group: 'Inteligência Artificial',
         icon: <Bot className={iconClass} />,
         locked,

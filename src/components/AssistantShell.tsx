@@ -6,7 +6,7 @@ import { ASSISTANT_TABS, assistantTabFor, assistantTabPath } from '../app/assist
 
 const TAB_ITEMS = ASSISTANT_TABS.map((tab) => ({ id: tab.id, label: tab.label }));
 
-/** Cabeçalho "Atendente IA" com as cinco abas, em volta de cada tela. Cada aba é uma rota própria. */
+/** Cabeçalho "Atendente IA" com as abas, em volta de cada tela. Cada aba é uma rota própria. */
 export function AssistantShell({ children }: { children: React.ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();

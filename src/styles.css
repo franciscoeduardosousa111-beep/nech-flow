@@ -90,3 +90,10 @@
   --shadow-card: 0 1px 3px 0 oklch(0 0 0 / 0.08), 0 1px 2px -1px oklch(0 0 0 / 0.08);
   --shadow-modal: 0 20px 25px -5px oklch(0 0 0 / 0.1), 0 8px 10px -6px oklch(0 0 0 / 0.1);
 }
+
+/* Destaque do item do menu durante o tour guiado */
+.tour-highlight {
+  outline: 2px solid var(--color-indigo-500);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px color-mix(in oklab, var(--color-indigo-500) 25%, transparent);
+}

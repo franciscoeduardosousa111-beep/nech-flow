@@ -87,6 +87,7 @@
     "test:assistant": "vitest run tests/assistantTabs.test.ts",
     "test:assistant-screens": "vitest run tests/assistantScreens.test.ts",
     "test:business-editor": "vitest run tests/businessEditorConfig.test.ts",
+    "test:app-help": "vitest run tests/appHelp.test.ts",
     "test:channels": "vitest run tests/channels.test.ts",
     "test:settings-screens": "vitest run tests/settingsScreens.test.ts",
     "test:customer-detail": "vitest run tests/customerDetail.test.ts",

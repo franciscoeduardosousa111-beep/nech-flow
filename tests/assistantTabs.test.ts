@@ -10,9 +10,9 @@ const read = (f: string) => fs.readFileSync(path.join(process.cwd(), f), 'utf8')
 const rotulos = { clientes: 'Clientes', agenda: 'Agenda', cliente: 'Cliente' };
 
 describe('Etapa 6h-1 - Atendente IA: abas, Visão geral e demo', () => {
-  it('as cinco abas, na ordem do protótipo, ligadas às rotas certas', () => {
-    expect(ASSISTANT_TABS.map((t) => t.label)).toEqual(['Visão geral', 'Configuração', 'Simulador', 'Objeções', 'Prompt']);
-    expect(ASSISTANT_TABS.map((t) => t.to)).toEqual(['/atendente-ia', '/negocio', '/simulador', '/objecoes', '/prompt']);
+  it('as seis abas (as cinco do protótipo + Ajuda com o app), ligadas às rotas certas', () => {
+    expect(ASSISTANT_TABS.map((t) => t.label)).toEqual(['Visão geral', 'Configuração', 'Simulador', 'Objeções', 'Prompt', 'Ajuda com o app']);
+    expect(ASSISTANT_TABS.map((t) => t.to)).toEqual(['/atendente-ia', '/negocio', '/simulador', '/objecoes', '/prompt', '/ajuda-ia']);
   });
 
   it('a aba ativa segue o endereço (com ou sem barra no fim)', () => {
@@ -36,7 +36,7 @@ describe('Etapa 6h-1 - Atendente IA: abas, Visão geral e demo', () => {
   it('o item de menu continua apontando para /simulador e a rota nova entra no destaque', () => {
     const layout = read('src/app/AppLayout.tsx');
     expect((layout.match(/to: '\/simulador',/g) || []).length).toBe(2);
-    expect((layout.match(/match: \['\/atendente-ia', '\/negocio', '\/objecoes', '\/prompt'\],/g) || []).length).toBe(2);
+    expect((layout.match(/match: \['\/atendente-ia', '\/negocio', '\/objecoes', '\/prompt', '\/ajuda-ia'\],/g) || []).length).toBe(2);
   });
 
   it('base de conhecimento: conta só campos preenchidos e nunca lança', () => {

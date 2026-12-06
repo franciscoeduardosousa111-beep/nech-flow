@@ -14,6 +14,7 @@ const ROTAS_POR_MODULO: Array<[string, ModuloVertical]> = [
   ['/negocio', 'ia'],
   ['/objecoes', 'ia'],
   ['/prompt', 'ia'],
+  ['/ajuda-ia', 'ia'],
 ];
 
 /** Qual módulo controla esta rota? null = rota livre (Indicadores, Ajustes, Ajuda...). */
