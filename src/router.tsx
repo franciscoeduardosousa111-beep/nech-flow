@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import { createBrowserRouter, Navigate, Outlet } from "react-router-dom";
+import { QueryClient } from "@tanstack/react-query";
 import { AuthenticateWithRedirectCallback, SignIn } from "@clerk/react";
 
 // Importa as páginas
@@ -54,6 +55,8 @@ function TelaCarregando() {
 function ClerkCatchAll() {
   return null;
 }
+
+export const queryClient = new QueryClient();
 
 export const router = createBrowserRouter([
   {

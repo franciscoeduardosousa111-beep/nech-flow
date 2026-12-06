@@ -10,7 +10,6 @@ const LAST_SYNC_PREFIX = 'lastSyncTimestamp_';
 const LAST_SYNC_LEGACY = 'lastSyncTimestamp';
 const LAST_SYNCED_USER_KEY = 'revisaflash_last_synced_user';
 // Pull incremental do banco de questões (ver pullTodasQuestoesBanco)
-const OLD_DBS_CLEANED_KEY = 'revisaflash_old_dbs_cleaned';
 const BANCO_PULL_CURSOR_KEY = 'revisaflash_banco_pull_cursor';
 const BANCO_PULL_AT_KEY = 'revisaflash_banco_pull_at';
 const BANCO_PULL_INTERVALO_MS = 10 * 60 * 1000; // no máximo 1 pull a cada 10 min
@@ -1205,7 +1204,6 @@ const EMERGENCY_PUSH_COLLECTIONS = [
 
 let dbInstance: RxDatabase | null = null;
 let isCreating = false;
-let dbCreatingPromise: Promise<RxDatabase> | null = null;
 
 async function pushEmergencyDataToSupabase(): Promise<void> {
   try {
@@ -1309,32 +1307,11 @@ export async function getDb(): Promise<RxDatabase> {
     }
   }
 
-  // Se já está sendo criado, todos os chamadores esperam a MESMA criação
-  // (antes: espera fixa de 500 ms e nova tentativa, o que atrasava quem chegasse junto).
-  if (dbCreatingPromise) return dbCreatingPromise;
-  dbCreatingPromise = criarDb();
-  try {
-    return await dbCreatingPromise;
-  } finally {
-    dbCreatingPromise = null;
+  if (isCreating) {
+    await new Promise(resolve => setTimeout(resolve, 500));
+    return getDb();
   }
-}
 
-/**
- * Abre o banco local mais cedo, EM PARALELO ao carregamento do Clerk, para que
- * a abertura não entre na fila de espera do F5. Só faz isso no estado estável
- * (versão do banco já registrada): numa troca de versão o getDb faz um push de
- * emergência ao Supabase, e isso precisa do Clerk já carregado.
- */
-export function aquecerDb(): void {
-  try {
-    if (!localStorage.getItem('revisaflash_user_id')) return;
-    if (localStorage.getItem(DB_VERSION_MARKER) !== CURRENT_DB_VERSION) return;
-    void getDb().catch(() => { /* o fluxo normal de inicialização trata o erro */ });
-  } catch { /* localStorage indisponível: segue o fluxo normal */ }
-}
-
-async function criarDb(): Promise<RxDatabase> {
   isCreating = true;
 
   try {
@@ -1354,8 +1331,6 @@ async function criarDb(): Promise<RxDatabase> {
     }
 
     // 2. Deletar apenas versões com 2+ gerações de distância (manter v14 como fallback)
-    //    Só precisa rodar UMA vez por aparelho (antes: 14 pedidos ao IndexedDB a cada F5).
-    if (localStorage.getItem(OLD_DBS_CLEANED_KEY) !== '1') {
     try { indexedDB.deleteDatabase('revisaflash_db_v3'); } catch (e) {}
     try { indexedDB.deleteDatabase('revisaflash_db_v4'); } catch (e) {}
     try { indexedDB.deleteDatabase('revisaflash_db_v5'); } catch (e) {}
@@ -1370,8 +1345,6 @@ async function criarDb(): Promise<RxDatabase> {
     try { indexedDB.deleteDatabase('revisaflash_db_v14'); } catch (e) {}
     // NÃO deletar revisaflash_db_v15 — mantém como fallback
     try { indexedDB.deleteDatabase('revisaflash-db'); } catch (e) {}
-    try { localStorage.setItem(OLD_DBS_CLEANED_KEY, '1'); } catch (e) {}
-    }
 
     const db = await createRxDatabase({
       name: DB_NAME,
@@ -1460,19 +1433,6 @@ async function criarDb(): Promise<RxDatabase> {
 // ============================================================
 
 let isSyncing = false;
-// Quando o último sync terminou SEM erro. Evita sincronizar de novo à toa
-// (cada sync faz ~38 requisições e varre o banco local inteiro).
-let ultimoSyncOkEm = 0;
-
-/** Sincroniza só se o último sync bem-sucedido for mais antigo que `maxIdadeMs`. */
-export function syncSeDesatualizado(
-  userId: string,
-  onComplete?: () => void,
-  maxIdadeMs: number = 2 * 60 * 1000
-): Promise<void> {
-  if (Date.now() - ultimoSyncOkEm < maxIdadeMs) return Promise.resolve();
-  return syncWithSupabase(userId, onComplete) as Promise<void>;
-}
 
 export async function syncWithSupabase(userId: string, onComplete?: () => void) {
   if (isSyncing) {
@@ -2446,7 +2406,6 @@ export async function syncWithSupabase(userId: string, onComplete?: () => void) 
       console.warn('⚠️ Houve erros durante a sincronização. lastSyncTimestamp NÃO será avançado.');
     } else {
       writeLastSync(userId, syncStartTime);
-      ultimoSyncOkEm = Date.now();
       console.log('✅ Sincronização concluída.');
     }
 
