@@ -26,6 +26,7 @@ import {
 import { StatCard } from './ui/StatCard';
 import { BusinessIndicators } from './dashboard/BusinessIndicators';
 import { PendingList } from './dashboard/PendingList';
+import { LeadCharts } from './dashboard/LeadCharts';
 import { PageHeading } from './ui/custom/PageHeading';
 import { Tabs } from './ui/custom/Tabs';
 import { Badge } from './ui/custom/Badge';
@@ -423,6 +424,9 @@ export function CompanyDashboardPanel({
           tone="success"
         />
       </div>
+
+      {/* Gráficos dos leads (6a-3): só dados reais. Na demonstração não aparecem (nada de número inventado). */}
+      {!isDemoMode && <LeadCharts leads={leads} />}
 
       {/* Indicadores operacionais reais */}
       <SectionHeading

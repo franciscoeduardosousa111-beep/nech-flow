@@ -122,11 +122,142 @@ const VEICULO: RegionDef[] = [
   { id: 'veiculo-roda-tras-dir', label: 'Roda traseira direita', shape: { kind: 'rect', x: 178, y: 290, w: 18, h: 50, rx: 6 } },
 ];
 
+// ---------------------------------------------------------------------------
+// Odontograma completo (7b): faces do dente, dentes de leite e regiões da boca.
+// Os 32 dentes permanentes continuam sendo as regiões do mapa "dental" (testes antigos).
+// O resto abaixo é aceito como código válido, mas não entra na lista de regiões do mapa.
+// Todos os códigos seguem o formato do banco (REGION_ID_PATTERN) e o limite de 40 por item.
+// ---------------------------------------------------------------------------
+
+export type DentalFaceKey = 'M' | 'O/I' | 'D' | 'V' | 'L/P';
+
+export interface DentalFaceDef {
+  key: DentalFaceKey;
+  /** Final do código da região (ex.: "oi" em "dente-16-oi"). */
+  code: string;
+  name: string;
+}
+
+export const DENTAL_FACES: readonly DentalFaceDef[] = [
+  { key: 'M', code: 'm', name: 'Mesial' },
+  { key: 'O/I', code: 'oi', name: 'Oclusal / Incisal' },
+  { key: 'D', code: 'd', name: 'Distal' },
+  { key: 'V', code: 'v', name: 'Vestibular' },
+  { key: 'L/P', code: 'lp', name: 'Lingual / Palatina' },
+];
+
+export interface DentalGroupDef {
+  id: string;
+  label: string;
+}
+
+/** Regiões da boca que não são um dente só. */
+export const DENTAL_GROUPS: readonly DentalGroupDef[] = [
+  { id: 'regiao-maxila', label: 'Maxila' },
+  { id: 'regiao-mandibula', label: 'Mandíbula' },
+  { id: 'regiao-face', label: 'Face' },
+  { id: 'regiao-arcada-superior', label: 'Arcada superior' },
+  { id: 'regiao-arcada-inferior', label: 'Arcada inferior' },
+  { id: 'regiao-arcadas', label: 'Arcadas' },
+];
+
+/** Fileiras do odontograma, da esquerda para a direita na tela (direito do paciente à esquerda). */
+export function dentalRows(deciduous: boolean): number[][] {
+  return deciduous
+    ? [
+        [55, 54, 53, 52, 51, 61, 62, 63, 64, 65],
+        [85, 84, 83, 82, 81, 71, 72, 73, 74, 75],
+      ]
+    : [
+        [18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28],
+        [48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38],
+      ];
+}
+
+/** Os 20 dentes de leite (numeração FDI 51 a 85). */
+export const DECIDUOUS_TEETH: readonly number[] = dentalRows(true).flat();
+
+/** Formato do dente, para escolher o desenho. */
+export type ToothKind = 'incisor' | 'canine' | 'premolar' | 'molar';
+
+export function toothKind(tooth: number): ToothKind {
+  const digit = tooth % 10;
+  if (tooth >= 50) {
+    // Dentes de leite: 4 e 5 são molares, 3 é canino, 1 e 2 são incisivos.
+    if (digit >= 4) return 'molar';
+    return digit === 3 ? 'canine' : 'incisor';
+  }
+  if (digit >= 6) return 'molar';
+  if (digit >= 4) return 'premolar';
+  return digit === 3 ? 'canine' : 'incisor';
+}
+
+export function toothRegionId(tooth: number): string {
+  return `dente-${tooth}`;
+}
+
+export function toothFaceRegionId(tooth: number, face: DentalFaceKey): string {
+  const def = DENTAL_FACES.find((f) => f.key === face);
+  return `dente-${tooth}-${def ? def.code : face}`;
+}
+
+/** Códigos de todas as faces de um dente. */
+export function toothFaceIds(tooth: number): string[] {
+  return DENTAL_FACES.map((f) => `dente-${tooth}-${f.code}`);
+}
+
+const TOOTH_ID_RE = /^dente-(\d{2})(?:-(m|oi|d|v|lp))?$/;
+
+/** Lê um código de dente: o número, e a face (ou null se for o dente inteiro). */
+export function parseToothRegion(id: string): { tooth: number; face: DentalFaceDef | null } | null {
+  const m = TOOTH_ID_RE.exec(id);
+  if (!m) return null;
+  const face = m[2] ? DENTAL_FACES.find((f) => f.code === m[2]) ?? null : null;
+  return { tooth: Number(m[1]), face };
+}
+
+/** true se o dente tem o dente inteiro ou qualquer face marcada. */
+export function isToothMarked(selected: readonly string[], tooth: number): boolean {
+  return selected.some((id) => {
+    const r = parseToothRegion(id);
+    return r !== null && r.tooth === tooth;
+  });
+}
+
+/** Dente inteiro: ao marcar, tira as faces soltas do mesmo dente (não deixa a mesma coisa duas vezes). */
+export function toggleWholeTooth(selected: readonly string[], tooth: number): string[] {
+  const whole = toothRegionId(tooth);
+  if (selected.includes(whole)) return selected.filter((id) => id !== whole);
+  const faces = new Set(toothFaceIds(tooth));
+  return [...selected.filter((id) => !faces.has(id)), whole];
+}
+
+/** Uma face: ao marcar, se o dente inteiro estava marcado ele sai (a escolha passa a ser só a face). */
+export function toggleToothFace(selected: readonly string[], tooth: number, face: DentalFaceKey): string[] {
+  const id = toothFaceRegionId(tooth, face);
+  if (selected.includes(id)) return selected.filter((s) => s !== id);
+  const whole = toothRegionId(tooth);
+  return [...selected.filter((s) => s !== whole), id];
+}
+
+function dentalExtraRegions(): Array<{ id: string; label: string }> {
+  const out: Array<{ id: string; label: string }> = [];
+  const permanent = dentalRows(false).flat();
+  for (const tooth of [...permanent, ...DECIDUOUS_TEETH]) {
+    if (tooth >= 50) out.push({ id: toothRegionId(tooth), label: `Dente ${tooth}` });
+    for (const face of DENTAL_FACES) {
+      out.push({ id: `dente-${tooth}-${face.code}`, label: `Dente ${tooth} (${face.key})` });
+    }
+  }
+  for (const g of DENTAL_GROUPS) out.push({ id: g.id, label: g.label });
+  return out;
+}
+
 const MAPS: Record<Exclude<MapaRegioes, 'nenhum'>, RegionMapDef> = {
   dental: {
     kind: 'dental',
     title: 'Odontograma',
-    caption: 'Dentes permanentes, numeração FDI. Em cima: arcada superior. Embaixo: arcada inferior.',
+    caption: 'Numeração FDI. Clique num dente para marcar o dente inteiro ou só algumas faces.',
     viewBox: '0 0 640 180',
     regions: buildDental(),
   },
@@ -159,7 +290,10 @@ export function getRegionMap(kind: MapaRegioes): RegionMapDef | null {
 }
 
 const ALL_REGIONS: RegionDef[] = Object.values(MAPS).flatMap((m) => m.regions);
-const LABEL_BY_ID = new Map<string, string>(ALL_REGIONS.map((r) => [r.id, r.label]));
+const LABEL_BY_ID = new Map<string, string>([
+  ...ALL_REGIONS.map((r): [string, string] => [r.id, r.label]),
+  ...dentalExtraRegions().map((r): [string, string] => [r.id, r.label]),
+]);
 
 /** true se o código existe em algum dos mapas. */
 export function isKnownRegionId(id: unknown): id is string {
@@ -203,13 +337,30 @@ export function toggleRegion(selected: readonly string[], id: string): string[] 
   return selected.includes(id) ? selected.filter((s) => s !== id) : [...selected, id];
 }
 
-/** Texto para mostrar na tela. Dentes viram "Dentes 11, 12"; o resto, os nomes separados por vírgula. */
+/**
+ * Texto para mostrar na tela. Dentes inteiros viram "Dentes 11, 12"; faces viram "Dente 16 (O/I, M)";
+ * o resto, os nomes separados por vírgula.
+ */
 export function describeRegions(ids: readonly string[]): string {
   if (ids.length === 0) return '';
-  const teeth = ids.filter((id) => id.startsWith('dente-')).map((id) => id.slice('dente-'.length));
-  const others = ids.filter((id) => !id.startsWith('dente-')).map(regionLabel);
+  const teeth: string[] = [];
+  const faces = new Map<number, string[]>();
+  const others: string[] = [];
+  for (const id of ids) {
+    const parsed = parseToothRegion(id);
+    if (!parsed) {
+      others.push(regionLabel(id));
+    } else if (parsed.face === null) {
+      teeth.push(String(parsed.tooth));
+    } else {
+      const list = faces.get(parsed.tooth) ?? [];
+      list.push(parsed.face.key);
+      faces.set(parsed.tooth, list);
+    }
+  }
   const parts: string[] = [];
   if (teeth.length === 1) parts.push(`Dente ${teeth[0]}`);
   else if (teeth.length > 1) parts.push(`Dentes ${teeth.join(', ')}`);
+  for (const [tooth, keys] of faces) parts.push(`Dente ${tooth} (${keys.join(', ')})`);
   return [...parts, ...others].join(', ');
 }

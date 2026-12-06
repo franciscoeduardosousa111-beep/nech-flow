@@ -1,5 +1,6 @@
 import React from 'react';
 import type { MapaRegioes } from '../../config/verticals';
+import { DentalMap } from './DentalMap';
 import { getRegionMap, regionLabel, toggleRegion, type RegionDef } from '../../lib/regionMaps';
 
 type Props = {
@@ -98,23 +99,27 @@ export function RegionMap({ kind, selected, onChange, readOnly = false }: Props)
       </div>
       <p className="mt-1 text-xs text-gray-500">{map.caption}</p>
 
-      <svg
-        viewBox={map.viewBox}
-        role="group"
-        aria-label={map.title}
-        className={`mx-auto mt-3 block h-auto w-full ${isDental ? 'max-w-2xl' : 'max-w-[220px]'} select-none`}
-      >
-        {map.regions.map((r) => (
-          <React.Fragment key={r.id}>
-            <Shape
-              region={r}
-              active={selected.includes(r.id)}
-              readOnly={readOnly}
-              onToggle={() => toggle(r.id)}
-            />
-          </React.Fragment>
-        ))}
-      </svg>
+      {isDental ? (
+        <DentalMap selected={selected} onChange={onChange} readOnly={readOnly} />
+      ) : (
+        <svg
+          viewBox={map.viewBox}
+          role="group"
+          aria-label={map.title}
+          className="mx-auto mt-3 block h-auto w-full max-w-[220px] select-none"
+        >
+          {map.regions.map((r) => (
+            <React.Fragment key={r.id}>
+              <Shape
+                region={r}
+                active={selected.includes(r.id)}
+                readOnly={readOnly}
+                onToggle={() => toggle(r.id)}
+              />
+            </React.Fragment>
+          ))}
+        </svg>
+      )}
 
       <div className="mt-3 flex flex-wrap gap-1.5" aria-live="polite">
         {selected.length === 0 ? (
