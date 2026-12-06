@@ -286,16 +286,34 @@ describe('quizDiagnostico - mapa dor → módulo e restrições por setor', () =
       expect(OPCOES_TAMANHO.map(o => o.chave)).toEqual(['so_eu', '2_a_5', '6_a_15', 'mais_de_15']);
     });
 
-    it('OPCOES_DORES_ATUAIS tem 8 opções com chaves únicas', () => {
-      expect(OPCOES_DORES_ATUAIS).toHaveLength(8);
+    it('OPCOES_DORES_ATUAIS tem 12 opções com chaves únicas', () => {
+      expect(OPCOES_DORES_ATUAIS).toHaveLength(12);
       const chaves = OPCOES_DORES_ATUAIS.map(o => o.chave);
-      expect(new Set(chaves).size).toBe(8);
+      expect(new Set(chaves).size).toBe(12);
     });
 
-    it('OPCOES_DORES_CRESCIMENTO tem 8 opções com chaves únicas', () => {
-      expect(OPCOES_DORES_CRESCIMENTO).toHaveLength(8);
+    it('OPCOES_DORES_CRESCIMENTO tem 12 opções com chaves únicas', () => {
+      expect(OPCOES_DORES_CRESCIMENTO).toHaveLength(12);
       const chaves = OPCOES_DORES_CRESCIMENTO.map(o => o.chave);
-      expect(new Set(chaves).size).toBe(8);
+      expect(new Set(chaves).size).toBe(12);
+    });
+
+    it('novas dores (v2) recomendam os módulos esperados', () => {
+      const esperado: Record<string, string[]> = {
+        confirmacao_manual: ['agenda', 'mensagens'],
+        fichas_papel: ['clientes'],
+        caixa_misturado: ['financeiro'],
+        sem_campanhas: ['mensagens'],
+        fora_horario: ['ia'],
+        horarios_vagos: ['agenda', 'mensagens'],
+        sem_indicacao: ['mensagens', 'vendas'],
+        nao_sabe_lucro: ['financeiro', 'vendas'],
+      };
+      for (const [dor, mods] of Object.entries(esperado)) {
+        const r = diagnosticar({ setor: 'estetica', tamanho: 'so_eu', doresAtuais: [dor], doresCrescimento: [] });
+        const chaves = r.modulosRecomendados.map(m => m.chave as string);
+        for (const m of mods) expect(chaves, dor).toContain(m);
+      }
     });
   });
 

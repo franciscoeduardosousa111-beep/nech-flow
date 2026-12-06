@@ -55,6 +55,10 @@ export const OPCOES_DORES_ATUAIS: Array<{ chave: string; texto: string }> = [
   { chave: 'sem_visao_vendas', texto: 'Não tenho visão de vendas/meta do mês' },
   { chave: 'clientes_somem', texto: 'Clientes somem e não voltam' },
   { chave: 'mesmas_duvidas', texto: 'Passo tempo demais respondendo as mesmas dúvidas' },
+  { chave: 'confirmacao_manual', texto: 'Confirmo horários um por um, na mão, pelo WhatsApp' },
+  { chave: 'fichas_papel', texto: 'Informações de clientes ficam em papel, caderno ou planilhas soltas' },
+  { chave: 'caixa_misturado', texto: 'Dinheiro do negócio e pessoal ficam misturados' },
+  { chave: 'sem_campanhas', texto: 'Não mando promoções, lembretes ou mensagens de aniversário' },
 ];
 
 /** Opções de dores de crescimento (P4). */
@@ -67,6 +71,10 @@ export const OPCOES_DORES_CRESCIMENTO: Array<{ chave: string; texto: string }> =
   { chave: 'trabalha_muito_nao_cresce', texto: 'Trabalho muito mas não vejo o negócio crescer' },
   { chave: 'clientes_nao_voltam', texto: 'Meus clientes não voltam / não recompram' },
   { chave: 'horas_whatsapp', texto: 'Perco horas do dia respondendo as mesmas dúvidas no WhatsApp' },
+  { chave: 'fora_horario', texto: 'Chegam mensagens à noite e no fim de semana e ninguém responde' },
+  { chave: 'horarios_vagos', texto: 'Tenho horários vagos na agenda que poderiam estar ocupados' },
+  { chave: 'sem_indicacao', texto: 'Não tenho um jeito de gerar indicações e avaliações' },
+  { chave: 'nao_sabe_lucro', texto: 'Não sei qual serviço/produto dá mais lucro' },
 ];
 
 /** Respostas do quiz. */
@@ -131,6 +139,16 @@ const MAPA_DOR_PARA_MODULO: Record<string, ModuloChave[]> = {
   // Estoque / material → Financeiro (Estoque)
   perde_controle_estoque: ['financeiro'],
   compra_demais_falta: ['financeiro'],
+
+  // Novas dores (v2 do questionário)
+  confirmacao_manual: ['agenda', 'mensagens'],
+  fichas_papel: ['clientes'],
+  caixa_misturado: ['financeiro'],
+  sem_campanhas: ['mensagens'],
+  fora_horario: ['ia'],
+  horarios_vagos: ['agenda', 'mensagens'],
+  sem_indicacao: ['mensagens', 'vendas'],
+  nao_sabe_lucro: ['financeiro', 'vendas'],
 };
 
 /** Setores que NÃO têm o módulo Vendas. */
