@@ -4158,13 +4158,8 @@ app.post('/api/chat', sameOriginTestGuard, aiRateLimiter, async (req, res) => {
   }
 });
 
-// Endpoint to generate a sandbox business knowledge base with AI (disabled in production)
-app.post('/api/generate-business-preset', sameOriginTestGuard, guardSandboxRoute, aiRateLimiter, async (req, res) => {
-  const nicheDescription = sanitizeShortText(req.body?.nicheDescription, 200);
-  if (nicheDescription.length < 3) {
-    return res.status(400).json({ error: 'nicheDescription é obrigatório (entre 3 e 200 caracteres).' });
-  }
-
+// Gera a base de conhecimento de um nicho com a IA (ou o modelo básico de contingência). Não grava nada.
+async function generateBusinessPresetFromNiche(nicheDescription: string): Promise<{ config: BusinessConfig; meta: { source: string; modelUsed: string | null; isFallback: boolean; fallbackReason: string | null } }> {
   const prompt = `Gere uma configuração completa de Base de Conhecimento Empresarial para o Robô de Atendimento & Vendas, exatamente no padrão das 14 seções do Prompt Mestre para o seguinte negócio ou nicho: "${nicheDescription}".
 
 Retorne um JSON com o seguinte formato exato:
@@ -4204,8 +4199,7 @@ Retorne um JSON com o seguinte formato exato:
       throw new GeminiUnavailableError('INVALID_AI_OUTPUT', validated.error);
     }
 
-    storeSandboxConfig(validated.config);
-    return res.json({
+    return {
       config: validated.config,
       meta: {
         source: 'gemini',
@@ -4213,7 +4207,7 @@ Retorne um JSON com o seguinte formato exato:
         isFallback: false,
         fallbackReason: null,
       },
-    });
+    };
   } catch (error: any) {
     const reasonCode = error instanceof GeminiUnavailableError ? error.reasonCode : 'UPSTREAM_ERROR';
     const cleanNiche = nicheDescription;
@@ -4241,8 +4235,7 @@ Retorne um JSON com o seguinte formato exato:
       tomDeVoz: `Consultivo, prestativo, empático, ágil e acolhedor.`,
     };
 
-    storeSandboxConfig(fallbackPreset);
-    return res.json({
+    return {
       config: fallbackPreset,
       meta: {
         source: 'local_fallback',
@@ -4250,7 +4243,33 @@ Retorne um JSON com o seguinte formato exato:
         isFallback: true,
         fallbackReason: reasonCode,
       },
-    });
+    };
+  }
+}
+
+// Endpoint to generate a sandbox business knowledge base with AI (disabled in production)
+app.post('/api/generate-business-preset', sameOriginTestGuard, guardSandboxRoute, aiRateLimiter, async (req, res) => {
+  const nicheDescription = sanitizeShortText(req.body?.nicheDescription, 200);
+  if (nicheDescription.length < 3) {
+    return res.status(400).json({ error: 'nicheDescription é obrigatório (entre 3 e 200 caracteres).' });
+  }
+  const result = await generateBusinessPresetFromNiche(nicheDescription);
+  storeSandboxConfig(result.config);
+  return res.json(result);
+});
+
+// Mesma geração, para a empresa real logada (Atendente IA > Configuração). Não grava nada: a pessoa revisa e clica em Salvar.
+app.post('/api/companies/:companyId/generate-business-preset', sameOriginTestGuard, aiRateLimiter, requireAuth, async (req, res) => {
+  try {
+    assertCompanyScope(req.authContext!.actor, req.params.companyId, ['company_admin']);
+    const nicheDescription = sanitizeShortText(req.body?.nicheDescription, 200);
+    if (nicheDescription.length < 3) {
+      return res.status(400).json({ code: 'INVALID_NICHE', error: 'Descreva o nicho com pelo menos 3 letras (máximo 200).' });
+    }
+    const result = await generateBusinessPresetFromNiche(nicheDescription);
+    return res.json(result);
+  } catch (err: any) {
+    return handleTenantRouteError(res, err, 'Erro ao gerar a base de conhecimento com IA.');
   }
 });
 

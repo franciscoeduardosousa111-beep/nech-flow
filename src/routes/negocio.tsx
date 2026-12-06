@@ -47,6 +47,7 @@ function Page() {
     handleDeleteLead,
     handleAddSampleLeads,
     handleSaveCompanyConfig,
+    handleGenerateCompanyPreset,
     handleSendPromptToChat,
     roleDisplayName,
     isDemoDiagnostico,
@@ -70,6 +71,7 @@ function Page() {
           }
         }}
         onSaveCompanyConfig={isAuthenticatedWorkspace ? handleSaveCompanyConfig : undefined}
+        onGeneratePreset={isAuthenticatedWorkspace ? handleGenerateCompanyPreset : undefined}
         isConfigReadOnly={!canEditAgentConfig}
       />
     </AssistantShell>

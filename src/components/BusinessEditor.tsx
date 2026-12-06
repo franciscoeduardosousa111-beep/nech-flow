@@ -31,6 +31,8 @@ interface BusinessEditorProps {
   currentConfig: BusinessConfig;
   onUpdateConfig: (config: BusinessConfig) => void;
   onSaveCompanyConfig?: (config: BusinessConfig) => Promise<BusinessConfig>;
+  /** Empresa real: gera a base com IA pela rota autenticada da empresa (a rota de sandbox é bloqueada em produção). */
+  onGeneratePreset?: (nicheDescription: string) => Promise<any>;
   isConfigReadOnly?: boolean;
 }
 
@@ -153,6 +155,7 @@ export function BusinessEditor({
   currentConfig,
   onUpdateConfig,
   onSaveCompanyConfig,
+  onGeneratePreset,
   isConfigReadOnly = false,
 }: BusinessEditorProps) {
   const [formData, setFormData] = useState<BusinessConfig>(currentConfig);
@@ -165,9 +168,26 @@ export function BusinessEditor({
   const [importError, setImportError] = useState<string | null>(null);
   const [editorNotice, setEditorNotice] = useState<{ type: 'warning' | 'error' | 'info'; text: string; source: 'save' | 'ai' } | null>(null);
 
+  // Só volta ao valor salvo quando o CONTEÚDO muda. Antes, qualquer re-renderização da página criava
+  // um objeto novo (empresa sem base salva) e apagava o que a pessoa estava digitando.
+  const currentConfigKey = JSON.stringify(currentConfig);
   useEffect(() => {
     setFormData(currentConfig);
-  }, [currentConfig]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentConfigKey]);
+
+  // Alterações ainda não salvas (só empresa real: é onde "salvar" grava no servidor).
+  const hasUnsavedChanges = Boolean(onSaveCompanyConfig) && !isConfigReadOnly && JSON.stringify(formData) !== currentConfigKey;
+
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const warnBeforeLeaving = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warnBeforeLeaving);
+    return () => window.removeEventListener('beforeunload', warnBeforeLeaving);
+  }, [hasUnsavedChanges]);
 
   const handleFieldChange = (field: keyof BusinessConfig, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -243,21 +263,35 @@ export function BusinessEditor({
     setEditorNotice(null);
 
     try {
-      const response = await fetch('/api/generate-business-preset', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nicheDescription: aiPromptInput }),
-      });
+      let data: any;
+      if (onGeneratePreset) {
+        data = await onGeneratePreset(aiPromptInput);
+      } else {
+        const response = await fetch('/api/generate-business-preset', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nicheDescription: aiPromptInput }),
+        });
 
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data?.error || 'Erro ao gerar nicho');
+        data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data?.error || 'Erro ao gerar nicho');
+      }
 
       const generatedConfig = data.config || data;
       setFormData(generatedConfig);
       onUpdateConfig(generatedConfig);
       setAiPromptInput('');
-      setSavedFeedback(true);
-      setTimeout(() => setSavedFeedback(false), 2500);
+      if (onSaveCompanyConfig) {
+        // Empresa real: a IA só preenche os campos; nada foi salvo ainda.
+        setEditorNotice({
+          type: 'info',
+          text: 'Base gerada nos campos. Revise e clique em Salvar para aplicar ao atendente.',
+          source: 'ai',
+        });
+      } else {
+        setSavedFeedback(true);
+        setTimeout(() => setSavedFeedback(false), 2500);
+      }
 
       if (data.meta?.isFallback) {
         setEditorNotice({
@@ -627,7 +661,13 @@ export function BusinessEditor({
         {renderNotice('save')}
         <div className="mt-6 pt-4 border-t border-gray-200 flex flex-wrap items-center justify-between gap-3">
           <div className="text-xs text-gray-500">
-            Depois de editar, clique em Salvar para o atendente usar as mudanças.
+            {hasUnsavedChanges ? (
+              <span role="status" className="font-semibold text-amber-700">
+                Você tem alterações não salvas. Clique em Salvar para o atendente usar as mudanças.
+              </span>
+            ) : (
+              'Depois de editar, clique em Salvar para o atendente usar as mudanças.'
+            )}
           </div>
           <Button variant="primary" onClick={handleSave} disabled={isConfigReadOnly}>
             {saveButtonLabel('Alterações salvas!', 'Salvar base de conhecimento')}

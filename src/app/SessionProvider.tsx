@@ -733,6 +733,25 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return data.agentConfig.business_data as BusinessConfig;
   };
 
+  const handleGenerateCompanyPreset = async (nicheDescription: string) => {
+    if (!authAccessToken || !activeCompanyId) {
+      throw new Error('Sessão da empresa não encontrada.');
+    }
+    const res = await fetch(`/api/companies/${encodeURIComponent(activeCompanyId)}/generate-business-preset`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authAccessToken}`,
+      },
+      body: JSON.stringify({ nicheDescription }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data?.error || 'Erro ao gerar a base de conhecimento com IA.');
+    }
+    return data;
+  };
+
   const handleSendPromptToChat = () => {
     setActiveTab('chat');
   };
@@ -798,6 +817,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     handleDeleteLead,
     handleAddSampleLeads,
     handleSaveCompanyConfig,
+    handleGenerateCompanyPreset,
     handleSendPromptToChat,
     roleDisplayName,
     demoDiagnostico,
